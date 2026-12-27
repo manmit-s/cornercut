@@ -1,17 +1,35 @@
 import 'package:chronospin/app.dart';
+import 'package:chronospin/data/database/app_database.dart';
+import 'package:chronospin/data/repositories/database_providers.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lottie/lottie.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('CornerCutApp renders placeholder Home screen with Lottie assets', (
+  testWidgets('CornerCutApp renders Home screen with Lottie assets', (
     tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: CornerCutApp()));
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+        child: const CornerCutApp(),
+      ),
+    );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('CornerCut'), findsOneWidget);
     expect(find.text('Start solving'), findsOneWidget);
     expect(find.byType(Lottie), findsNWidgets(2));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+    await db.close();
   });
 }
