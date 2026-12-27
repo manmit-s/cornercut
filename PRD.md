@@ -54,7 +54,7 @@ No user numbers have been set. Proposed approach:
 ## 9. Success measures (proposed)
 Crash-free sessions, solves per active user, users returning after 7 days, daily scramble participation.
 
-## 10. Open decisions
-- App name.
-- Open source (GPL-3.0) or closed. Bundling TNoodle-lib requires GPL-3.0 for distribution. Closed source needs another scrambler, such as cubing.js under MPL or a port of MIT-licensed min2phase.
-- Business model.
+## 10. Decisions & open items
+- **App name:** CornerCut.
+- **Licence (decided):** Open source under **GPL-3.0** (`LICENSE`), bundling **TNoodle-lib** (`org.worldcubeassociation.tnoodle:lib-scrambles:0.20.0`) on Android via a Kotlin `MethodChannel`.
+- **Open:** Business model.

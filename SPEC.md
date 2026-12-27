@@ -71,7 +71,7 @@ abstract class ScrambleService {
   Future<String> next3x3();
 }
 ```
-Planned implementation: TNoodle-lib through a Kotlin platform channel, generated off the main thread, with a few queued ahead. **Confirm the licence decision (PRD section 10) before adding it.** Tests use a fake service. While a scramble is loading, block touch-to-start on Timer. If generation fails, show a retry button, never a random-move substitute. No manual scramble skip and no scramble net in Phase 1.
+Implementation: **TNoodle-lib** (`org.worldcubeassociation.tnoodle:lib-scrambles:0.20.0`, GPL-3.0) through a Kotlin platform channel, generated off the main thread, with a few scrambles queued ahead. Tests use a fake service. While a scramble is loading, block touch-to-start on Timer. If generation fails, show a retry button, never a random-move substitute. No manual scramble skip and no scramble net in Phase 1.
 
 ## 9. Design
 - Always dark: `bg #171717`, `surface #1E1F22`, `raised #2B2D31`, `text #F5F3EE`, `muted #B4B9C0`.
