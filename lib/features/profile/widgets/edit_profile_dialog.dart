@@ -134,15 +134,15 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
               ),
             ),
             const SizedBox(height: AppTheme.space16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppTheme.space8,
               children: [
                 TextButton(
                   onPressed: _isBusy ? null : _pickPhoto,
                   child: const Text('Choose photo'),
                 ),
-                if (hasAvatar) ...[
-                  const SizedBox(width: AppTheme.space8),
+                if (hasAvatar)
                   TextButton(
                     onPressed: _isBusy ? null : _removePhoto,
                     child: Text(
@@ -152,7 +152,6 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
                       ),
                     ),
                   ),
-                ],
               ],
             ),
             if (_errorMessage != null) ...[

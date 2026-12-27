@@ -112,7 +112,10 @@ class _ChunkyButtonState extends State<ChunkyButton> {
                           style: AppTheme.bodyStyle.copyWith(color: textColor),
                           child: IconTheme.merge(
                             data: IconThemeData(color: textColor),
-                            child: widget.child,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: widget.child,
+                            ),
                           ),
                         ),
                       ),

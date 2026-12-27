@@ -385,8 +385,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         child: const Text('Next solve'),
                       ),
                       const SizedBox(height: AppTheme.space8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      Wrap(
+                        alignment: WrapAlignment.spaceEvenly,
+                        spacing: AppTheme.space16,
                         children: [
                           TextButton(
                             onPressed: _isBusy ? null : _deleteSolve,

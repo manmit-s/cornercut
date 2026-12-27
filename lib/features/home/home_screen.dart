@@ -40,8 +40,14 @@ class HomeScreen extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Text('CornerCut', style: AppTheme.titleStyle),
-                  const Spacer(),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('CornerCut', style: AppTheme.titleStyle),
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.space8),
                   Semantics(
                     label: 'Streak ${data.streakDays} days',
                     child: Container(
@@ -129,10 +135,13 @@ class HomeScreen extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Best single',
-                                    style: AppTheme.labelStyle,
+                                  Flexible(
+                                    child: Text(
+                                      'Best single',
+                                      style: AppTheme.labelStyle,
+                                    ),
                                   ),
+                                  const SizedBox(width: AppTheme.space8),
                                   Text(
                                     data.summary.bestSingle.format(),
                                     style: AppTheme.monoBodyStyle.copyWith(
@@ -289,7 +298,14 @@ class _RecentSolveTile extends StatelessWidget {
                         : AppTheme.textPrimary,
                   ),
                 ),
-                Text(age, style: AppTheme.labelStyle),
+                const SizedBox(width: AppTheme.space8),
+                Flexible(
+                  child: Text(
+                    age,
+                    textAlign: TextAlign.end,
+                    style: AppTheme.labelStyle,
+                  ),
+                ),
               ],
             ),
           ),
