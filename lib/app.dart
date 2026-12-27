@@ -17,14 +17,14 @@ Route<T> buildAppRoute<T>(Widget page) {
   );
 }
 
-/// Root widget for ChronoSpin.
-class ChronoSpinApp extends StatelessWidget {
-  const ChronoSpinApp({super.key});
+/// Root widget for CornerCut.
+class CornerCutApp extends StatelessWidget {
+  const CornerCutApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ChronoSpin',
+      title: 'CornerCut',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       home: const HomeScreen(),

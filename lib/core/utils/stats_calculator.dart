@@ -11,6 +11,17 @@ class StatSolve {
   });
 }
 
+/// Minimal pure-Dart solve input required for local calendar-day streak calculation.
+class StreakSolve {
+  final DateTime createdAt;
+  final bool isDeleted;
+
+  const StreakSolve({
+    required this.createdAt,
+    this.isDeleted = false,
+  });
+}
+
 /// Represents a computed single or trimmed average statistic.
 class FormattedStat {
   final int? centiseconds;
@@ -157,6 +168,65 @@ class StatsCalculator {
       bestAo5: bestAo5,
       bestAo12: bestAo12,
     );
+  }
+
+  /// Returns signed centisecond difference between current Ao5 and previous Ao5,
+  /// or `null` if fewer than 6 solves exist or either Ao5 is DNF.
+  static int? computeAo5Delta(List<StatSolve> solvesChronological) {
+    if (solvesChronological.length < 6) {
+      return null;
+    }
+    final previous = computeAverage(
+      solvesChronological.sublist(0, solvesChronological.length - 1),
+      size: 5,
+    ).stat;
+    final current = computeAverage(solvesChronological, size: 5).stat;
+    if (previous.centiseconds == null || current.centiseconds == null) {
+      return null;
+    }
+    return current.centiseconds! - previous.centiseconds!;
+  }
+
+  /// Calculates consecutive local calendar days with at least one non-deleted solve.
+  ///
+  /// The streak remains visible throughout today if yesterday had a solve, and
+  /// resets to `0` once a full calendar day is missed without a solve.
+  static int computeStreakDays(
+    List<StreakSolve> solves, {
+    DateTime? now,
+  }) {
+    final activeDays = <DateTime>{};
+    for (final solve in solves) {
+      if (solve.isDeleted) {
+        continue;
+      }
+      final local = solve.createdAt.toLocal();
+      activeDays.add(DateTime(local.year, local.month, local.day));
+    }
+
+    if (activeDays.isEmpty) {
+      return 0;
+    }
+
+    final localNow = (now ?? DateTime.now()).toLocal();
+    final today = DateTime(localNow.year, localNow.month, localNow.day);
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+
+    DateTime cursor;
+    if (activeDays.contains(today)) {
+      cursor = today;
+    } else if (activeDays.contains(yesterday)) {
+      cursor = yesterday;
+    } else {
+      return 0;
+    }
+
+    var streak = 0;
+    while (activeDays.contains(cursor)) {
+      streak++;
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    }
+    return streak;
   }
 
   static FormattedStat _computeBestSingle(List<StatSolve> solves) {

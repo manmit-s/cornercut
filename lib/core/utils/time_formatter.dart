@@ -57,6 +57,15 @@ String formatElapsed(Duration elapsed) {
   return formatCentiseconds(rawMs < 0 ? 0 : rawMs ~/ 10);
 }
 
+/// Formats a signed centisecond difference (e.g. `-0.42`, `+0.18`, `0.00`).
+String formatSignedCentiseconds(int deltaCentiseconds) {
+  if (deltaCentiseconds == 0) {
+    return '0.00';
+  }
+  final prefix = deltaCentiseconds < 0 ? '-' : '+';
+  return '$prefix${formatCentiseconds(deltaCentiseconds.abs())}';
+}
+
 /// Formats a relative timestamp label for Home's recent solves list.
 String formatRelativeTime(DateTime createdAt, DateTime now) {
   final diff = now.difference(createdAt);

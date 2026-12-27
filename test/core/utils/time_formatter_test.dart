@@ -77,4 +77,13 @@ void main() {
       );
     });
   });
+
+  group('formatSignedCentiseconds', () {
+    test('formats negative, positive, and zero deltas', () {
+      expect(formatSignedCentiseconds(-42), '-0.42');
+      expect(formatSignedCentiseconds(18), '+0.18');
+      expect(formatSignedCentiseconds(0), '0.00');
+      expect(formatSignedCentiseconds(-6245), '-1:02.45');
+    });
+  });
 }

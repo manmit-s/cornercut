@@ -1,71 +1,99 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Design tokens and theme configuration for ChronoSpin Phase 1 (`UI-FLOW.md` §2).
+/// Design tokens, fonts, and Lottie asset paths for CornerCut (`UI-FLOW.md` §2).
 class AppTheme {
   const AppTheme._();
 
   // Colors
-  static const Color bg = Color(0xFF101218);
-  static const Color surface = Color(0xFF1B1F2A);
-  static const Color surfaceRaised = Color(0xFF2A3040);
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textMuted = Color(0xFFA9B0C0);
-  static const Color accent = Color(0xFFFFB020);
-  static const Color onAccent = Color(0xFF101218);
+  static const Color bg = Color(0xFF171717);
+  static const Color surface = Color(0xFF1E1F22);
+  static const Color surfaceRaised = Color(0xFF2B2D31);
+  static const Color textPrimary = Color(0xFFF5F3EE);
+  static const Color textMuted = Color(0xFFB4B9C0);
+  static const Color primary = Color(0xFF58CC02);
+  static const Color primaryLedge = Color(0xFF46A302);
+  static const Color secondaryLedge = Color(0xFF18191C);
+  static const Color onPrimary = Color(0xFF17181C);
+  static const Color streak = Color(0xFFFF7A45);
+  static const Color inspection = Color(0xFFFBBF24);
   static const Color holding = Color(0xFFFF6B6B);
-  static const Color ready = Color(0xFF3DDC84);
+  static const Color ready = Color(0xFF58CC02);
 
-  // Typography
-  static const String fontFamily = 'IBMPlexSans';
+  // Fonts
+  static const String headingFontFamily = 'Nunito';
+  static const String monoFontFamily = 'JetBrainsMono';
   static const List<FontFeature> tabularFigures = [
     FontFeature.tabularFigures(),
   ];
 
+  // Lottie assets
+  static const String streakFlameLottie = 'assets/lottie/streak_flame.json';
+  static const String newBestLottie = 'assets/lottie/new_best.json';
+  static const String emptyStateLottie = 'assets/lottie/empty_state.json';
+
+  // Type styles
   static const TextStyle timerStyle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 96,
+    fontFamily: monoFontFamily,
+    fontSize: 88,
     fontWeight: FontWeight.w600,
     color: textPrimary,
     fontFeatures: tabularFigures,
   );
 
   static const TextStyle resultStyle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 72,
+    fontFamily: monoFontFamily,
+    fontSize: 64,
     fontWeight: FontWeight.w600,
     color: textPrimary,
     fontFeatures: tabularFigures,
   );
 
-  static const TextStyle titleStyle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 24,
+  static const TextStyle heroStatStyle = TextStyle(
+    fontFamily: monoFontFamily,
+    fontSize: 40,
     fontWeight: FontWeight.w600,
     color: textPrimary,
+    fontFeatures: tabularFigures,
   );
 
   static const TextStyle scrambleStyle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 22,
+    fontFamily: monoFontFamily,
+    fontSize: 20,
     fontWeight: FontWeight.w500,
     height: 1.5,
     color: textPrimary,
   );
 
-  static const TextStyle bodyStyle = TextStyle(
-    fontFamily: fontFamily,
+  static const TextStyle monoBodyStyle = TextStyle(
+    fontFamily: monoFontFamily,
     fontSize: 16,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w500,
     color: textPrimary,
     fontFeatures: tabularFigures,
   );
 
+  static const TextStyle titleStyle = TextStyle(
+    fontFamily: headingFontFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    fontVariations: [FontVariation.weight(700)],
+    color: textPrimary,
+  );
+
+  static const TextStyle bodyStyle = TextStyle(
+    fontFamily: headingFontFamily,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation.weight(600)],
+    color: textPrimary,
+  );
+
   static const TextStyle labelStyle = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: headingFontFamily,
     fontSize: 14,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation.weight(600)],
     color: textMuted,
-    fontFeatures: tabularFigures,
   );
 
   // Spacing, radii, targets, motion
@@ -75,22 +103,23 @@ class AppTheme {
   static const double space32 = 32;
   static const double screenPadding = 20;
   static const double cornerRadius = 16;
+  static const double buttonLedge = 4;
   static const double minTouchTarget = 48;
   static const double mainButtonHeight = 56;
   static const Duration routeFadeDuration = Duration(milliseconds: 150);
 
-  /// Material theme built strictly from the Phase 1 token set.
+  /// Always-dark Material theme built strictly from CornerCut Phase 1 tokens.
   static ThemeData get darkTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: fontFamily,
+      fontFamily: headingFontFamily,
       scaffoldBackgroundColor: bg,
       colorScheme: const ColorScheme.dark(
-        primary: accent,
-        onPrimary: onAccent,
-        secondary: accent,
-        onSecondary: onAccent,
+        primary: primary,
+        onPrimary: onPrimary,
+        secondary: streak,
+        onSecondary: onPrimary,
         surface: surface,
         onSurface: textPrimary,
         surfaceContainerHighest: surfaceRaised,
@@ -116,17 +145,6 @@ class AppTheme {
           borderRadius: BorderRadius.circular(cornerRadius),
         ),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: onAccent,
-          minimumSize: const Size(double.infinity, mainButtonHeight),
-          textStyle: bodyStyle.copyWith(fontWeight: FontWeight.w600),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(cornerRadius),
-          ),
-        ),
-      ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: textPrimary,
@@ -146,7 +164,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: surfaceRaised,
         contentTextStyle: bodyStyle,
-        actionTextColor: accent,
+        actionTextColor: primary,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cornerRadius),
         ),

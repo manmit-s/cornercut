@@ -1,5 +1,5 @@
 name: chronospin
-description: "An offline-first Rubik's cube timer for Android."
+description: "CornerCut — offline-first Rubik's cube timer for Android."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -16,6 +16,7 @@ dependencies:
   drift: ^2.35.4
   drift_flutter: ^0.3.1
   wakelock_plus: ^1.8.2
+  lottie: ^3.8.2
   uuid: ^4.7.0
   image_picker: ^1.2.4
   path_provider: ^2.1.6
@@ -33,12 +34,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  assets:
+    - assets/lottie/
+
   fonts:
-    - family: IBMPlexSans
+    - family: Nunito
       fonts:
-        - asset: assets/fonts/IBMPlexSans-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/IBMPlexSans-Medium.ttf
+        - asset: assets/fonts/Nunito-Variable.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
           weight: 500
-        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+        - asset: assets/fonts/JetBrainsMono-SemiBold.ttf
           weight: 600

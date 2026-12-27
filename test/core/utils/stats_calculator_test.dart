@@ -180,4 +180,113 @@ void main() {
       expect(summary.bestAo12.format(), '17.50');
     });
   });
+
+  group('StatsCalculator — streak calculation', () {
+    DateTime localDay(int year, int month, int day, [int hour = 12, int min = 0]) =>
+        DateTime(year, month, day, hour, min);
+
+    test('returns 0 when there are no non-deleted solves', () {
+      final now = localDay(2026, 12, 27);
+      expect(StatsCalculator.computeStreakDays(const [], now: now), 0);
+      expect(
+        StatsCalculator.computeStreakDays(
+          [StreakSolve(createdAt: now, isDeleted: true)],
+          now: now,
+        ),
+        0,
+      );
+    });
+
+    test('counts consecutive local calendar days including today', () {
+      final now = localDay(2026, 12, 27, 20, 0);
+      final solves = [
+        StreakSolve(createdAt: localDay(2026, 12, 25, 23, 59)),
+        StreakSolve(createdAt: localDay(2026, 12, 26, 0, 1)),
+        StreakSolve(createdAt: localDay(2026, 12, 26, 18, 0)),
+        StreakSolve(createdAt: localDay(2026, 12, 27, 9, 0)),
+      ];
+      expect(StatsCalculator.computeStreakDays(solves, now: now), 3);
+    });
+
+    test('stays visible all day today when yesterday has a solve, resets after a full missed day', () {
+      final solves = [
+        StreakSolve(createdAt: localDay(2026, 12, 24)),
+        StreakSolve(createdAt: localDay(2026, 12, 25)),
+        StreakSolve(createdAt: localDay(2026, 12, 26)),
+      ];
+
+      // On Dec 27 before solving: streak of 3 stays visible until midnight
+      expect(
+        StatsCalculator.computeStreakDays(solves, now: localDay(2026, 12, 27, 23, 59)),
+        3,
+      );
+
+      // Once Dec 28 starts (full day Dec 27 missed): resets to 0
+      expect(
+        StatsCalculator.computeStreakDays(solves, now: localDay(2026, 12, 28, 0, 1)),
+        0,
+      );
+    });
+
+    test('ignores soft-deleted solves and stops at gap days', () {
+      final now = localDay(2026, 12, 27);
+      final solves = [
+        StreakSolve(createdAt: localDay(2026, 12, 23)),
+        StreakSolve(createdAt: localDay(2026, 12, 24)),
+        // Dec 25 only has a deleted solve -> gap!
+        StreakSolve(createdAt: localDay(2026, 12, 25), isDeleted: true),
+        StreakSolve(createdAt: localDay(2026, 12, 26)),
+        StreakSolve(createdAt: localDay(2026, 12, 27)),
+      ];
+      expect(StatsCalculator.computeStreakDays(solves, now: now), 2);
+    });
+  });
+
+  group('StatsCalculator — Ao5 difference', () {
+    test('returns signed centisecond delta when previous and current Ao5 are numeric', () {
+      // First 5: 10, 12, 11, 9, 15 -> Ao5 = 11.00
+      // 6th solve: 9.74 -> window [12, 11, 9, 15, 9.74] -> drop 9, 15 -> avg(12, 11, 9.74) = 10.9133 -> 10.91
+      // Delta = 10.91 - 11.00 = -0.09
+      final faster = StatsCalculator.computeAo5Delta([
+        _sec(10),
+        _sec(12),
+        _sec(11),
+        _sec(9),
+        _sec(15),
+        _sec(9.74),
+      ]);
+      expect(faster, -9);
+      expect(formatSignedCentiseconds(faster!), '-0.09');
+
+      // Slower 6th solve: 13.00 -> window [12, 11, 9, 15, 13] -> drop 9, 15 -> avg(12, 11, 13) = 12.00 (+1.00)
+      final slower = StatsCalculator.computeAo5Delta([
+        _sec(10),
+        _sec(12),
+        _sec(11),
+        _sec(9),
+        _sec(15),
+        _sec(13),
+      ]);
+      expect(slower, 100);
+      expect(formatSignedCentiseconds(slower!), '+1.00');
+    });
+
+    test('returns null when fewer than 6 solves or either Ao5 is DNF', () {
+      expect(
+        StatsCalculator.computeAo5Delta([_sec(10), _sec(11), _sec(12), _sec(13), _sec(14)]),
+        isNull,
+      );
+      expect(
+        StatsCalculator.computeAo5Delta([
+          _sec(10),
+          _sec(11),
+          _sec(12),
+          const StatSolve(rawMs: 9000, penalty: SolvePenalty.dnf),
+          const StatSolve(rawMs: 9500, penalty: SolvePenalty.dnf),
+          _sec(10),
+        ]),
+        isNull,
+      );
+    });
+  });
 }

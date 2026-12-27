@@ -1,12 +1,16 @@
 import 'package:chronospin/core/theme/app_theme.dart';
+import 'package:chronospin/core/widgets/chunky_button.dart';
+import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Phase 1 Home screen (placeholder shell wired in Task 3; full stats/history in Task 8).
+/// Phase 1 Home screen (placeholder shell updated for CornerCut; full Drift data in Task 8).
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -15,24 +19,105 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('ChronoSpin', style: AppTheme.titleStyle),
-                  IconButton(
-                    onPressed: null,
-                    tooltip: 'Profile',
-                    icon: const Icon(Icons.person_outline),
+                  Text('CornerCut', style: AppTheme.titleStyle),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.space8,
+                      vertical: AppTheme.space8 / 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Lottie.asset(
+                          AppTheme.streakFlameLottie,
+                          width: AppTheme.space24,
+                          height: AppTheme.space24,
+                          animate: !reduceMotion,
+                        ),
+                        const SizedBox(width: AppTheme.space8 / 2),
+                        Text(
+                          '0',
+                          style: AppTheme.monoBodyStyle.copyWith(
+                            color: AppTheme.streak,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.space8),
+                  Semantics(
+                    button: true,
+                    label: 'Profile',
+                    child: SizedBox(
+                      width: AppTheme.minTouchTarget,
+                      height: AppTheme.minTouchTarget,
+                      child: Center(
+                        child: CircleAvatar(
+                          radius: AppTheme.space16,
+                          backgroundColor: AppTheme.surfaceRaised,
+                          child: Text(
+                            'C',
+                            style: AppTheme.bodyStyle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppTheme.space24),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppTheme.space16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Current Ao5', style: AppTheme.labelStyle),
+                      const SizedBox(height: AppTheme.space8),
+                      Text('--', style: AppTheme.heroStatStyle),
+                      const SizedBox(height: AppTheme.space8),
+                      Text(
+                        '5 more solves for your first Ao5',
+                        style: AppTheme.labelStyle,
+                      ),
+                      const SizedBox(height: AppTheme.space16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Best single', style: AppTheme.labelStyle),
+                          Text('--', style: AppTheme.monoBodyStyle),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Lottie.asset(
+                    AppTheme.emptyStateLottie,
+                    width: 88,
+                    height: 88,
+                    animate: !reduceMotion,
+                  ),
+                  const SizedBox(height: AppTheme.space8),
+                  Text(
+                    'No solves yet. Your times will show up here.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.labelStyle,
                   ),
                 ],
               ),
               const Spacer(),
-              Text(
-                'No solves yet. Your times will show up here.',
-                textAlign: TextAlign.center,
-                style: AppTheme.labelStyle,
-              ),
-              const Spacer(),
-              FilledButton(
+              ChunkyButton(
                 onPressed: () {},
                 child: const Text('Start solving'),
               ),
