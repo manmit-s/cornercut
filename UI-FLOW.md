@@ -3,37 +3,40 @@
 Read with `SPEC.md`. SPEC decides behaviour; this file decides how it looks. If they conflict, ask.
 
 ## 1. Design idea
-**The whole screen is the timer.** Hold anywhere, wait for green, let go.
+**Playful but focused, always dark, for all ages. The whole screen is the timer.** Hold anywhere, wait for green, let go.
 - The time is always the biggest thing on screen.
-- Boldness goes into the timer colour states. Everything else stays quiet.
+- Boldness goes into the timer colour states, chunky tactile buttons, and purposeful Lottie accents (flame, new-best badge, empty state). Nothing animates or distracts while solving.
 - Use cubers' own notation: in an average, dropped times sit in brackets, e.g. `(9.00) 10.00 10.01 10.01 (15.00)`, and `+2` times show a trailing `+`, e.g. `14.34+`. Times over 10 minutes round half-up to whole seconds, e.g. `10:05`.
 
 ## 2. Tokens (one theme file, no hard-coded values in widgets)
 | Token | Value | Use |
 |---|---|---|
-| bg | #101218 | screens |
-| surface | #1B1F2A | cards |
-| surfaceRaised | #2A3040 | secondary buttons |
-| textPrimary | #FFFFFF | main text |
-| textMuted | #A9B0C0 | labels |
-| accent | #FFB020 | primary action, inspection |
+| bg | #171717 | screens |
+| surface | #1E1F22 | cards |
+| surfaceRaised | #2B2D31 | raised cards, secondary chunky buttons |
+| textPrimary | #F5F3EE | main text |
+| textMuted | #B4B9C0 | labels |
+| primary | #58CC02 | primary action buttons |
+| onPrimary | #17181C | text on primary |
+| streak | #FF7A45 | streak flame and streak count |
+| inspection | #FBBF24 | inspection countdown and alerts |
 | holding | #FF6B6B | time while holding |
-| ready | #3DDC84 | time when ready |
+| ready | #58CC02 | time when ready |
 
-Text on accent is #101218.
+**Fonts:**
+- **Nunito** (bundled, OFL) for headings, labels, and body copy.
+- **JetBrains Mono** (bundled, OFL) for times and scrambles, with tabular figures so digits don't shift.
 
-**Font:** IBM Plex Sans, bundled in the app, with tabular figures so digits don't shift.
+| Style | Font | Size (sp) / weight |
+|---|---|---|
+| timer | JetBrains Mono | 88 / 600 |
+| result | JetBrains Mono | 64 / 600 |
+| title | Nunito | 24 / 700 |
+| scramble | JetBrains Mono | 20 / 500, line height 1.5 |
+| body | Nunito | 16 / 600 |
+| label | Nunito | 14 / 600 |
 
-| Style | Size (sp) / weight |
-|---|---|
-| timer | 96 / 600 |
-| result | 72 / 600 |
-| title | 24 / 600 |
-| scramble | 22 / 500, line height 1.5 |
-| body | 16 / 400 |
-| label | 14 / 500 |
-
-Spacing: 8, 16, 24, 32. Screen padding 20. Corners: buttons and cards 16. Touch targets at least 48 dp; main buttons 56 dp. Portrait only. Sentence case everywhere.
+Spacing: 8, 16, 24, 32. Screen padding 20. Cards: 16 px corners (`surface`). Chunky buttons: 16 px corners with a 4 px bottom pressed ledge (button depresses 4 px on press). Touch targets at least 48 dp; main buttons 56 dp. Portrait only. Sentence case everywhere. No bottom navigation.
 
 ## 3. Flow
 ```
@@ -48,17 +51,22 @@ Back: Result and Profile go Home. Timer cancels (saves nothing) and goes Home be
 
 ### Home
 ```
-ChronoSpin                 (Profile)
-Current Ao5
-15.08                      large
-(11.02) 14.32 15.10 15.82 (18.40)
-Best single           11.02
+CornerCut        [🔥 4]  (Avatar)
+┌────────────────────────────────┐
+│ Current Ao5                    │
+│ 15.08                    hero  │
+│ (11.02) 14.32 15.10 15.82 (18.40) │
+│ Best single              11.02 │
+└────────────────────────────────┘
 Recent solves
-14.32                 2 min ago
+14.32                   2 min ago
 ...up to 5
-[        Start solving         ]   pinned at bottom
+[         Start solving          ]  chunky, 4px ledge, pinned
 ```
-Empty: "No solves yet. Your times will show up here." Keep the button.
+Streak flame: Lottie flame + count in `streak` (`#FF7A45`), stays visible until a full calendar day is missed (`0` when no active streak).
+Avatar: user photo or initial of name in a tap target opening Profile.
+No bottom navigation.
+Empty: Lottie illustration + "No solves yet. Your times will show up here." Keep the button.
 Fewer than 5 solves: show `--` and "3 more solves for your first Ao5".
 5+ solves with a DNF average: show `DNF` (use `--` only for too few solves).
 Tapping a recent solve opens the Solve detail bottom sheet.
@@ -76,7 +84,7 @@ Tapping a recent solve opens the Solve detail bottom sheet.
 | State | Centre | Colour of the number | Hint |
 |---|---|---|---|
 | idle | 0.00 | textPrimary | Tap to inspect (inspection off: Hold to start) |
-| inspection | countdown | accent | Touch and hold |
+| inspection | countdown | inspection | Touch and hold |
 | holding | countdown (inspection on) or 0.00 (off) | holding | Keep holding |
 | ready | countdown (inspection on) or 0.00 (off) | ready | Release |
 | running | running time only | textPrimary | none |
@@ -84,33 +92,37 @@ Tapping a recent solve opens the Solve detail bottom sheet.
 - No pads, no Start button, no manual scramble skip, and no scramble net. The background stays `bg`; only the number changes colour.
 - At 8 s and 12 s show "8 seconds" / "12 seconds", with vibration (no sound); text stays until the next alert or state change.
 - Past 15 s show "+2"; past 17 s stay on Timer showing "DNF" (the solve still starts and saves as DNF).
-- Every colour state also has a text hint.
+- Keep the text hint for every timer state (none while running).
 
 ### Result
 ```
+       [★ New best]  (Lottie badge, when PB single)
             14.32
+      -0.42 vs prev Ao5
    R U2 F' L D B2 R' U F2 D'
-[  OK  ] [  +2  ] [  DNF  ]     selected one filled
+[  OK  ] [  +2  ] [  DNF  ]     chunky, selected filled
 Ao5    15.08
 Ao12   15.91
-[         Next solve           ]
+[          Next solve            ]  chunky, 4px ledge
    Delete solve        Done
 ```
 Solve is saved on stop; any inspection penalty (`+2` / `DNF`) starts pre-selected and can be changed.
 `Ao5` and `Ao12` include the new solve.
-New best single: one line, "New best single", in accent. No confetti.
+Difference from previous Ao5: shown when both previous and current Ao5 are numeric (e.g. `-0.42` in `primary` / `+0.18` in `holding` or muted).
+New best: `"New best"` badge with Lottie celebration accent (no full-screen confetti).
 Delete removes it and returns Home showing "Solve deleted · Undo" for 5 seconds.
 
 ### Profile
-Avatar (default: initial of name) and name (default: "Cuber"; tap to edit), then best single, best Ao5 and best Ao12, then history (newest first, grouped by day), then an "Inspection" switch.
-Empty history: "Solve your first scramble to start your history." with a "Start solving" button.
+Avatar (default: initial of name) and name (default: "Cuber"; tap to edit), streak card, best single, best Ao5 and best Ao12 cards, then history (newest first, grouped by day), then an "Inspection" switch.
+Empty history: Lottie illustration + "Solve your first scramble to start your history." with a chunky "Start solving" button.
 
 ### Solve detail (bottom sheet)
-Time, date, scramble, penalty selector, delete. Statistics update immediately.
+Time, date, scramble, penalty selector, delete. Statistics and streak update immediately.
 
 ## 5. Feedback and motion
 - Timer colour changes are instant. No transition on anything timing-related.
 - Vibrate once on ready, on start and on stop.
+- Lottie animations (streak flame, New best badge, empty states) and 4 px chunky button press feedback are active outside timing and pause/simplify when the system reduced-motion setting is enabled.
 - Screen changes: 150 ms fade. Respect the system's reduced-motion setting.
 
 ## 6. Errors

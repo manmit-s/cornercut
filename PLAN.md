@@ -1,7 +1,7 @@
-# Phase 1 Rewrite Plan — ChronoSpin (Android, Flutter)
+# Phase 1 Rewrite Plan — CornerCut (Android, Flutter)
 
-> **Scope:** Phase 1 only (`SPEC.md` + `UI-FLOW.md`), Android-only, offline-first, full-screen touch timer (no pads).
-> **Status:** Awaiting review and answers to open questions before writing app code.
+> **Scope:** Phase 1 only (`SPEC.md` + `UI-FLOW.md`), Android-only, offline-first, full-screen touch timer (no pads). App name: **CornerCut** (package ID unchanged for now).
+> **Status:** Updated for the CornerCut art direction and streak spec.
 
 ---
 
@@ -107,23 +107,27 @@ Strictly aligned with `SPEC.md` §3 (`lib/core`, `lib/features/{home,timer,profi
 
 ```text
 assets/
-└── fonts/
-    ├── IBMPlexSans-Regular.ttf
-    ├── IBMPlexSans-Medium.ttf
-    └── IBMPlexSans-SemiBold.ttf
+├── fonts/
+│   ├── Nunito-*.ttf + OFL license
+│   └── JetBrainsMono-*.ttf + OFL license
+└── lottie/
+    ├── streak_flame.json
+    ├── new_best.json
+    └── empty_state.json
 
 lib/
 ├── main.dart                                  # WidgetsFlutterBinding, portrait lock, ProviderScope
-├── app.dart                                   # MaterialApp, AppTheme, 150 ms reduced-motion fade route helper
+├── app.dart                                   # MaterialApp ("CornerCut"), AppTheme, 150 ms reduced-motion fade route helper
 ├── core/
 │   ├── theme/
-│   │   └── app_theme.dart                     # All colour, typography (IBM Plex Sans + tabular), spacing & radius tokens
+│   │   └── app_theme.dart                     # All colour, typography (Nunito + JetBrains Mono tabular), 16px cards, 4px ledge buttons
 │   ├── utils/
 │   │   ├── time_formatter.dart                # Pure Dart: truncation to cs, >10m rounding, formatTime, +2/DNF, relative time
-│   │   ├── stats_calculator.dart              # Pure Dart: integer cs Ao5/Ao12, trimmed window breakdown, best single/Ao5/Ao12
+│   │   ├── stats_calculator.dart              # Pure Dart: integer cs Ao5/Ao12, Ao5 diff, streak days, best single/Ao5/Ao12
 │   │   └── feedback_service.dart              # Vibration/haptic & SemanticsService announcements abstraction
 │   └── widgets/
-│       └── empty_state.dart                   # Reusable empty/error state view (48 dp+ targets)
+│       ├── chunky_button.dart                 # 16px rounded button with 4px pressed ledge
+│       └── empty_state.dart                   # Reusable empty/error state view with Lottie & 48 dp+ targets
 ├── data/
 │   ├── database/
 │   │   ├── app_database.dart                  # Drift database + schemaVersion + migration setup
@@ -190,12 +194,12 @@ test/
      - Multi-finger tracking (2+ pointers down; release only triggers when count reaches `0`), ignored system-edge/back-button gestures (except while `running`), continuous inspection elapsed checks (`8 s`, `12 s`, `<= 15.00 s` = `none`, `15.01 s` = `+2`, `17.01 s` = `DNF`), and backgrounding flag during `running`.
    - Implement `lib/features/timer/domain/timer_state.dart` and `lib/features/timer/domain/timer_state_machine.dart` with zero Flutter/widget imports.
 2. **Time formatting & statistics calculator + unit tests (pure Dart, tests first)**
-   - Write `time_formatter_test.dart` and `stats_calculator_test.dart` first covering all `SPEC.md` §10 test vectors (`Ao5` cases, `Ao12` 10–21 = `15.50`, `12345 ms` with `+2` = `14.34`, `> 10 min` whole-second rounding, best single/Ao5/Ao12 windows, bracketed dropped indices).
+   - Write `time_formatter_test.dart` and `stats_calculator_test.dart` first covering all `SPEC.md` §10 test vectors (`Ao5` cases, `Ao12` 10–21 = `15.50`, `12345 ms` with `+2` = `14.34`, `> 10 min` whole-second rounding, best single/Ao5/Ao12 windows, bracketed dropped indices, streak calculation across local calendar days, and Ao5 difference).
    - Implement `lib/core/utils/time_formatter.dart` and `lib/core/utils/stats_calculator.dart` using integer centisecond arithmetic.
-3. **Project cleanup, `pubspec.yaml`, bundled font & theme tokens**
-   - Remove obsolete Phase 1-excluded code/files (`supabase_flutter`, `flutter_dotenv`, `.env` asset, `fl_chart`, `sqflite`, `cuber`, `app_drawer.dart`, `algorithms_page.dart`, `history_page.dart`, old `widget_test.dart`) and update `pubspec.yaml` with the verified Phase 1 packages.
-   - Bundle `IBM Plex Sans` TTF assets in `assets/fonts/` (for offline tabular figures).
-   - Implement `lib/core/theme/app_theme.dart` with all `UI-FLOW.md` §2 tokens (colors, type scale with `tabularFigures()`, 8 px spacing, 16 px radii, 48 dp / 56 dp target constants) and portrait lock + 150 ms reduced-motion fade route helper in `lib/app.dart` & `lib/main.dart`.
+3. **Project cleanup, `pubspec.yaml`, bundled fonts, Lottie & theme tokens**
+   - Remove obsolete Phase 1-excluded code/files (`supabase_flutter`, `flutter_dotenv`, `.env` asset, `fl_chart`, `sqflite`, `cuber`, `app_drawer.dart`, `algorithms_page.dart`, `history_page.dart`, old `widget_test.dart`) and update `pubspec.yaml` with `material_ui`, `lottie`, and the verified Phase 1 packages.
+   - Bundle `Nunito`, `JetBrains Mono`, and their OFL licences from official sources in `assets/fonts/` (replacing `IBM Plex Sans`), plus local Lottie JSON assets in `assets/lottie/`.
+   - Implement `lib/core/theme/app_theme.dart` with all `UI-FLOW.md` §2 tokens (`#171717`, `#1E1F22`, `#2B2D31`, `#58CC02`, `#FF7A45`, `#FBBF24`, `#FF6B6B`, `Nunito` + `JetBrains Mono` tabular figures, 16 px cards, 4 px ledge chunky buttons) and portrait lock + 150 ms reduced-motion fade route helper in `lib/app.dart` & `lib/main.dart`.
 4. **Drift database, domain models & repositories + tests**
    - Define Drift tables (`solves_table.dart`, `profiles_table.dart`, `settings_table.dart`) and `AppDatabase` (`lib/data/database/app_database.dart`), generate `.g.dart` via `build_runner`, and build `Solve`, `Profile`, `AppSettings` models plus `SolveRepository`, `ProfileRepository`, and `SettingsRepository` (with UTC timestamps and soft-delete/undo support).
    - Add Drift in-memory database tests in `test/data/repositories/solve_repository_test.dart` verifying persistence, penalty updates, and soft-delete + restore.
@@ -207,13 +211,13 @@ test/
    - Implement `TimerScreen`, `ScrambleBanner` (groups of 5, loading/retry states), and `TimerReadout` using raw `Listener` (`onPointerDown` / `onPointerUp` / `onPointerCancel`), system-edge/back exclusion, `PopScope` blocking while `running`, instant color switches, and Keep/Discard dialog if backgrounded.
    - Add widget tests using `FakeScrambleService` for hold/release/stop and non-retriggering touches.
 7. **Result screen & solve persistence/undo flow**
-   - Implement `ResultScreen` (`lib/features/timer/result_screen.dart`): `72 sp` time, scramble, `OK` / `+2` / `DNF` segmented toggles, `Ao5` / `Ao12`, `"New best single"` accent line, `"Next solve"` (56 dp), `"Delete solve"` (5 s `"Solve deleted · Undo"`), `"Done"` -> `Home`, and save-failure retry banner (`"Couldn't save this solve. Try again."`).
-   - Add widget tests for penalty updates, delete + undo, and navigation.
+   - Implement `ResultScreen` (`lib/features/timer/result_screen.dart`): `64 sp` `JetBrains Mono` time, `"New best"` Lottie badge, difference from previous Ao5, scramble, chunky `OK` / `+2` / `DNF` toggles, `Ao5` / `Ao12`, `"Next solve"` (56 dp chunky button), `"Delete solve"` (5 s `"Solve deleted · Undo"`), `"Done"` -> `Home`, and save-failure retry banner (`"Couldn't save this solve. Try again."`).
+   - Add widget tests for penalty updates, delete + undo, Ao5 diff, and navigation.
 8. **Home screen**
-   - Implement `home_providers.dart` and `HomeScreen` (`lib/features/home/home_screen.dart`): header + `Profile` button, `Current Ao5` + bracketed 5-solve breakdown (or `--` + `"N more solves for your first Ao5"`), `Best single`, `Recent solves` (up to 5, relative times), empty state (`"No solves yet. Your times will show up here."`), and pinned 56 dp `"Start solving"` button.
-   - Add widget tests covering empty, `< 5` solves, and `>= 5` solves states.
+   - Implement `home_providers.dart` and `HomeScreen` (`lib/features/home/home_screen.dart`): `CornerCut` header + streak flame (Lottie + `#FF7A45`) + avatar button, `Current Ao5` hero + bracketed 5-solve breakdown (or `--` + `"N more solves for your first Ao5"`), `Best single`, `Recent solves` (up to 5, tapping opens detail sheet), empty state with Lottie (`"No solves yet. Your times will show up here."`), and pinned 56 dp chunky `"Start solving"` button. No bottom navigation.
+   - Add widget tests covering empty, `< 5` solves, `>= 5` solves, and streak display states.
 9. **Profile screen, Solve detail bottom sheet & Inspection setting**
-   - Implement `profile_providers.dart`, `ProfileScreen`, `EditProfileDialog`, and `SolveDetailSheet`: editable avatar (copied to app support dir, 2 MB check) & display name, `Best single` / `Best Ao5` / `Best Ao12` cards, day-grouped history (newest first) + empty state, `Solve detail` bottom sheet (time, date, scramble, penalty selector, delete + undo), and `Inspection` toggle persisted via `SettingsRepository`.
+   - Implement `profile_providers.dart`, `ProfileScreen`, `EditProfileDialog`, and `SolveDetailSheet`: editable avatar (copied to app support dir, 2 MB check) & display name (`"Cuber"` default), streak card, `Best single` / `Best Ao5` / `Best Ao12` cards, day-grouped history (newest first) + empty state with Lottie, `Solve detail` bottom sheet (time, date, scramble, penalty selector, delete + undo), and `Inspection` toggle persisted via `SettingsRepository`.
    - Add widget tests for profile editing, day grouping, bottom-sheet mutations, and inspection toggle persistence.
 10. **Accessibility, responsiveness & real-phone verification**
     - Audit semantics labels, inspection/final-time announcements (not running ticks), reduced-motion 150 ms fades, and text scaling on 360 dp & large screen sizes (all screens scroll except Timer which scales to fit).
@@ -225,11 +229,12 @@ test/
 
 | Package | Version (`pubspec.yaml`) | Purpose in Phase 1 | Notes |
 |---|---|---|---|
+| `material_ui` | `^1.14.0` | Material 3 widgets & theme types | Required by `AGENTS.md` (no `package:flutter/material.dart`). |
 | `flutter_riverpod` | `^3.5.0` | State management (`SPEC.md` §3) | Riverpod 3.x uses `NotifierProvider` / `AsyncNotifierProvider` (`StateProvider` / `StateNotifierProvider` moved to `legacy.dart`). |
 | `drift` | `^2.35.4` | SQLite ORM & reactive streams (`SPEC.md` §3) | Replaces `sqflite`. |
 | `drift_flutter` | `^0.3.1` | Flutter `driftDatabase()` connection helper | Bundles `sqlite3` `3.x` natively; separate `sqlite3_flutter_libs` is deprecated and not needed. |
-| `sqlite3` | `^3.9.4` | Native SQLite bindings via build hooks | Used by `drift_flutter` `0.3.x`. |
-| `wakelock_plus` | `^1.8.2` | Keep screen awake during inspection & solve (`SPEC.md` §3) | `1.7.0+` requires Dart `>=3.11.0` / Flutter `>=3.41.0`; if staying on Dart `3.10.x`, pin `^1.6.1`. |
+| `wakelock_plus` | `^1.8.2` | Keep screen awake during inspection & solve (`SPEC.md` §3) | Requires Dart `>=3.11.0` / Flutter `>=3.41.0` (verified with Flutter 3.50.1). |
+| `lottie` | *(check pub.dev)* | Streak flame, New best badge, empty-state animations | Respects reduced motion; never used during active solve timing. |
 | `uuid` | `^4.7.0` | UUID v4 IDs for `Solve` & `Profile` (`SPEC.md` §7) | Already used in existing repo (`^4.4.0`). |
 | `image_picker` | `^1.2.4` | Local gallery avatar selection (`SPEC.md` §4 & §7) | Uses Android Photo Picker. |
 | `path_provider` | `^2.1.6` | App documents/support dir for persisted avatar & DB path | Prevents OS temp-cache deletion of avatar files. |
@@ -241,6 +246,6 @@ test/
 | **Dev:** `flutter_lints` | `^6.0.0` | Static analysis rules (`analysis_options.yaml`) | Upgrade from `^3.0.0`. |
 | **Dev:** `mocktail` | `^1.0.5` | Mocking repositories / `ScrambleService` in unit & widget tests | Pure Dart, no codegen needed. |
 
-**Packages to remove from `pubspec.yaml`:** `supabase_flutter`, `flutter_dotenv`, `sqflite`, `shared_preferences`, `google_fonts` (replaced by bundled `IBM Plex Sans` TTF assets for offline reliability), `fl_chart`, `flutter_svg`, `cuber` *(pending decision on keeping `ScrambleNet` out of Phase 1)*, `cupertino_icons` *(optional—not needed on Android-only Material build)*.
+**Packages to remove from `pubspec.yaml`:** `supabase_flutter`, `flutter_dotenv`, `sqflite`, `shared_preferences`, `google_fonts` (replaced by bundled `Nunito` and `JetBrains Mono` TTF assets + OFL licences), `fl_chart`, `flutter_svg`, `cuber`, `cupertino_icons`. *(Note: `sqlite3`, `vibration`, and `mocktail` are not added unless a task specifically requires them.)*
 
 **Scramble dependency (pending Question 1):** Once you confirm the license choice in `PRD.md` §10, we will either bundle `TNoodle-lib` (`org.worldcubeassociation.tnoodle:lib-scrambles`) in `android/app/build.gradle.kts` (`GPL-3.0`) or add an MIT/MPL scrambler.
