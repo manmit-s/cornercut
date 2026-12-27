@@ -60,26 +60,26 @@ class ProfileRepository {
     final current = await _ensureProfileRow();
 
     if (sourceFilePath == null) {
-      await _deleteFileIfExists(current.avatarPath);
+      _deleteFileIfExists(current.avatarPath);
       await (_db.update(_db.profiles)..where((t) => t.id.equals(current.id)))
           .write(const ProfilesCompanion(avatarPath: Value(null)));
       return null;
     }
 
     final sourceFile = File(sourceFilePath);
-    if (!await sourceFile.exists()) {
+    if (!sourceFile.existsSync()) {
       return 'Selected image could not be found.';
     }
 
-    final sizeBytes = await sourceFile.length();
+    final sizeBytes = sourceFile.lengthSync();
     if (sizeBytes > kMaxAvatarSizeBytes) {
       final sizeMb = (sizeBytes / (1024 * 1024)).toStringAsFixed(1);
       return 'Image is too large (max 2 MB). Selected: $sizeMb MB.';
     }
 
     final dir = await _getAvatarDirectory();
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
     }
 
     final ext = p.extension(sourceFilePath);
@@ -88,8 +88,8 @@ class ProfileRepository {
       dir.path,
       'avatar_${DateTime.now().millisecondsSinceEpoch}$safeExt',
     );
-    await sourceFile.copy(targetPath);
-    await _deleteFileIfExists(current.avatarPath);
+    sourceFile.copySync(targetPath);
+    _deleteFileIfExists(current.avatarPath);
 
     await (_db.update(_db.profiles)..where((t) => t.id.equals(current.id)))
         .write(ProfilesCompanion(avatarPath: Value(targetPath)));
@@ -116,13 +116,13 @@ class ProfileRepository {
         .getSingle();
   }
 
-  Future<void> _deleteFileIfExists(String? path) async {
+  void _deleteFileIfExists(String? path) {
     if (path == null || path.isEmpty) {
       return;
     }
     final file = File(path);
-    if (await file.exists()) {
-      await file.delete();
+    if (file.existsSync()) {
+      file.deleteSync();
     }
   }
 
