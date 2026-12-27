@@ -1,7 +1,7 @@
 import 'package:chronospin/app.dart';
 import 'package:chronospin/core/theme/app_theme.dart';
 import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/features/timer/widgets/scramble_banner.dart';
+import 'package:chronospin/features/timer/timer_screen.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,36 +122,11 @@ class HomeScreen extends StatelessWidget {
               ChunkyButton(
                 onPressed: () {
                   Navigator.of(context).push(
-                    buildAppRoute(const _PlaceholderTimerPreview()),
+                    buildAppRoute(const TimerScreen()),
                   );
                 },
                 child: const Text('Start solving'),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Temporary placeholder Timer route for Task 5 scramble verification until Task 6.
-class _PlaceholderTimerPreview extends StatelessWidget {
-  const _PlaceholderTimerPreview();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Timer')),
-      body: const SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(AppTheme.screenPadding),
-          child: Column(
-            children: [
-              ScrambleBanner(),
-              Spacer(),
-              Text('0.00', style: AppTheme.timerStyle),
-              Spacer(),
             ],
           ),
         ),
