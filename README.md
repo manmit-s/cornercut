@@ -2,7 +2,7 @@
 
 **ChronoSpin** is a premium, modern speedcubing timer app built with Flutter. It is designed for speedcubers who value aesthetics, focus, and detailed analytics. With a distraction-free interface and comprehensive statistics, ChronoSpin helps you track your progress and break your personal bests.
 
-## ✨ Features
+## Features
 
 ### 🧩 **Smart Timer**
 *   **Touch-to-Hold**: Professional hold-to-start mechanism with haptic feedback.
