@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 /// Generates WCA 3x3 scrambles via Android's TNoodle-lib Kotlin [MethodChannel].
 class PlatformScrambleService implements ScrambleService {
-  static const String channelName = 'com.example.chronospin/scramble';
+  static const String channelName = 'com.manmit.cornercut/scramble';
   static const String next3x3Method = 'next3x3';
 
   final MethodChannel _channel;

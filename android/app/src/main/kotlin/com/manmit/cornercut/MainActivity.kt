@@ -1,4 +1,4 @@
-package com.example.chronospin
+package com.manmit.cornercut
 
 import android.os.Handler
 import android.os.Looper
@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val SCRAMBLE_CHANNEL = "com.example.chronospin/scramble"
+        private const val SCRAMBLE_CHANNEL = "com.manmit.cornercut/scramble"
         private const val METHOD_NEXT_3X3 = "next3x3"
     }
 
