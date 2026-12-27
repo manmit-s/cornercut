@@ -1,76 +1,131 @@
-# ChronoSpin ⏱️
+# CornerCut
 
-**ChronoSpin** is a premium, modern speedcubing timer app built with Flutter. It is designed for speedcubers who value aesthetics, focus, and detailed analytics. With a distraction-free interface and comprehensive statistics, ChronoSpin helps you track your progress and break your personal bests.
+CornerCut is an offline-first 3x3 Rubik's cube timer for Android, built with Flutter. It focuses on accurate timing, WCA-style random-state scrambles, and a distraction-free solving flow.
 
 ## Features
 
-### 🧩 **Smart Timer**
-*   **Touch-to-Hold**: Professional hold-to-start mechanism with haptic feedback.
-*   **Focus Mode**: Automatically hides all UI elements (stats, buttons, profile) while the timer is running for a zero-distraction solving environment.
-*   **Real-time Scrambles**: Generates **DUMMY SCRAMBLES** for now. Will be replaced with **WCA-STYLE SCRAMBLES** in the future.
+### Timer
+- **Full-screen touch area:** Hold anywhere to arm the timer (300 ms threshold), release to start, and tap anywhere (on finger down) to stop. No pads or Start button.
+- **Multi-finger handling:** Tracks active pointers and starts only when the last finger lifts. System-edge and back gestures are ignored before stopping.
+- **Inspection (optional, on by default):** Countdown with 8 s and 12 s alerts (vibration and text), `+2` after 15 s, and `DNF` after 17 s.
+- **Focus and lifecycle:** Hides distractions while solving, keeps the screen awake via `wakelock_plus`, blocks back gestures while running, cancels to idle if backgrounded before running, and prompts to keep or discard after stopping if backgrounded during a solve.
 
-### 📊 **Advanced Analytics**
-*   **Quick Stats**: View your Session Mean, Best Single (PB), Ao5, and Ao12 at a glance.
-*   **Interactive Graphs**: Visualize your solve trends with dynamic graphs (toggle between last 50 or 100 solves).
-*   **Activity Heatmap**: Track your daily practice consistency with a GitHub-style contribution heatmap (Last 90 days), featuring interactive "Quick Glance" tooltips.
+### Scrambles
+- Uses **TNoodle-lib** (`org.worldcubeassociation.tnoodle:lib-scrambles:0.20.0`) on Android through a Kotlin `MethodChannel` (`com.manmit.cornercut/scramble`).
+- Generates 3x3 scrambles off the main thread with a lookahead queue.
+- Blocks touch-to-start while loading and displays a retry control on error rather than falling back to random-move scrambles.
 
-### 📝 **History & Management**
-*   **Detailed History**: Full log of all your solves with timestamps and penalties.
-*   **Solve Details**: Tap any solve to view details, add notes, or apply penalties (+2, DNF).
-*   **Local Persistence**: All data is securely saved locally using SQLite as of now, but will lookout for hybrid cloud sync in the future.
+### Statistics and Home
+- Stores raw solve times in milliseconds and computes `Ao5` and `Ao12` using integer centisecond arithmetic (truncating singles to hundredths before `+2`, dropping best and worst, rounding half-up, counting `DNF` as worst, and returning `DNF` when two or more DNFs are in a window).
+- Rounds singles and averages over 10 minutes half-up to whole seconds.
+- Displays your active daily streak (local calendar days with at least one non-deleted solve), current `Ao5` with dropped-time breakdown, best single, and the five most recent solves.
 
-### 🎨 **Personalization**
-*   **Dynamic Themes**: Choose from curated accent colors (Cyan, Yellow, Monochrome).
-*   **Profile Stats**: Dedicated profile page showcasing your all-time analytics and progression.
+### Result Screen
+- Shows the final time, a `New best` indicator when applicable, the signed difference from your previous `Ao5`, the scramble, and current `Ao5` / `Ao12`.
+- Lets you toggle `OK`, `+2`, or `DNF` (preselecting any inspection penalty), start the next solve, return home, or delete the solve with a 5-second undo window on Home.
 
----
+### Profile and History
+- Editable local display name (default: `Cuber`) and optional avatar image stored on device.
+- Displays your streak, best single, best `Ao5`, best `Ao12`, and day-grouped solve history (newest first).
+- Tapping any solve opens a detail bottom sheet to inspect metadata, change penalties, or delete.
+- Includes a persisted `Inspection` toggle.
 
-## 🛠️ Technology Stack
+### Always-Dark Design
+- Built with `material_ui` using CornerCut's dark palette, chunky pressed-ledge buttons, and bundled `Nunito` and `JetBrains Mono` fonts (tabular figures for times).
+- Works entirely offline in airplane mode; all data is stored locally on device.
 
-*   **Framework**: [Flutter](https://flutter.dev/)
-*   **State Management**: [Riverpod](https://riverpod.dev/)
-*   **Database**: [sqflite](https://pub.dev/packages/sqflite) (Local SQL Storage)
-*   **Charting**: [fl_chart](https://pub.dev/packages/fl_chart)
-*   **Typography**: Google Fonts (Space Mono & Inter)
+## Tech Stack
 
----
+- **Platform:** Android (Dart SDK `^3.11.0`, Flutter)
+- **UI:** `material_ui`, `lottie`
+- **State management:** `flutter_riverpod`
+- **Local database:** `drift` / `drift_flutter` (SQLite)
+- **Scrambler:** `org.worldcubeassociation.tnoodle:lib-scrambles:0.20.0` (Kotlin `MethodChannel`)
+- **Utilities:** `wakelock_plus`, `image_picker`, `path_provider`, `path`, `intl`, `uuid`
+- **Typography:** Bundled `Nunito` and `JetBrains Mono` (SIL Open Font License 1.1)
 
-## 🚀 Quick Setup Guide
+## Project Structure
 
-Follow these steps to get ChronoSpin running on your local machine.
+```text
+lib/
+├── main.dart                     # App bootstrap, portrait lock, ProviderScope
+├── app.dart                      # CornerCut MaterialApp, theme, route transitions
+├── core/
+│   ├── theme/                    # Color, typography, and component theme tokens
+│   ├── utils/                    # Time formatting, stats calculator, haptics/semantics
+│   └── widgets/                  # Shared widgets (e.g. ChunkyButton)
+├── data/
+│   ├── database/                 # Drift database, generated code, table definitions
+│   ├── models/                   # Domain models (Solve, Profile, AppSettings)
+│   └── repositories/             # Solve, profile, and settings repositories
+└── features/
+    ├── home/                     # Home screen and derived home stats providers
+    ├── timer/                    # Timer state machine, scramble queue, Timer & Result screens
+    └── profile/                  # Profile screen, edit dialog, solve detail bottom sheet
+```
+
+## Getting Started
 
 ### Prerequisites
-*   [Flutter SDK](https://docs.flutter.dev/get-started/install) installed.
-*   An Android Simulator, iOS Simulator, or a physical device connected.
+- Flutter SDK supporting Dart `^3.11.0`
+- Android Studio / Android SDK and an Android device or emulator
 
-### Installation
+### Setup
 
-1.  **Clone the Repository**
-    ```bash
-    git clone https://github.com/yourusername/chronospin.git
-    cd chronospin
-    ```
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/manmit-s/cornercut.git
+   cd cornercut
+   ```
 
-2.  **Install Dependencies**
-    ```bash
-    flutter pub get
-    ```
+2. Install dependencies:
+   ```bash
+   flutter pub get
+   ```
 
-3.  **Run the App**
-    Connect your device and run:
-    ```bash
-    flutter run
-    ```
-    *Note: For the best visual experience, run on a physical device or a high-contrast OLED emulator.*
+3. Run on a connected Android device or emulator:
+   ```bash
+   flutter run
+   ```
 
----
+4. Build a release APK (R8 minification and resource shrinking enabled):
+   ```bash
+   flutter build apk --release
+   ```
 
-## 🔮 Future Roadmap
+If you modify Drift table definitions, regenerate the database code:
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
 
-*   ☁️ **Cloud Sync**: Supabase integration for cross-device data synchronization.
-*   🤝 **Social Features**: Share PBs and compete with friends.
-*   🧩 **More Puzzles**: Support for 4x4, 2x2, Pyraminx, and other WCA puzzles.
+## Development
 
----
+Run static analysis and the test suite:
 
-**Happy Cubing!** 🟦🟧🟩⬜🟨🟥
+```bash
+flutter analyze
+flutter test
+```
+
+Repository conventions (see `AGENTS.md`, `SPEC.md`, and `UI-FLOW.md`):
+- Use `package:material_ui/material_ui.dart` for Material widgets, icons, and theme types (do not import `package:flutter/material.dart`).
+- Keep `flutter analyze` clean without `// ignore:` or `// ignore_for_file:` suppressions.
+- Keep timer and statistics logic pure Dart with no widget imports.
+
+## Roadmap
+
+| Phase | Scope |
+|---|---|
+| 1. Core (current) | Home, 3x3 timer, result flow, local profile, history, inspection setting |
+| 2. Accounts | Sign-in, cloud sync, progress graphs |
+| 3. Community | Following, scramble of the day, leaderboards, moderation tools |
+| 4. Engagement | Asynchronous races, yearly recap, WCA account linking |
+| 5. Later | Real-time duels, more events, Bluetooth timers, iOS |
+
+See `PRD.md` for full roadmap details.
+
+## License
+
+CornerCut is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE).
+
+Third-party libraries and font licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). CornerCut is not affiliated with or endorsed by the World Cube Association, and recorded times are unofficial.
