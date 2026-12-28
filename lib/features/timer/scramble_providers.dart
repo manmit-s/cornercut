@@ -32,6 +32,11 @@ class ScrambleController extends AsyncNotifier<String> {
       () => ref.read(scrambleServiceProvider).next3x3(),
     );
   }
+
+  /// Replaces the active scramble with a validated user-provided scramble.
+  void setCustomScramble(String scramble) {
+    state = AsyncData(scramble);
+  }
 }
 
 final scrambleControllerProvider =
