@@ -1,0 +1,1826 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:chronospin/app.dart';
+import 'package:chronospin/core/theme/app_theme.dart';
+import 'package:chronospin/core/utils/stats_calculator.dart';
+import 'package:chronospin/core/utils/time_formatter.dart';
+import 'package:chronospin/core/widgets/chunky_button.dart';
+import 'package:chronospin/core/widgets/cornercut_icons.dart';
+import 'package:chronospin/core/widgets/cornercut_toast.dart';
+import 'package:chronospin/data/models/solve.dart';
+import 'package:chronospin/data/repositories/database_providers.dart';
+import 'package:chronospin/features/history/history_providers.dart';
+import 'package:chronospin/features/profile/widgets/solve_detail_sheet.dart';
+import 'package:chronospin/features/timer/timer_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:lottie/lottie.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Dedicated History screen inspired by compact 3-column solve grids,
+/// elevated with a live trend sparkline, comment search, semantic filters,
+/// day summaries, and grid/list views.
+class HistoryScreen extends ConsumerStatefulWidget {
+  /// When true, a right swipe on the body pops back to the underlying `TimerScreen`.
+  final bool openedFromTimer;
+
+  const HistoryScreen({super.key, this.openedFromTimer = false});
+
+  @override
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
+  Offset? _swipeBackStart;
+  bool _swipeBackTriggered = false;
+
+  void _handleSwipeBackStart(DragStartDetails details) {
+    final gestureInsets = MediaQuery.systemGestureInsetsOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final leftEdge = math.max(gestureInsets.left, viewPadding.left);
+    if (details.localPosition.dx < leftEdge) {
+      _swipeBackStart = null;
+      return;
+    }
+    _swipeBackStart = details.localPosition;
+    _swipeBackTriggered = false;
+  }
+
+  void _handleSwipeBackUpdate(DragUpdateDetails details) {
+    final start = _swipeBackStart;
+    if (start == null || _swipeBackTriggered) {
+      return;
+    }
+    final dx = details.localPosition.dx - start.dx;
+    final dy = details.localPosition.dy - start.dy;
+    if (dx >= 72 && dx.abs() > dy.abs() * 1.5) {
+      _swipeBackTriggered = true;
+      _swipeBackStart = null;
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  void _handleSwipeBackEnd(DragEndDetails details) {
+    if (_swipeBackStart != null &&
+        !_swipeBackTriggered &&
+        (details.primaryVelocity ?? 0) >= 360) {
+      _swipeBackTriggered = true;
+      Navigator.of(context).maybePop();
+    }
+    _swipeBackStart = null;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _enterSelectionMode([String? initialId]) {
+    setState(() {
+      _selectionMode = true;
+      if (initialId != null) {
+        _selectedIds.add(initialId);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+        if (_selectedIds.isEmpty) {
+          _selectionMode = false;
+        }
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<Solve> visibleSolves) {
+    final visibleIds = visibleSolves.map((s) => s.id).toSet();
+    final allSelected =
+        visibleIds.isNotEmpty && visibleIds.every(_selectedIds.contains);
+    setState(() {
+      if (allSelected) {
+        _selectedIds.removeAll(visibleIds);
+      } else {
+        _selectedIds.addAll(visibleIds);
+      }
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final idsToDelete = _selectedIds.toList();
+    if (idsToDelete.isEmpty) {
+      return;
+    }
+    final repo = ref.read(solveRepositoryProvider);
+    _exitSelectionMode();
+    await repo.softDeleteSolves(idsToDelete);
+    if (!mounted) {
+      return;
+    }
+    final count = idsToDelete.length;
+    CornerCutToast.show(
+      context,
+      message: '$count ${count == 1 ? 'solve' : 'solves'} deleted',
+      tone: CornerCutToastTone.danger,
+      actionLabel: 'Undo',
+      onAction: () {
+        unawaited(repo.restoreSolves(idsToDelete));
+      },
+    );
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    ref.read(historyFilterProvider.notifier).clearFilters();
+  }
+
+  Future<void> _openTimeFilterDialog(HistoryFilterState current) async {
+    final result = await showDialog<_TimeFilterResult?>(
+      context: context,
+      barrierColor: const Color(0xB30B0C0F),
+      builder: (_) => _TimeFilterDialog(
+        initialOperator: current.timeOperator,
+        initialThresholdMs: current.timeThresholdMs,
+      ),
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    final controller = ref.read(historyFilterProvider.notifier);
+    if (result.cleared) {
+      controller.clearTimeFilter();
+    } else {
+      controller.setTimeFilter(
+        operator: result.operator,
+        thresholdMs: result.thresholdMs,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(historyViewDataProvider);
+    final filterState = data.filterState;
+    final filterController = ref.read(historyFilterProvider.notifier);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final numericTrendCount = data.trendSolvesChronological
+        .where((s) => effectiveCentiseconds(s.rawMs, s.penalty) != null)
+        .length;
+
+    final visibleIds = data.filteredSolves.map((s) => s.id).toSet();
+    final activeSelectedCount =
+        _selectedIds.where(visibleIds.contains).length;
+    final allVisibleSelected =
+        visibleIds.isNotEmpty && activeSelectedCount == visibleIds.length;
+
+    return PopScope(
+      canPop: !_selectionMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectionMode) {
+          _exitSelectionMode();
+        }
+      },
+      child: Scaffold(
+        appBar: _selectionMode
+            ? AppBar(
+                leading: IconButton(
+                  tooltip: 'Cancel selection',
+                  onPressed: _exitSelectionMode,
+                  icon: const CornerCutIcon(
+                    CornerCutIconType.close,
+                    size: 18,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                title: Text('${_selectedIds.length} selected'),
+                actions: [
+                  IconButton(
+                    tooltip: allVisibleSelected ? 'Deselect all' : 'Select all',
+                    onPressed: () => _toggleSelectAll(data.filteredSolves),
+                    icon: CornerCutIcon(
+                      allVisibleSelected
+                          ? CornerCutIconType.deselect
+                          : CornerCutIconType.selectAll,
+                      size: 20,
+                      color: allVisibleSelected
+                          ? AppTheme.primary
+                          : AppTheme.textMuted,
+                    ),
+                  ),
+                ],
+              )
+            : AppBar(
+                title: const Text('History'),
+                actions: [
+                  if (data.filteredSolves.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Select solves',
+                      onPressed: _enterSelectionMode,
+                      icon: const CornerCutIcon(
+                        CornerCutIconType.checklist,
+                        size: 20,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: filterState.sort == HistorySort.newest
+                        ? 'Sort by fastest'
+                        : 'Sort by newest',
+                    onPressed: filterController.toggleSort,
+                    icon: CornerCutIcon(
+                      filterState.sort == HistorySort.newest
+                          ? CornerCutIconType.clock
+                          : CornerCutIconType.speed,
+                      size: 20,
+                      color: filterState.sort == HistorySort.fastest
+                          ? AppTheme.primary
+                          : AppTheme.textMuted,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: filterState.viewMode == HistoryViewMode.grid
+                        ? 'List view'
+                        : 'Grid view',
+                    onPressed: filterController.toggleViewMode,
+                    icon: CornerCutIcon(
+                      filterState.viewMode == HistoryViewMode.grid
+                          ? CornerCutIconType.listView
+                          : CornerCutIconType.gridView,
+                      size: 20,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Start timer',
+                    onPressed: () {
+                      Navigator.of(context)
+                          .push(buildAppRoute(const TimerScreen()));
+                    },
+                    icon: const CornerCutIcon(
+                      CornerCutIconType.timer,
+                      size: 21,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+        bottomNavigationBar: _selectionMode
+            ? SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.screenPadding,
+                    vertical: AppTheme.space12,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppTheme.surfaceRaised,
+                    border: Border(
+                      top: BorderSide(color: AppTheme.borderStrong, width: 1),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${_selectedIds.length} ${_selectedIds.length == 1 ? 'solve' : 'solves'} selected',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.bodyStyle.copyWith(fontSize: 14),
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.space12),
+                      SizedBox(
+                        width: 118,
+                        child: ChunkyButton(
+                          height: AppTheme.minTouchTarget,
+                          variant: ChunkyButtonVariant.danger,
+                          onPressed:
+                              _selectedIds.isEmpty ? null : _deleteSelected,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CornerCutIcon(
+                                CornerCutIconType.delete,
+                                size: 17,
+                                color: AppTheme.onSemantic,
+                              ),
+                              SizedBox(width: 6),
+                              Text('Delete'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : null,
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: widget.openedFromTimer && !_selectionMode
+              ? _handleSwipeBackStart
+              : null,
+          onHorizontalDragUpdate: widget.openedFromTimer && !_selectionMode
+              ? _handleSwipeBackUpdate
+              : null,
+          onHorizontalDragEnd: widget.openedFromTimer && !_selectionMode
+              ? _handleSwipeBackEnd
+              : null,
+          onHorizontalDragCancel: widget.openedFromTimer && !_selectionMode
+              ? () {
+                  _swipeBackStart = null;
+                  _swipeBackTriggered = false;
+                }
+              : null,
+          child: SafeArea(
+        child: data.totalSolves == 0
+            ? _EmptyHistoryView(
+                reduceMotion: reduceMotion,
+                onStartSolving: () {
+                  Navigator.of(context).push(buildAppRoute(const TimerScreen()));
+                },
+              )
+            : CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTheme.screenPadding,
+                      AppTheme.space8,
+                      AppTheme.screenPadding,
+                      0,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        // 1. Live telemetry summary strip
+                        _TelemetryStrip(
+                          ao5: data.filteredSummary.currentAo5.stat,
+                          ao12: data.filteredSummary.currentAo12.stat,
+                          best: data.filteredSummary.bestSingle,
+                          mean: data.filteredSummary.mean,
+                          count: data.filteredSolves.length,
+                        ),
+                        // 2. Live trend sparkline
+                        if (numericTrendCount >= 2) ...[
+                          const SizedBox(height: AppTheme.space12),
+                          _TrendSparklineCard(
+                            solves: data.trendSolvesChronological,
+                            bestCs: data.bestSingleCs,
+                          ),
+                        ],
+                        const SizedBox(height: AppTheme.space12),
+                        // 3. Search comments / scrambles
+                        TextField(
+                          controller: _searchController,
+                          onChanged: filterController.setQuery,
+                          style: AppTheme.bodyStyle.copyWith(fontSize: 14),
+                          decoration: InputDecoration(
+                            hintText: 'Search comments or scrambles',
+                            hintStyle: AppTheme.labelStyle.copyWith(
+                              color: AppTheme.textTertiary,
+                            ),
+                            prefixIcon: const Center(
+                              widthFactor: 1,
+                              child: Padding(
+                                padding: EdgeInsets.only(left: 12, right: 8),
+                                child: CornerCutIcon(
+                                  CornerCutIconType.search,
+                                  color: AppTheme.textTertiary,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 38,
+                              minHeight: 38,
+                            ),
+                            suffixIcon: filterState.query.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const CornerCutIcon(
+                                      CornerCutIconType.close,
+                                      size: 16,
+                                      color: AppTheme.textMuted,
+                                    ),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      filterController.setQuery('');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: AppTheme.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppTheme.space12,
+                              vertical: AppTheme.space12,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.buttonRadius),
+                              borderSide: const BorderSide(
+                                color: AppTheme.border,
+                                width: 1,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.buttonRadius),
+                              borderSide: const BorderSide(
+                                color: AppTheme.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.space12),
+                        // 4. Semantic filter chips
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _FilterChipPill(
+                                label: 'All',
+                                selected:
+                                    filterState.filter == HistoryFilter.all,
+                                accent: AppTheme.primary,
+                                wash: AppTheme.mintWash,
+                                onTap: () =>
+                                    filterController.setFilter(HistoryFilter.all),
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              _FilterChipPill(
+                                label: 'PB',
+                                selected:
+                                    filterState.filter == HistoryFilter.pb,
+                                accent: AppTheme.primary,
+                                wash: AppTheme.mintWash,
+                                onTap: () =>
+                                    filterController.setFilter(HistoryFilter.pb),
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              _FilterChipPill(
+                                label: '+2',
+                                selected:
+                                    filterState.filter == HistoryFilter.plus2,
+                                accent: AppTheme.inspection,
+                                wash: AppTheme.inspectWash,
+                                onTap: () => filterController
+                                    .setFilter(HistoryFilter.plus2),
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              _FilterChipPill(
+                                label: 'DNF',
+                                selected:
+                                    filterState.filter == HistoryFilter.dnf,
+                                accent: AppTheme.duel,
+                                wash: AppTheme.coralWash,
+                                onTap: () =>
+                                    filterController.setFilter(HistoryFilter.dnf),
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              _FilterChipPill(
+                                label: 'Notes',
+                                selected: filterState.filter ==
+                                    HistoryFilter.commented,
+                                accent: AppTheme.streak,
+                                wash: AppTheme.amberWash,
+                                onTap: () => filterController
+                                    .setFilter(HistoryFilter.commented),
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              _TimeFilterPill(
+                                label: filterState.timeFilterLabel,
+                                onTap: () => _openTimeFilterDialog(filterState),
+                                onClear: filterState.hasTimeFilter
+                                    ? filterController.clearTimeFilter
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.space16),
+                      ]),
+                    ),
+                  ),
+
+                  // 5. No search/filter matches
+                  if (data.filteredSolves.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.all(AppTheme.screenPadding),
+                      sliver: SliverToBoxAdapter(
+                        child: Container(
+                          padding: const EdgeInsets.all(AppTheme.space24),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surface,
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.cornerRadius),
+                            border: Border.all(color: AppTheme.border, width: 1),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'No matching solves.',
+                                style: AppTheme.bodyStyle,
+                              ),
+                              const SizedBox(height: AppTheme.space8),
+                              Text(
+                                'Try a different filter or clear your search.',
+                                textAlign: TextAlign.center,
+                                style: AppTheme.labelStyle,
+                              ),
+                              const SizedBox(height: AppTheme.space16),
+                              ChunkyButton(
+                                variant: ChunkyButtonVariant.secondary,
+                                height: AppTheme.minTouchTarget,
+                                expand: false,
+                                onPressed: _clearFilters,
+                                child: const Text('Clear filters'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  // 6. Fastest-first flat view (no day sections)
+                  else if (filterState.sort == HistorySort.fastest)
+                    ..._buildSolveCollectionSlivers(
+                      context,
+                      solves: data.filteredSolves,
+                      bestSingleCs: data.bestSingleCs,
+                      viewMode: filterState.viewMode,
+                    )
+                  // 7. Newest-first grouped by local day
+                  else
+                    for (final section in data.daySections) ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTheme.screenPadding,
+                          AppTheme.space8,
+                          AppTheme.screenPadding,
+                          AppTheme.space8,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _DaySectionHeader(section: section),
+                        ),
+                      ),
+                      ..._buildSolveCollectionSlivers(
+                        context,
+                        solves: section.solves,
+                        bestSingleCs: data.bestSingleCs,
+                        viewMode: filterState.viewMode,
+                      ),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: AppTheme.space12),
+                      ),
+                    ],
+
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppTheme.space24),
+                  ),
+                ],
+              ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildSolveCollectionSlivers(
+    BuildContext context, {
+    required List<Solve> solves,
+    required int? bestSingleCs,
+    required HistoryViewMode viewMode,
+  }) {
+    if (viewMode == HistoryViewMode.grid) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.screenPadding,
+          ),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: AppTheme.space8,
+              crossAxisSpacing: AppTheme.space8,
+              childAspectRatio: 1.55,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, i) {
+                final solve = solves[i];
+                final isPb = bestSingleCs != null &&
+                    effectiveCentiseconds(solve.rawMs, solve.penalty) ==
+                        bestSingleCs;
+                return _SolveGridTile(
+                  solve: solve,
+                  isPb: isPb,
+                  selectionMode: _selectionMode,
+                  isSelected: _selectedIds.contains(solve.id),
+                  onTap: () {
+                    if (_selectionMode) {
+                      _toggleSelection(solve.id);
+                    } else {
+                      showSolveDetailSheet(context, solve.id);
+                    }
+                  },
+                  onLongPress: () {
+                    if (!_selectionMode) {
+                      _enterSelectionMode(solve.id);
+                    } else {
+                      _toggleSelection(solve.id);
+                    }
+                  },
+                );
+              },
+              childCount: solves.length,
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPadding,
+        ),
+        sliver: SliverToBoxAdapter(
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+              border: Border.all(color: AppTheme.border, width: 1),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (int i = 0; i < solves.length; i++) ...[
+                  if (i > 0) Container(height: 1, color: AppTheme.border),
+                  _SolveListRow(
+                    solve: solves[i],
+                    isPb: bestSingleCs != null &&
+                        effectiveCentiseconds(
+                              solves[i].rawMs,
+                              solves[i].penalty,
+                            ) ==
+                            bestSingleCs,
+                    selectionMode: _selectionMode,
+                    isSelected: _selectedIds.contains(solves[i].id),
+                    onTap: () {
+                      if (_selectionMode) {
+                        _toggleSelection(solves[i].id);
+                      } else {
+                        showSolveDetailSheet(context, solves[i].id);
+                      }
+                    },
+                    onLongPress: () {
+                      if (!_selectionMode) {
+                        _enterSelectionMode(solves[i].id);
+                      } else {
+                        _toggleSelection(solves[i].id);
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+}
+
+class _TelemetryStrip extends StatelessWidget {
+  final FormattedStat ao5;
+  final FormattedStat ao12;
+  final FormattedStat best;
+  final FormattedStat mean;
+  final int count;
+
+  const _TelemetryStrip({
+    required this.ao5,
+    required this.ao12,
+    required this.best,
+    required this.mean,
+    required this.count,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+        border: Border.all(color: AppTheme.borderStrong, width: 1),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _StripMetric(
+                  label: 'AO5',
+                  value: ao5.format(),
+                  isDnf: ao5.isDnf,
+                ),
+              ),
+              Container(width: 1, height: 42, color: AppTheme.border),
+              Expanded(
+                child: _StripMetric(
+                  label: 'AO12',
+                  value: ao12.format(),
+                  isDnf: ao12.isDnf,
+                ),
+              ),
+            ],
+          ),
+          Container(height: 1, color: AppTheme.border),
+          Row(
+            children: [
+              Expanded(
+                child: _StripMetric(
+                  label: 'BEST',
+                  value: best.format(),
+                  isDnf: best.isDnf,
+                  accent: !best.isMissing && !best.isDnf,
+                ),
+              ),
+              Container(width: 1, height: 42, color: AppTheme.border),
+              Expanded(
+                child: _StripMetric(
+                  label: 'MEAN',
+                  value: mean.format(),
+                  isDnf: mean.isDnf,
+                ),
+              ),
+              Container(width: 1, height: 42, color: AppTheme.border),
+              Expanded(
+                child: _StripMetric(
+                  label: 'SOLVES',
+                  value: '$count',
+                  isDnf: false,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StripMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isDnf;
+  final bool accent;
+
+  const _StripMetric({
+    required this.label,
+    required this.value,
+    required this.isDnf,
+    this.accent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTheme.sectionLabelStyle.copyWith(
+                fontSize: 9,
+                letterSpacing: 0.7,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTheme.monoBodyStyle.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: isDnf
+                    ? AppTheme.duel
+                    : (accent ? AppTheme.primary : AppTheme.textPrimary),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrendSparklineCard extends StatelessWidget {
+  final List<Solve> solves;
+  final int? bestCs;
+
+  const _TrendSparklineCard({
+    required this.solves,
+    required this.bestCs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final numericCs = solves
+        .map((s) => effectiveCentiseconds(s.rawMs, s.penalty))
+        .whereType<int>()
+        .toList();
+
+    int? trendDelta;
+    if (numericCs.length >= 4) {
+      final mid = numericCs.length ~/ 2;
+      final firstHalf = numericCs.sublist(0, mid);
+      final secondHalf = numericCs.sublist(mid);
+      final firstAvg = firstHalf.reduce((a, b) => a + b) / firstHalf.length;
+      final secondAvg = secondHalf.reduce((a, b) => a + b) / secondHalf.length;
+      trendDelta = (secondAvg - firstAvg).round();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.space12),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+        border: Border.all(color: AppTheme.border, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'TREND · LAST ${solves.length}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.sectionLabelStyle.copyWith(
+                    fontSize: 10,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ),
+              if (trendDelta != null) ...[
+                const SizedBox(width: AppTheme.space8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatSignedCentiseconds(trendDelta),
+                      style: AppTheme.monoDeltaStyle.copyWith(
+                        fontSize: 12,
+                        color: trendDelta < 0
+                            ? AppTheme.primary
+                            : (trendDelta > 0
+                                ? AppTheme.duel
+                                : AppTheme.textMuted),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppTheme.space8),
+          SizedBox(
+            height: 62,
+            child: CustomPaint(
+              painter: _SparklinePainter(solves: solves, bestCs: bestCs),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  final List<Solve> solves;
+  final int? bestCs;
+
+  const _SparklinePainter({
+    required this.solves,
+    required this.bestCs,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final values = solves
+        .map((s) => effectiveCentiseconds(s.rawMs, s.penalty))
+        .toList();
+    final numeric = values.whereType<int>().toList();
+    if (numeric.length < 2) {
+      return;
+    }
+
+    int minVal = numeric.reduce((a, b) => a < b ? a : b);
+    int maxVal = numeric.reduce((a, b) => a > b ? a : b);
+    if (maxVal == minVal) {
+      minVal -= 50;
+      maxVal += 50;
+    }
+    final range = (maxVal - minVal).toDouble();
+    final mean = numeric.reduce((a, b) => a + b) / numeric.length;
+
+    const double padY = 8;
+    final usableHeight = size.height - padY * 2;
+    final stepX =
+        values.length > 1 ? size.width / (values.length - 1) : size.width;
+
+    // Subtle dashed horizontal mean line
+    final meanY = padY + (1 - (mean - minVal) / range) * usableHeight;
+    final dashPaint = Paint()
+      ..color = AppTheme.borderStrong
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(
+        Offset(x, meanY),
+        Offset((x + 4).clamp(0, size.width), meanY),
+        dashPaint,
+      );
+    }
+
+    final points = <Offset>[];
+    final pbPoints = <Offset>[];
+    final dnfXs = <double>[];
+
+    for (int i = 0; i < values.length; i++) {
+      final x = i * stepX;
+      final v = values[i];
+      if (v == null) {
+        dnfXs.add(x);
+        continue;
+      }
+      final y = padY + (1 - (v - minVal) / range) * usableHeight;
+      final p = Offset(x, y);
+      points.add(p);
+      if (bestCs != null && v == bestCs) {
+        pbPoints.add(p);
+      }
+    }
+
+    if (points.length >= 2) {
+      final linePath = Path()..moveTo(points.first.dx, points.first.dy);
+      for (int i = 1; i < points.length; i++) {
+        linePath.lineTo(points[i].dx, points[i].dy);
+      }
+
+      // Soft mint gradient fill below curve
+      final fillPath = Path.from(linePath)
+        ..lineTo(points.last.dx, size.height)
+        ..lineTo(points.first.dx, size.height)
+        ..close();
+
+      canvas.drawPath(
+        fillPath,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppTheme.primary.withValues(alpha: 0.22),
+              AppTheme.primary.withValues(alpha: 0.0),
+            ],
+          ).createShader(Offset.zero & size),
+      );
+
+      canvas.drawPath(
+        linePath,
+        Paint()
+          ..color = AppTheme.primary
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // PB markers
+    for (final p in pbPoints) {
+      canvas.drawCircle(
+        p,
+        5.5,
+        Paint()..color = AppTheme.primary.withValues(alpha: 0.24),
+      );
+      canvas.drawCircle(p, 3.0, Paint()..color = AppTheme.primary);
+    }
+
+    // DNF ticks along the top edge
+    for (final dx in dnfXs) {
+      canvas.drawCircle(Offset(dx, 4), 2.5, Paint()..color = AppTheme.duel);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparklinePainter oldDelegate) {
+    return oldDelegate.solves != solves || oldDelegate.bestCs != bestCs;
+  }
+}
+
+class _TimeFilterResult {
+  final bool cleared;
+  final HistoryTimeOperator operator;
+  final int? thresholdMs;
+
+  const _TimeFilterResult.cleared()
+      : cleared = true,
+        operator = HistoryTimeOperator.lessThan,
+        thresholdMs = null;
+
+  const _TimeFilterResult.apply({
+    required this.operator,
+    required this.thresholdMs,
+  }) : cleared = false;
+}
+
+class _TimeFilterPill extends StatelessWidget {
+  final String? label;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  const _TimeFilterPill({
+    required this.label,
+    required this.onTap,
+    this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final active = label != null;
+    return Material(
+      color: active ? AppTheme.mintWash : AppTheme.surface,
+      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: EdgeInsets.only(
+            left: AppTheme.space12,
+            right: onClear != null ? 6 : AppTheme.space12,
+            top: 6,
+            bottom: 6,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+            border: Border.all(
+              color: active
+                  ? AppTheme.primary.withValues(alpha: 0.55)
+                  : AppTheme.border,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CornerCutIcon(
+                CornerCutIconType.timer,
+                size: 15,
+                color: active ? AppTheme.primary : AppTheme.textMuted,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label ?? 'Time',
+                style: AppTheme.monoDeltaStyle.copyWith(
+                  fontSize: 12,
+                  color: active ? AppTheme.primary : AppTheme.textMuted,
+                ),
+              ),
+              if (onClear != null) ...[
+                const SizedBox(width: 4),
+                Semantics(
+                  button: true,
+                  label: 'Clear time filter',
+                  child: GestureDetector(
+                    onTap: onClear,
+                    child: const Padding(
+                      padding: EdgeInsets.all(2),
+                      child: CornerCutIcon(
+                        CornerCutIconType.close,
+                        size: 12,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeFilterDialog extends StatefulWidget {
+  final HistoryTimeOperator initialOperator;
+  final int? initialThresholdMs;
+
+  const _TimeFilterDialog({
+    required this.initialOperator,
+    required this.initialThresholdMs,
+  });
+
+  @override
+  State<_TimeFilterDialog> createState() => _TimeFilterDialogState();
+}
+
+class _TimeFilterDialogState extends State<_TimeFilterDialog> {
+  late HistoryTimeOperator _operator;
+  late final TextEditingController _controller;
+  String? _error;
+
+  static const List<int> _presetSeconds = [10, 12, 15, 20, 30];
+
+  @override
+  void initState() {
+    super.initState();
+    _operator = widget.initialOperator;
+    final initial = widget.initialThresholdMs;
+    _controller = TextEditingController(
+      text: initial == null ? '' : formatCentiseconds(initial ~/ 10),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final raw = _controller.text.trim();
+    final seconds = double.tryParse(raw);
+    if (seconds == null || seconds <= 0 || seconds > 3600) {
+      setState(() => _error = 'Enter a valid time in seconds (e.g. 12.5)');
+      return;
+    }
+    final ms = (seconds * 1000).round();
+    Navigator.of(context).pop(
+      _TimeFilterResult.apply(operator: _operator, thresholdMs: ms),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: AppTheme.surface,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.screenPadding,
+        vertical: AppTheme.space24,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
+        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppTheme.screenPadding),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Filter by time', style: AppTheme.titleStyle),
+              const SizedBox(height: AppTheme.space4),
+              Text(
+                'Show solves faster or slower than a cutoff (DNFs excluded).',
+                style: AppTheme.labelStyle,
+              ),
+              const SizedBox(height: AppTheme.space16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChunkyButton(
+                      height: 44,
+                      variant: _operator == HistoryTimeOperator.lessThan
+                          ? ChunkyButtonVariant.selected
+                          : ChunkyButtonVariant.secondary,
+                      onPressed: () {
+                        setState(() => _operator = HistoryTimeOperator.lessThan);
+                      },
+                      child: const Text('< Faster than'),
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.space8),
+                  Expanded(
+                    child: ChunkyButton(
+                      height: 44,
+                      variant: _operator == HistoryTimeOperator.greaterThan
+                          ? ChunkyButtonVariant.selected
+                          : ChunkyButtonVariant.secondary,
+                      onPressed: () {
+                        setState(
+                          () => _operator = HistoryTimeOperator.greaterThan,
+                        );
+                      },
+                      child: const Text('> Slower than'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppTheme.space16),
+              TextField(
+                controller: _controller,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                style: AppTheme.monoBodyStyle.copyWith(fontSize: 18),
+                onChanged: (_) {
+                  if (_error != null) {
+                    setState(() => _error = null);
+                  }
+                },
+                onSubmitted: (_) => _apply(),
+                decoration: InputDecoration(
+                  hintText: '12.00',
+                  hintStyle: AppTheme.monoBodyStyle.copyWith(
+                    color: AppTheme.textTertiary,
+                    fontSize: 18,
+                  ),
+                  suffixText: 's',
+                  suffixStyle: AppTheme.monoBodyStyle.copyWith(
+                    color: AppTheme.textMuted,
+                  ),
+                  errorText: _error,
+                  filled: true,
+                  fillColor: AppTheme.bg,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+                    borderSide:
+                        const BorderSide(color: AppTheme.border, width: 1),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+                    borderSide:
+                        const BorderSide(color: AppTheme.primary, width: 1.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppTheme.space12),
+              Wrap(
+                spacing: AppTheme.space8,
+                runSpacing: AppTheme.space8,
+                children: [
+                  for (final s in _presetSeconds)
+                    Material(
+                      color: AppTheme.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+                      child: InkWell(
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.chipRadius),
+                        onTap: () {
+                          _controller.text = '$s';
+                          setState(() => _error = null);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTheme.space12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.chipRadius),
+                            border: Border.all(
+                              color: AppTheme.borderStrong,
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            '${s}s',
+                            style: AppTheme.monoDeltaStyle.copyWith(
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppTheme.space24),
+              Row(
+                children: [
+                  if (widget.initialThresholdMs != null)
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context)
+                            .pop(const _TimeFilterResult.cleared());
+                      },
+                      child: Text(
+                        'Clear',
+                        style: AppTheme.labelStyle.copyWith(
+                          color: AppTheme.duel,
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: AppTheme.space8),
+                  SizedBox(
+                    width: 96,
+                    child: ChunkyButton(
+                      height: AppTheme.minTouchTarget,
+                      onPressed: _apply,
+                      child: const Text('Apply'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChipPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accent;
+  final Color wash;
+  final VoidCallback onTap;
+
+  const _FilterChipPill({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.wash,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? wash : AppTheme.surface,
+      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.space12,
+            vertical: 6,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+            border: Border.all(
+              color: selected ? accent.withValues(alpha: 0.55) : AppTheme.border,
+              width: 1,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: AppTheme.monoDeltaStyle.copyWith(
+                fontSize: 12,
+                color: selected ? accent : AppTheme.textMuted,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DaySectionHeader extends StatelessWidget {
+  final HistoryDaySection section;
+
+  const _DaySectionHeader({required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final count = section.solves.length;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            section.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.sectionLabelStyle.copyWith(
+              fontSize: 11,
+              color: AppTheme.textMuted,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppTheme.space8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              '$count ${count == 1 ? 'solve' : 'solves'} · mean ${section.mean.format()}',
+              style: AppTheme.monoDeltaStyle.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Compact Twisty-inspired 3-column solve tile elevated with PB/penalty/note cues.
+class _SolveGridTile extends StatelessWidget {
+  final Solve solve;
+  final bool isPb;
+  final bool selectionMode;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _SolveGridTile({
+    required this.solve,
+    required this.isPb,
+    required this.selectionMode,
+    required this.isSelected,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final formatted = formatSingle(solve.rawMs, solve.penalty);
+    final dateLabel = DateFormat('MM/dd').format(solve.createdAt.toLocal());
+    final isPlus2 = solve.penalty == SolvePenalty.plus2;
+    final isDnf = solve.penalty == SolvePenalty.dnf;
+    final hasComment =
+        solve.comment != null && solve.comment!.trim().isNotEmpty;
+
+    final Color bgColor;
+    final Color borderColor;
+    double borderWidth = 1;
+    if (isSelected) {
+      bgColor = AppTheme.coralWash;
+      borderColor = AppTheme.duel;
+      borderWidth = 1.5;
+    } else if (isDnf) {
+      bgColor = AppTheme.coralWash;
+      borderColor = AppTheme.duel.withValues(alpha: 0.42);
+    } else if (isPb) {
+      bgColor = AppTheme.mintWash;
+      borderColor = AppTheme.primary.withValues(alpha: 0.55);
+    } else if (isPlus2) {
+      bgColor = AppTheme.surface;
+      borderColor = AppTheme.inspection.withValues(alpha: 0.42);
+    } else {
+      bgColor = AppTheme.surface;
+      borderColor = AppTheme.border;
+    }
+
+    return Material(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+            border: Border.all(color: borderColor, width: borderWidth),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        dateLabel,
+                        style: AppTheme.monoDeltaStyle.copyWith(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (selectionMode)
+                    _SelectionDot(isSelected: isSelected)
+                  else if (isPb)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'PB',
+                        style: AppTheme.monoDeltaStyle.copyWith(
+                          fontSize: 8.5,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    )
+                  else if (hasComment)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.streak,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: isPlus2 && formatted.endsWith('+')
+                        ? Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: formatted.substring(
+                                    0,
+                                    formatted.length - 1,
+                                  ),
+                                  style: AppTheme.monoBodyStyle.copyWith(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: '+',
+                                  style: AppTheme.monoBodyStyle.copyWith(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.inspection,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Text(
+                            formatted,
+                            style: AppTheme.monoBodyStyle.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: isDnf
+                                  ? AppTheme.duel
+                                  : (isPb
+                                      ? AppTheme.primary
+                                      : AppTheme.textPrimary),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectionDot extends StatelessWidget {
+  final bool isSelected;
+
+  const _SelectionDot({required this.isSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 16,
+      height: 16,
+      decoration: BoxDecoration(
+        color: isSelected ? AppTheme.duel : Colors.transparent,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isSelected ? AppTheme.duel : AppTheme.borderStrong,
+          width: 1.5,
+        ),
+      ),
+      child: isSelected
+          ? const Center(
+              child: CornerCutIcon(
+                CornerCutIconType.check,
+                size: 11,
+                color: AppTheme.onSemantic,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+class _SolveListRow extends StatelessWidget {
+  final Solve solve;
+  final bool isPb;
+  final bool selectionMode;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _SolveListRow({
+    required this.solve,
+    required this.isPb,
+    required this.selectionMode,
+    required this.isSelected,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final formatted = formatSingle(solve.rawMs, solve.penalty);
+    final clockTime = DateFormat('HH:mm').format(solve.createdAt.toLocal());
+    final isPlus2 = solve.penalty == SolvePenalty.plus2;
+    final isDnf = solve.penalty == SolvePenalty.dnf;
+    final hasComment =
+        solve.comment != null && solve.comment!.trim().isNotEmpty;
+
+    return Material(
+      color: isSelected ? AppTheme.coralWash : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.space16,
+            vertical: AppTheme.space12,
+          ),
+          child: Row(
+            children: [
+              if (selectionMode) ...[
+                _SelectionDot(isSelected: isSelected),
+                const SizedBox(width: AppTheme.space12),
+              ],
+              if (isPlus2 && formatted.endsWith('+'))
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: formatted.substring(0, formatted.length - 1),
+                        style: AppTheme.monoBodyStyle,
+                      ),
+                      TextSpan(
+                        text: '+',
+                        style: AppTheme.monoBodyStyle.copyWith(
+                          color: AppTheme.inspection,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Text(
+                  formatted,
+                  style: AppTheme.monoBodyStyle.copyWith(
+                    color: isDnf
+                        ? AppTheme.duel
+                        : (isPb ? AppTheme.primary : AppTheme.textPrimary),
+                  ),
+                ),
+              if (isPb) ...[
+                const SizedBox(width: AppTheme.space8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.mintWash,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: AppTheme.primary.withValues(alpha: 0.4),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    'PB',
+                    style: AppTheme.monoDeltaStyle.copyWith(
+                      fontSize: 10,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: AppTheme.space8),
+              if (hasComment)
+                Expanded(
+                  child: Text(
+                    solve.comment!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.labelStyle.copyWith(
+                      fontSize: 12,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
+              const SizedBox(width: AppTheme.space8),
+              Text(
+                clockTime,
+                style: AppTheme.monoDeltaStyle.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyHistoryView extends StatelessWidget {
+  final bool reduceMotion;
+  final VoidCallback onStartSolving;
+
+  const _EmptyHistoryView({
+    required this.reduceMotion,
+    required this.onStartSolving,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.screenPadding),
+        child: Container(
+          padding: const EdgeInsets.all(AppTheme.space24),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+            border: Border.all(color: AppTheme.border, width: 1),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Lottie.asset(
+                AppTheme.emptyStateLottie,
+                width: 84,
+                height: 84,
+                animate: !reduceMotion,
+              ),
+              const SizedBox(height: AppTheme.space12),
+              Text('No solves yet', style: AppTheme.titleStyle),
+              const SizedBox(height: AppTheme.space8),
+              Text(
+                'Complete a solve and your times, trend line, and notes will appear here.',
+                textAlign: TextAlign.center,
+                style: AppTheme.labelStyle,
+              ),
+              const SizedBox(height: AppTheme.space24),
+              ChunkyButton(
+                onPressed: onStartSolving,
+                child: const Text('Start solving'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
