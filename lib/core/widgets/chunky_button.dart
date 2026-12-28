@@ -1,19 +1,22 @@
 import 'package:chronospin/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Variants for [ChunkyButton] matching CornerCut's token palette.
+/// Semantic variants for [ChunkyButton] aligned with CornerCut's color temperatures.
 enum ChunkyButtonVariant {
   primary,
   secondary,
   selected,
+  warning,
+  danger,
 }
 
-/// Tactile 16 px rounded button with a 4 px bottom pressed ledge.
+/// Refined tactile button with sharp 12 px corners and a 3 px pressed ledge.
 class ChunkyButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
   final ChunkyButtonVariant variant;
   final double height;
+  final double radius;
   final bool expand;
   final String? semanticsLabel;
 
@@ -23,6 +26,7 @@ class ChunkyButton extends StatefulWidget {
     required this.onPressed,
     this.variant = ChunkyButtonVariant.primary,
     this.height = AppTheme.mainButtonHeight,
+    this.radius = AppTheme.buttonRadius,
     this.expand = true,
     this.semanticsLabel,
   });
@@ -43,17 +47,35 @@ class _ChunkyButtonState extends State<ChunkyButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
-    final (Color faceColor, Color ledgeColor, Color textColor) =
-        switch (widget.variant) {
+    final (
+      Color faceColor,
+      Color ledgeColor,
+      Color textColor,
+      Color? borderColor,
+    ) = switch (widget.variant) {
       ChunkyButtonVariant.primary || ChunkyButtonVariant.selected => (
-          enabled ? AppTheme.primary : AppTheme.surfaceRaised,
+          enabled ? AppTheme.primary : AppTheme.elevated,
           enabled ? AppTheme.primaryLedge : AppTheme.secondaryLedge,
           enabled ? AppTheme.onPrimary : AppTheme.textMuted,
+          null,
+        ),
+      ChunkyButtonVariant.warning => (
+          enabled ? AppTheme.inspection : AppTheme.elevated,
+          enabled ? AppTheme.inspectionLedge : AppTheme.secondaryLedge,
+          enabled ? AppTheme.onSemantic : AppTheme.textMuted,
+          null,
+        ),
+      ChunkyButtonVariant.danger => (
+          enabled ? AppTheme.duel : AppTheme.elevated,
+          enabled ? AppTheme.duelLedge : AppTheme.secondaryLedge,
+          enabled ? AppTheme.onSemantic : AppTheme.textMuted,
+          null,
         ),
       ChunkyButtonVariant.secondary => (
-          AppTheme.surfaceRaised,
+          AppTheme.elevated,
           AppTheme.secondaryLedge,
           enabled ? AppTheme.textPrimary : AppTheme.textMuted,
+          AppTheme.borderStrong,
         ),
     };
 
@@ -61,6 +83,7 @@ class _ChunkyButtonState extends State<ChunkyButton> {
     final ledge = AppTheme.buttonLedge;
     final topOffset = depressed ? ledge : 0.0;
     final bottomInset = depressed ? 0.0 : ledge;
+    final borderRadius = BorderRadius.circular(widget.radius);
 
     return Semantics(
       button: true,
@@ -91,17 +114,24 @@ class _ChunkyButtonState extends State<ChunkyButton> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: ledgeColor,
-                      borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+                      borderRadius: borderRadius,
                     ),
                   ),
                 ),
-                Positioned.fill(
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 50),
+                  curve: AppTheme.motionSnap,
+                  left: 0,
+                  right: 0,
                   top: topOffset,
                   bottom: bottomInset,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: faceColor,
-                      borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+                      borderRadius: borderRadius,
+                      border: borderColor != null
+                          ? Border.all(color: borderColor, width: 1)
+                          : null,
                     ),
                     child: Center(
                       child: Padding(
@@ -109,7 +139,10 @@ class _ChunkyButtonState extends State<ChunkyButton> {
                           horizontal: AppTheme.space16,
                         ),
                         child: DefaultTextStyle.merge(
-                          style: AppTheme.bodyStyle.copyWith(color: textColor),
+                          style: AppTheme.bodyStyle.copyWith(
+                            color: textColor,
+                            letterSpacing: 0.2,
+                          ),
                           child: IconTheme.merge(
                             data: IconThemeData(color: textColor),
                             child: FittedBox(
