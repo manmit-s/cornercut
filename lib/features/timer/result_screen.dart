@@ -5,6 +5,7 @@ import 'package:chronospin/core/theme/app_theme.dart';
 import 'package:chronospin/core/utils/stats_calculator.dart';
 import 'package:chronospin/core/utils/time_formatter.dart';
 import 'package:chronospin/core/widgets/chunky_button.dart';
+import 'package:chronospin/core/widgets/cornercut_toast.dart';
 import 'package:chronospin/data/models/solve.dart';
 import 'package:chronospin/data/repositories/database_providers.dart';
 import 'package:chronospin/features/timer/timer_providers.dart';
@@ -13,7 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Post-solve Result screen (`SPEC.md` §4 & §6, `UI-FLOW.md` §4).
+/// Post-solve Result screen leading with emotional payoff before actions.
 class ResultScreen extends ConsumerStatefulWidget {
   final StoppedSolvePayload solvePayload;
 
@@ -119,24 +120,19 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
     setState(() => _isBusy = true);
     final repo = ref.read(solveRepositoryProvider);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await repo.softDeleteSolve(solve.id);
       if (!mounted) {
         return;
       }
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 5),
-          content: const Text('Solve deleted'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              unawaited(repo.restoreSolve(solve.id));
-            },
-          ),
-        ),
+      CornerCutToast.show(
+        context,
+        message: 'Solve deleted',
+        tone: CornerCutToastTone.danger,
+        actionLabel: 'Undo',
+        onAction: () {
+          unawaited(repo.restoreSolve(solve.id));
+        },
       );
       Navigator.of(context).pop();
     } finally {
@@ -198,6 +194,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       widget.solvePayload.rawMs,
       _selectedPenalty,
     );
+    final isPlus2 = _selectedPenalty == SolvePenalty.plus2;
+    final isDnf = _selectedPenalty == SolvePenalty.dnf;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
@@ -219,29 +217,35 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         Center(
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: AppTheme.space16,
-                              vertical: AppTheme.space8 / 2,
+                              horizontal: AppTheme.space12,
+                              vertical: AppTheme.space4 + 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.surface,
+                              color: AppTheme.mintWash,
                               borderRadius:
-                                  BorderRadius.circular(AppTheme.cornerRadius),
+                                  BorderRadius.circular(AppTheme.chipRadius),
+                              border: Border.all(
+                                color: AppTheme.primary.withValues(alpha: 0.45),
+                                width: 1,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Lottie.asset(
                                   AppTheme.newBestLottie,
-                                  width: AppTheme.space24,
-                                  height: AppTheme.space24,
+                                  width: 20,
+                                  height: 20,
                                   repeat: false,
                                   animate: !reduceMotion,
                                 ),
                                 const SizedBox(width: AppTheme.space8),
                                 Text(
                                   'New best',
-                                  style: AppTheme.bodyStyle.copyWith(
+                                  style: AppTheme.labelStyle.copyWith(
                                     color: AppTheme.primary,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.2,
                                   ),
                                 ),
                               ],
@@ -252,26 +256,48 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                       ],
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          formattedTime,
-                          textAlign: TextAlign.center,
-                          style: AppTheme.resultStyle.copyWith(
-                            color: _selectedPenalty == SolvePenalty.dnf
-                                ? AppTheme.holding
-                                : AppTheme.textPrimary,
-                          ),
-                        ),
+                        child: isPlus2 && formattedTime.endsWith('+')
+                            ? Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: formattedTime.substring(
+                                        0,
+                                        formattedTime.length - 1,
+                                      ),
+                                      style: AppTheme.resultStyle,
+                                    ),
+                                    TextSpan(
+                                      text: '+',
+                                      style: AppTheme.resultStyle.copyWith(
+                                        color: AppTheme.inspection,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                              )
+                            : Text(
+                                formattedTime,
+                                textAlign: TextAlign.center,
+                                style: AppTheme.resultStyle.copyWith(
+                                  color: isDnf
+                                      ? AppTheme.duel
+                                      : AppTheme.textPrimary,
+                                ),
+                              ),
                       ),
                       if (ao5Delta != null) ...[
-                        const SizedBox(height: AppTheme.space8),
+                        const SizedBox(height: AppTheme.space12),
                         Text(
                           '${formatSignedCentiseconds(ao5Delta)} vs prev Ao5',
                           textAlign: TextAlign.center,
-                          style: AppTheme.monoBodyStyle.copyWith(
+                          style: AppTheme.monoDeltaStyle.copyWith(
+                            fontSize: 14,
                             color: ao5Delta < 0
                                 ? AppTheme.primary
                                 : (ao5Delta > 0
-                                    ? AppTheme.holding
+                                    ? AppTheme.duel
                                     : AppTheme.textMuted),
                           ),
                         ),
@@ -280,8 +306,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                       Text(
                         widget.solvePayload.scramble,
                         textAlign: TextAlign.center,
-                        style: AppTheme.labelStyle.copyWith(
-                          fontFamily: AppTheme.monoFontFamily,
+                        style: AppTheme.monoDeltaStyle.copyWith(
+                          color: AppTheme.textTertiary,
+                          fontWeight: FontWeight.w500,
+                          height: 1.45,
                         ),
                       ),
                       if (_saveFailed) ...[
@@ -289,9 +317,13 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         Container(
                           padding: const EdgeInsets.all(AppTheme.space16),
                           decoration: BoxDecoration(
-                            color: AppTheme.surface,
+                            color: AppTheme.coralWash,
                             borderRadius:
                                 BorderRadius.circular(AppTheme.cornerRadius),
+                            border: Border.all(
+                              color: AppTheme.duel.withValues(alpha: 0.55),
+                              width: 1,
+                            ),
                           ),
                           child: Column(
                             children: [
@@ -299,10 +331,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                                 "Couldn't save this solve. Try again.",
                                 textAlign: TextAlign.center,
                                 style: AppTheme.bodyStyle.copyWith(
-                                  color: AppTheme.holding,
+                                  color: AppTheme.duel,
                                 ),
                               ),
-                              const SizedBox(height: AppTheme.space8),
+                              const SizedBox(height: AppTheme.space12),
                               ChunkyButton(
                                 variant: ChunkyButtonVariant.secondary,
                                 height: AppTheme.minTouchTarget,
@@ -333,7 +365,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                             child: ChunkyButton(
                               height: AppTheme.minTouchTarget,
                               variant: _selectedPenalty == SolvePenalty.plus2
-                                  ? ChunkyButtonVariant.selected
+                                  ? ChunkyButtonVariant.warning
                                   : ChunkyButtonVariant.secondary,
                               semanticsLabel: 'Penalty plus 2 seconds',
                               onPressed: () =>
@@ -346,7 +378,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                             child: ChunkyButton(
                               height: AppTheme.minTouchTarget,
                               variant: _selectedPenalty == SolvePenalty.dnf
-                                  ? ChunkyButtonVariant.selected
+                                  ? ChunkyButtonVariant.danger
                                   : ChunkyButtonVariant.secondary,
                               semanticsLabel: 'Penalty DNF',
                               onPressed: () => _selectPenalty(SolvePenalty.dnf),
@@ -356,19 +388,30 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         ],
                       ),
                       const SizedBox(height: AppTheme.space16),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppTheme.space16),
-                          child: Column(
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.cornerRadius),
+                          border: Border.all(color: AppTheme.border, width: 1),
+                        ),
+                        child: IntrinsicHeight(
+                          child: Row(
                             children: [
-                              _StatRow(
-                                label: 'Ao5',
-                                value: summary.currentAo5.stat.format(),
+                              Expanded(
+                                child: _StatCell(
+                                  label: 'AO5',
+                                  value: summary.currentAo5.stat.format(),
+                                  isDnf: summary.currentAo5.stat.isDnf,
+                                ),
                               ),
-                              const SizedBox(height: AppTheme.space8),
-                              _StatRow(
-                                label: 'Ao12',
-                                value: summary.currentAo12.stat.format(),
+                              Container(width: 1, color: AppTheme.border),
+                              Expanded(
+                                child: _StatCell(
+                                  label: 'AO12',
+                                  value: summary.currentAo12.stat.format(),
+                                  isDnf: summary.currentAo12.stat.isDnf,
+                                ),
                               ),
                             ],
                           ),
@@ -394,13 +437,18 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                             child: Text(
                               'Delete solve',
                               style: AppTheme.labelStyle.copyWith(
-                                color: AppTheme.holding,
+                                color: AppTheme.duel,
                               ),
                             ),
                           ),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('Done'),
+                            child: Text(
+                              'Done',
+                              style: AppTheme.labelStyle.copyWith(
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -416,23 +464,41 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   }
 }
 
-class _StatRow extends StatelessWidget {
+class _StatCell extends StatelessWidget {
   final String label;
   final String value;
+  final bool isDnf;
 
-  const _StatRow({
+  const _StatCell({
     required this.label,
     required this.value,
+    required this.isDnf,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: AppTheme.labelStyle),
-        Text(value, style: AppTheme.monoBodyStyle),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.space16,
+        vertical: AppTheme.space12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppTheme.sectionLabelStyle),
+          const SizedBox(height: AppTheme.space4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTheme.statValueStyle.copyWith(
+                color: isDnf ? AppTheme.duel : AppTheme.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

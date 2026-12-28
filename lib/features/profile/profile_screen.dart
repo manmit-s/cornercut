@@ -1,219 +1,590 @@
 import 'dart:io';
 
-import 'package:chronospin/app.dart';
 import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/data/models/solve.dart';
+import 'package:chronospin/core/widgets/cornercut_icons.dart';
+import 'package:chronospin/core/widgets/cornercut_toast.dart';
 import 'package:chronospin/data/repositories/database_providers.dart';
 import 'package:chronospin/features/profile/profile_providers.dart';
 import 'package:chronospin/features/profile/widgets/edit_profile_dialog.dart';
-import 'package:chronospin/features/profile/widgets/solve_detail_sheet.dart';
-import 'package:chronospin/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Local Profile, bests, day-grouped history, and Inspection setting (`SPEC.md` §4, `UI-FLOW.md` §4).
+/// Social-style local Profile: banner, overlapping PFP, display name,
+/// `@username`, personal stats, upcoming WCA stats card, and settings.
+///
+/// Solve history lives exclusively on `HistoryScreen`.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  void _openEdit(BuildContext context, ProfileViewData data) {
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xB30B0C0F),
+      builder: (_) => EditProfileDialog(initialProfile: data.profile),
+    );
+  }
+
+  void _showWcaComingSoon(BuildContext context) {
+    CornerCutToast.show(
+      context,
+      message: 'WCA linking arrives soon.',
+      tone: CornerCutToastTone.info,
+      icon: CornerCutIconType.globe,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(profileViewDataProvider);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+
     final avatarPath = data.profile.avatarPath;
     final hasAvatar = avatarPath != null && File(avatarPath).existsSync();
+    final bannerPath = data.profile.bannerPath;
+    final hasBanner = bannerPath != null && File(bannerPath).existsSync();
+    final hasStreak = data.streakDays > 0;
+
+    const double bannerHeight = 148;
+    const double avatarRadius = 40;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppTheme.screenPadding),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              button: true,
-              label: 'Edit profile',
-              excludeSemantics: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-                onTap: () {
-                  showDialog<void>(
-                    context: context,
-                    builder: (_) =>
-                        EditProfileDialog(initialProfile: data.profile),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(AppTheme.space16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: AppTheme.space24,
-                        backgroundColor: AppTheme.surfaceRaised,
-                        backgroundImage:
-                            hasAvatar ? FileImage(File(avatarPath)) : null,
-                        child: hasAvatar
-                            ? null
-                            : Text(
-                                data.profile.initial,
-                                style: AppTheme.titleStyle,
-                              ),
-                      ),
-                      const SizedBox(width: AppTheme.space16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              data.profile.displayName,
-                              style: AppTheme.titleStyle,
+            // 1. Cover banner + overlapping PFP + floating actions
+            SizedBox(
+              height: topInset + bannerHeight + avatarRadius + 8,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Banner background
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: topInset + bannerHeight,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (hasBanner)
+                          Image.file(
+                            File(bannerPath),
+                            fit: BoxFit.cover,
+                          )
+                        else
+                          const CustomPaint(
+                            painter: _DefaultBannerPainter(),
+                          ),
+                        // Smooth vignette into Void canvas
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0x660B0C0F),
+                                Color(0x000B0C0F),
+                                Color(0xCC0B0C0F),
+                                AppTheme.bg,
+                              ],
+                              stops: [0.0, 0.35, 0.82, 1.0],
                             ),
-                            const SizedBox(height: AppTheme.space8 / 2),
-                            Text('Tap to edit', style: AppTheme.labelStyle),
-                          ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Floating top back button
+                  Positioned(
+                    top: topInset + AppTheme.space8,
+                    left: AppTheme.space12,
+                    child: _OverlayIconButton(
+                      icon: CornerCutIconType.arrowBack,
+                      tooltip: 'Back',
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+
+                  // Overlapping PFP
+                  Positioned(
+                    left: AppTheme.screenPadding,
+                    top: topInset + bannerHeight - avatarRadius,
+                    child: Semantics(
+                      button: true,
+                      label: 'Change profile picture',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        onTap: () => _openEdit(context, data),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: AppTheme.bg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppTheme.borderStrong,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: avatarRadius - 6,
+                              backgroundColor: AppTheme.surfaceRaised,
+                              backgroundImage: hasAvatar
+                                  ? FileImage(File(avatarPath))
+                                  : null,
+                              child: hasAvatar
+                                  ? null
+                                  : Text(
+                                      data.profile.initial,
+                                      style: AppTheme.titleStyle.copyWith(
+                                        fontSize: 28,
+                                      ),
+                                    ),
+                            ),
+                          ),
                         ),
                       ),
-                      const Icon(
-                        Icons.edit_outlined,
-                        color: AppTheme.textMuted,
+                    ),
+                  ),
+
+                  // Edit profile pill button aligned beside overlapping PFP
+                  Positioned(
+                    right: AppTheme.screenPadding,
+                    top: topInset + bannerHeight + AppTheme.space8,
+                    child: Semantics(
+                      button: true,
+                      label: 'Edit profile',
+                      excludeSemantics: true,
+                      child: Material(
+                        color: AppTheme.elevated,
+                        borderRadius: BorderRadius.circular(999),
+                        child: InkWell(
+                          onTap: () => _openEdit(context, data),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 38),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppTheme.space16,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: AppTheme.borderStrong,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const CornerCutIcon(
+                                  CornerCutIconType.edit,
+                                  size: 15,
+                                  color: AppTheme.textPrimary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Edit profile',
+                                  style: AppTheme.labelStyle.copyWith(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 2. Identity & content body
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.screenPadding,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: AppTheme.space8),
+                  Text(
+                    data.profile.displayName,
+                    style: AppTheme.titleStyle.copyWith(fontSize: 24),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          data.profile.handle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoDeltaStyle.copyWith(
+                            color: AppTheme.textMuted,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.space8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppTheme.border, width: 1),
+                        ),
+                        child: Text(
+                          '3×3',
+                          style: AppTheme.monoDeltaStyle.copyWith(
+                            fontSize: 10,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppTheme.space16),
-            Row(
-              children: [
-                Expanded(
-                  child: _ProfileStatCard(
-                    label: 'Streak',
-                    value: '${data.streakDays}',
-                    valueColor: AppTheme.streak,
-                    leading: Lottie.asset(
-                      AppTheme.streakFlameLottie,
-                      width: AppTheme.space24,
-                      height: AppTheme.space24,
-                      animate: !reduceMotion && data.streakDays > 0,
-                    ),
+                  const SizedBox(height: AppTheme.space12),
+                  // Compact momentum metadata strip (streak + solve count)
+                  Wrap(
+                    spacing: AppTheme.space16,
+                    runSpacing: AppTheme.space8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Semantics(
+                        label: 'Streak ${data.streakDays} days',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Lottie.asset(
+                              AppTheme.streakFlameLottie,
+                              width: 18,
+                              height: 18,
+                              animate: !reduceMotion && hasStreak,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${data.streakDays}',
+                              style: AppTheme.monoBodyStyle.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: hasStreak
+                                    ? AppTheme.streak
+                                    : AppTheme.textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'day streak',
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.labelStyle.copyWith(
+                                  color: AppTheme.textTertiary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${data.totalSolves}',
+                            style: AppTheme.monoBodyStyle.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            data.totalSolves == 1 ? 'solve' : 'solves',
+                            style: AppTheme.labelStyle.copyWith(
+                              color: AppTheme.textTertiary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: AppTheme.space8),
-                Expanded(
-                  child: _ProfileStatCard(
-                    label: 'Best single',
-                    value: data.summary.bestSingle.format(),
-                    valueColor: data.summary.bestSingle.isDnf
-                        ? AppTheme.holding
-                        : AppTheme.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTheme.space8),
-            Row(
-              children: [
-                Expanded(
-                  child: _ProfileStatCard(
-                    label: 'Best Ao5',
-                    value: data.summary.bestAo5.format(),
-                    valueColor: data.summary.bestAo5.isDnf
-                        ? AppTheme.holding
-                        : AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: AppTheme.space8),
-                Expanded(
-                  child: _ProfileStatCard(
-                    label: 'Best Ao12',
-                    value: data.summary.bestAo12.format(),
-                    valueColor: data.summary.bestAo12.isDnf
-                        ? AppTheme.holding
-                        : AppTheme.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTheme.space24),
-            Text('Settings', style: AppTheme.labelStyle),
-            const SizedBox(height: AppTheme.space8),
-            Card(
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.space16,
-                  vertical: AppTheme.space8 / 2,
-                ),
-                title: Text('Inspection', style: AppTheme.bodyStyle),
-                subtitle: Text(
-                  '15-second WCA countdown before starting',
-                  style: AppTheme.labelStyle,
-                ),
-                value: data.inspectionEnabled,
-                activeThumbColor: AppTheme.primary,
-                onChanged: (enabled) {
-                  ref
-                      .read(settingsRepositoryProvider)
-                      .setInspectionEnabled(enabled);
-                },
-              ),
-            ),
-            const SizedBox(height: AppTheme.space24),
-            Text('History', style: AppTheme.labelStyle),
-            const SizedBox(height: AppTheme.space8),
-            if (data.historyGroups.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppTheme.space24),
-                child: Column(
-                  children: [
-                    Lottie.asset(
-                      AppTheme.emptyStateLottie,
-                      width: 88,
-                      height: 88,
-                      animate: !reduceMotion,
-                    ),
-                    const SizedBox(height: AppTheme.space8),
-                    Text(
-                      'Solve your first scramble to start your history.',
-                      textAlign: TextAlign.center,
-                      style: AppTheme.labelStyle,
-                    ),
-                    const SizedBox(height: AppTheme.space16),
-                    ChunkyButton(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          buildAppRoute(const TimerScreen()),
-                        );
-                      },
-                      child: const Text('Start solving'),
-                    ),
-                  ],
-                ),
-              )
-            else
-              for (final group in data.historyGroups) ...[
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: AppTheme.space16,
-                    bottom: AppTheme.space8,
-                  ),
-                  child: Text(group.label, style: AppTheme.labelStyle),
-                ),
-                for (final solve in group.solves) ...[
-                  _HistorySolveTile(
-                    solve: solve,
-                    onTap: () => showSolveDetailSheet(context, solve.id),
+                  const SizedBox(height: AppTheme.space24),
+
+                  // 3. Personal Stats 2x2 grid
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppTheme.space4),
+                    child: Text('STATS', style: AppTheme.sectionLabelStyle),
                   ),
                   const SizedBox(height: AppTheme.space8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ProfileStatCard(
+                          label: 'BEST SINGLE',
+                          value: data.summary.bestSingle.format(),
+                          valueColor: data.summary.bestSingle.isDnf
+                              ? AppTheme.duel
+                              : (!data.summary.bestSingle.isMissing
+                                  ? AppTheme.primary
+                                  : AppTheme.textPrimary),
+                          backgroundColor: (!data.summary.bestSingle.isMissing &&
+                                  !data.summary.bestSingle.isDnf)
+                              ? AppTheme.mintWash
+                              : AppTheme.surface,
+                          borderColor: (!data.summary.bestSingle.isMissing &&
+                                  !data.summary.bestSingle.isDnf)
+                              ? AppTheme.primary.withValues(alpha: 0.35)
+                              : AppTheme.border,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.space8),
+                      Expanded(
+                        child: _ProfileStatCard(
+                          label: 'BEST AO5',
+                          value: data.summary.bestAo5.format(),
+                          valueColor: data.summary.bestAo5.isDnf
+                              ? AppTheme.duel
+                              : AppTheme.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.space8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ProfileStatCard(
+                          label: 'BEST AO12',
+                          value: data.summary.bestAo12.format(),
+                          valueColor: data.summary.bestAo12.isDnf
+                              ? AppTheme.duel
+                              : AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.space8),
+                      Expanded(
+                        child: _ProfileStatCard(
+                          label: 'MEAN',
+                          value: data.summary.mean.format(),
+                          valueColor: data.summary.mean.isDnf
+                              ? AppTheme.duel
+                              : AppTheme.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.space24),
+
+                  // 4. WCA Stats card (structured placeholder ready for linking)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: AppTheme.space4),
+                          child: Text(
+                            'WCA STATS',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.sectionLabelStyle,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.space8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceRaised,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: AppTheme.borderStrong,
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              'SOON',
+                              style: AppTheme.monoDeltaStyle.copyWith(
+                                fontSize: 9.5,
+                                color: AppTheme.textMuted,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.space8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceRaised,
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.cornerRadius),
+                      border: Border.all(
+                        color: AppTheme.borderStrong,
+                        width: 1,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _WcaMetricCell(
+                                label: '3×3 SINGLE',
+                                value: '--',
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 54,
+                              color: AppTheme.border,
+                            ),
+                            Expanded(
+                              child: _WcaMetricCell(
+                                label: '3×3 AVG',
+                                value: '--',
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 54,
+                              color: AppTheme.border,
+                            ),
+                            Expanded(
+                              child: _WcaMetricCell(
+                                label: 'WORLD RANK',
+                                value: '--',
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(height: 1, color: AppTheme.border),
+                        Material(
+                          color: Colors.transparent,
+                          borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(AppTheme.cornerRadius),
+                          ),
+                          child: InkWell(
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(AppTheme.cornerRadius),
+                            ),
+                            onTap: () => _showWcaComingSoon(context),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppTheme.space16,
+                                vertical: AppTheme.space12,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const CornerCutIcon(
+                                    CornerCutIconType.link,
+                                    size: 17,
+                                    color: AppTheme.primary,
+                                  ),
+                                  const SizedBox(width: AppTheme.space8),
+                                  Flexible(
+                                    child: Text(
+                                      'Link WCA ID',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.bodyStyle.copyWith(
+                                        fontSize: 14,
+                                        color: AppTheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.space24),
+
+                  // 5. Settings
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppTheme.space4),
+                    child: Text('SETTINGS', style: AppTheme.sectionLabelStyle),
+                  ),
+                  const SizedBox(height: AppTheme.space8),
+                  Card(
+                    child: SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.space16,
+                        vertical: AppTheme.space4,
+                      ),
+                      title: Text('Inspection', style: AppTheme.bodyStyle),
+                      subtitle: Text(
+                        '15-second WCA countdown before starting',
+                        style: AppTheme.labelStyle,
+                      ),
+                      value: data.inspectionEnabled,
+                      onChanged: (enabled) {
+                        ref
+                            .read(settingsRepositoryProvider)
+                            .setInspectionEnabled(enabled);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.space32),
                 ],
-              ],
+              ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OverlayIconButton extends StatelessWidget {
+  final CornerCutIconType icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _OverlayIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0x9914161B),
+      shape: const CircleBorder(
+        side: BorderSide(color: Color(0x66323845), width: 1),
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: CornerCutIcon(icon, color: AppTheme.textPrimary, size: 20),
       ),
     );
   }
@@ -223,100 +594,155 @@ class _ProfileStatCard extends StatelessWidget {
   final String label;
   final String value;
   final Color valueColor;
-  final Widget? leading;
+  final Color backgroundColor;
+  final Color borderColor;
 
   const _ProfileStatCard({
     required this.label,
     required this.value,
     required this.valueColor,
-    this.leading,
+    this.backgroundColor = AppTheme.surface,
+    this.borderColor = AppTheme.border,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.space16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: AppTheme.labelStyle),
-            const SizedBox(height: AppTheme.space8),
-            Row(
-              children: [
-                if (leading != null) ...[
-                  leading!,
-                  const SizedBox(width: AppTheme.space8 / 2),
-                ],
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      value,
-                      style: AppTheme.titleStyle.copyWith(
-                        fontFamily: AppTheme.monoFontFamily,
-                        color: valueColor,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.space16),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              style: AppTheme.sectionLabelStyle.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppTheme.space8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTheme.statValueStyle.copyWith(color: valueColor),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _HistorySolveTile extends StatelessWidget {
-  final Solve solve;
-  final VoidCallback onTap;
+class _WcaMetricCell extends StatelessWidget {
+  final String label;
+  final String value;
 
-  const _HistorySolveTile({
-    required this.solve,
-    required this.onTap,
+  const _WcaMetricCell({
+    required this.label,
+    required this.value,
   });
 
   @override
   Widget build(BuildContext context) {
-    final formatted = formatSingle(solve.rawMs, solve.penalty);
-    final timeOfDay = DateFormat('HH:mm').format(solve.createdAt.toLocal());
-
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppTheme.minTouchTarget,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.space16,
-              vertical: AppTheme.space8,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  formatted,
-                  style: AppTheme.monoBodyStyle.copyWith(
-                    color: solve.penalty == SolvePenalty.dnf
-                        ? AppTheme.holding
-                        : AppTheme.textPrimary,
-                  ),
-                ),
-                Text(timeOfDay, style: AppTheme.labelStyle),
-              ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.space8,
+        vertical: AppTheme.space12,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTheme.sectionLabelStyle.copyWith(
+                fontSize: 9.5,
+                letterSpacing: 0.6,
+                color: AppTheme.textTertiary,
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTheme.monoBodyStyle.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textMuted,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Default geometric dark CornerCut banner when no custom cover photo is set.
+class _DefaultBannerPainter extends CustomPainter {
+  const _DefaultBannerPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Deep forest-void gradient base
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF0E231D),
+            Color(0xFF101319),
+            Color(0xFF17131A),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+
+    // Subtle precision coordinate grid
+    final gridPaint = Paint()
+      ..color = AppTheme.borderStrong.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+    const double step = 28;
+    for (double x = 0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (double y = 0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    // Subtle diagonal chamfered mint accent wedge on top right
+    final wedge = Path()
+      ..moveTo(size.width * 0.68, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.72)
+      ..close();
+    canvas.drawPath(
+      wedge,
+      Paint()..color = AppTheme.primary.withValues(alpha: 0.08),
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.68, 0),
+      Offset(size.width, size.height * 0.72),
+      Paint()
+        ..color = AppTheme.primary.withValues(alpha: 0.28)
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DefaultBannerPainter oldDelegate) => false;
 }

@@ -1,13 +1,14 @@
 import 'package:chronospin/core/utils/stats_calculator.dart';
 import 'package:chronospin/core/utils/time_formatter.dart';
 
-/// Domain model for a single speedcubing solve (`SPEC.md` §7).
+/// Domain model for a single speedcubing solve.
 class Solve {
   final String id;
   final String event;
   final int rawMs;
   final SolvePenalty penalty;
   final String scramble;
+  final String? comment;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -18,6 +19,7 @@ class Solve {
     required this.rawMs,
     this.penalty = SolvePenalty.none,
     required this.scramble,
+    this.comment,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -38,6 +40,8 @@ class Solve {
     int? rawMs,
     SolvePenalty? penalty,
     String? scramble,
+    String? comment,
+    bool clearComment = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -49,6 +53,7 @@ class Solve {
       rawMs: rawMs ?? this.rawMs,
       penalty: penalty ?? this.penalty,
       scramble: scramble ?? this.scramble,
+      comment: clearComment ? null : (comment ?? this.comment),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),

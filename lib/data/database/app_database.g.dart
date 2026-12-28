@@ -56,6 +56,17 @@ class $SolvesTable extends Solves with TableInfo<$SolvesTable, SolveRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
       GeneratedColumn<int>(
@@ -90,6 +101,7 @@ class $SolvesTable extends Solves with TableInfo<$SolvesTable, SolveRow> {
     rawMs,
     penalty,
     scramble,
+    comment,
     createdAt,
     updatedAt,
     deletedAt,
@@ -133,6 +145,12 @@ class $SolvesTable extends Solves with TableInfo<$SolvesTable, SolveRow> {
     } else if (isInserting) {
       context.missing(_scrambleMeta);
     }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
     return context;
   }
 
@@ -164,6 +182,10 @@ class $SolvesTable extends Solves with TableInfo<$SolvesTable, SolveRow> {
         DriftSqlType.string,
         data['${effectivePrefix}scramble'],
       )!,
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
       createdAt: $SolvesTable.$convertercreatedAt.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.int,
@@ -208,6 +230,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
   final int rawMs;
   final SolvePenalty penalty;
   final String scramble;
+  final String? comment;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -217,6 +240,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
     required this.rawMs,
     required this.penalty,
     required this.scramble,
+    this.comment,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -233,6 +257,9 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
       );
     }
     map['scramble'] = Variable<String>(scramble);
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
     {
       map['created_at'] = Variable<int>(
         $SolvesTable.$convertercreatedAt.toSql(createdAt),
@@ -258,6 +285,9 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
       rawMs: Value(rawMs),
       penalty: Value(penalty),
       scramble: Value(scramble),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -279,6 +309,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
         serializer.fromJson<String>(json['penalty']),
       ),
       scramble: serializer.fromJson<String>(json['scramble']),
+      comment: serializer.fromJson<String?>(json['comment']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -295,6 +326,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
         $SolvesTable.$converterpenalty.toJson(penalty),
       ),
       'scramble': serializer.toJson<String>(scramble),
+      'comment': serializer.toJson<String?>(comment),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -307,6 +339,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
     int? rawMs,
     SolvePenalty? penalty,
     String? scramble,
+    Value<String?> comment = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -316,6 +349,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
     rawMs: rawMs ?? this.rawMs,
     penalty: penalty ?? this.penalty,
     scramble: scramble ?? this.scramble,
+    comment: comment.present ? comment.value : this.comment,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -327,6 +361,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
       rawMs: data.rawMs.present ? data.rawMs.value : this.rawMs,
       penalty: data.penalty.present ? data.penalty.value : this.penalty,
       scramble: data.scramble.present ? data.scramble.value : this.scramble,
+      comment: data.comment.present ? data.comment.value : this.comment,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -341,6 +376,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
           ..write('rawMs: $rawMs, ')
           ..write('penalty: $penalty, ')
           ..write('scramble: $scramble, ')
+          ..write('comment: $comment, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -355,6 +391,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
     rawMs,
     penalty,
     scramble,
+    comment,
     createdAt,
     updatedAt,
     deletedAt,
@@ -368,6 +405,7 @@ class SolveRow extends DataClass implements Insertable<SolveRow> {
           other.rawMs == this.rawMs &&
           other.penalty == this.penalty &&
           other.scramble == this.scramble &&
+          other.comment == this.comment &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -379,6 +417,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
   final Value<int> rawMs;
   final Value<SolvePenalty> penalty;
   final Value<String> scramble;
+  final Value<String?> comment;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -389,6 +428,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
     this.rawMs = const Value.absent(),
     this.penalty = const Value.absent(),
     this.scramble = const Value.absent(),
+    this.comment = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -400,6 +440,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
     required int rawMs,
     required SolvePenalty penalty,
     required String scramble,
+    this.comment = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -416,6 +457,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
     Expression<int>? rawMs,
     Expression<String>? penalty,
     Expression<String>? scramble,
+    Expression<String>? comment,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
@@ -427,6 +469,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
       if (rawMs != null) 'raw_ms': rawMs,
       if (penalty != null) 'penalty': penalty,
       if (scramble != null) 'scramble': scramble,
+      if (comment != null) 'comment': comment,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -440,6 +483,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
     Value<int>? rawMs,
     Value<SolvePenalty>? penalty,
     Value<String>? scramble,
+    Value<String?>? comment,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -451,6 +495,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
       rawMs: rawMs ?? this.rawMs,
       penalty: penalty ?? this.penalty,
       scramble: scramble ?? this.scramble,
+      comment: comment ?? this.comment,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -477,6 +522,9 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
     }
     if (scramble.present) {
       map['scramble'] = Variable<String>(scramble.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(
@@ -507,6 +555,7 @@ class SolvesCompanion extends UpdateCompanion<SolveRow> {
           ..write('rawMs: $rawMs, ')
           ..write('penalty: $penalty, ')
           ..write('scramble: $scramble, ')
+          ..write('comment: $comment, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -543,6 +592,18 @@ class $ProfilesTable extends Profiles
     requiredDuringInsert: false,
     defaultValue: const Constant('Cuber'),
   );
+  static const VerificationMeta _usernameMeta = const VerificationMeta(
+    'username',
+  );
+  @override
+  late final GeneratedColumn<String> username = GeneratedColumn<String>(
+    'username',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('cuber'),
+  );
   static const VerificationMeta _avatarPathMeta = const VerificationMeta(
     'avatarPath',
   );
@@ -554,8 +615,25 @@ class $ProfilesTable extends Profiles
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _bannerPathMeta = const VerificationMeta(
+    'bannerPath',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, displayName, avatarPath];
+  late final GeneratedColumn<String> bannerPath = GeneratedColumn<String>(
+    'banner_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    displayName,
+    username,
+    avatarPath,
+    bannerPath,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -582,10 +660,22 @@ class $ProfilesTable extends Profiles
         ),
       );
     }
+    if (data.containsKey('username')) {
+      context.handle(
+        _usernameMeta,
+        username.isAcceptableOrUnknown(data['username']!, _usernameMeta),
+      );
+    }
     if (data.containsKey('avatar_path')) {
       context.handle(
         _avatarPathMeta,
         avatarPath.isAcceptableOrUnknown(data['avatar_path']!, _avatarPathMeta),
+      );
+    }
+    if (data.containsKey('banner_path')) {
+      context.handle(
+        _bannerPathMeta,
+        bannerPath.isAcceptableOrUnknown(data['banner_path']!, _bannerPathMeta),
       );
     }
     return context;
@@ -605,9 +695,17 @@ class $ProfilesTable extends Profiles
         DriftSqlType.string,
         data['${effectivePrefix}display_name'],
       )!,
+      username: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}username'],
+      )!,
       avatarPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}avatar_path'],
+      ),
+      bannerPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}banner_path'],
       ),
     );
   }
@@ -621,19 +719,27 @@ class $ProfilesTable extends Profiles
 class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   final String id;
   final String displayName;
+  final String username;
   final String? avatarPath;
+  final String? bannerPath;
   const ProfileRow({
     required this.id,
     required this.displayName,
+    required this.username,
     this.avatarPath,
+    this.bannerPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['display_name'] = Variable<String>(displayName);
+    map['username'] = Variable<String>(username);
     if (!nullToAbsent || avatarPath != null) {
       map['avatar_path'] = Variable<String>(avatarPath);
+    }
+    if (!nullToAbsent || bannerPath != null) {
+      map['banner_path'] = Variable<String>(bannerPath);
     }
     return map;
   }
@@ -642,9 +748,13 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return ProfilesCompanion(
       id: Value(id),
       displayName: Value(displayName),
+      username: Value(username),
       avatarPath: avatarPath == null && nullToAbsent
           ? const Value.absent()
           : Value(avatarPath),
+      bannerPath: bannerPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bannerPath),
     );
   }
 
@@ -656,7 +766,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return ProfileRow(
       id: serializer.fromJson<String>(json['id']),
       displayName: serializer.fromJson<String>(json['displayName']),
+      username: serializer.fromJson<String>(json['username']),
       avatarPath: serializer.fromJson<String?>(json['avatarPath']),
+      bannerPath: serializer.fromJson<String?>(json['bannerPath']),
     );
   }
   @override
@@ -665,18 +777,24 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'displayName': serializer.toJson<String>(displayName),
+      'username': serializer.toJson<String>(username),
       'avatarPath': serializer.toJson<String?>(avatarPath),
+      'bannerPath': serializer.toJson<String?>(bannerPath),
     };
   }
 
   ProfileRow copyWith({
     String? id,
     String? displayName,
+    String? username,
     Value<String?> avatarPath = const Value.absent(),
+    Value<String?> bannerPath = const Value.absent(),
   }) => ProfileRow(
     id: id ?? this.id,
     displayName: displayName ?? this.displayName,
+    username: username ?? this.username,
     avatarPath: avatarPath.present ? avatarPath.value : this.avatarPath,
+    bannerPath: bannerPath.present ? bannerPath.value : this.bannerPath,
   );
   ProfileRow copyWithCompanion(ProfilesCompanion data) {
     return ProfileRow(
@@ -684,9 +802,13 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       displayName: data.displayName.present
           ? data.displayName.value
           : this.displayName,
+      username: data.username.present ? data.username.value : this.username,
       avatarPath: data.avatarPath.present
           ? data.avatarPath.value
           : this.avatarPath,
+      bannerPath: data.bannerPath.present
+          ? data.bannerPath.value
+          : this.bannerPath,
     );
   }
 
@@ -695,49 +817,64 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return (StringBuffer('ProfileRow(')
           ..write('id: $id, ')
           ..write('displayName: $displayName, ')
-          ..write('avatarPath: $avatarPath')
+          ..write('username: $username, ')
+          ..write('avatarPath: $avatarPath, ')
+          ..write('bannerPath: $bannerPath')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, displayName, avatarPath);
+  int get hashCode =>
+      Object.hash(id, displayName, username, avatarPath, bannerPath);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ProfileRow &&
           other.id == this.id &&
           other.displayName == this.displayName &&
-          other.avatarPath == this.avatarPath);
+          other.username == this.username &&
+          other.avatarPath == this.avatarPath &&
+          other.bannerPath == this.bannerPath);
 }
 
 class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   final Value<String> id;
   final Value<String> displayName;
+  final Value<String> username;
   final Value<String?> avatarPath;
+  final Value<String?> bannerPath;
   final Value<int> rowid;
   const ProfilesCompanion({
     this.id = const Value.absent(),
     this.displayName = const Value.absent(),
+    this.username = const Value.absent(),
     this.avatarPath = const Value.absent(),
+    this.bannerPath = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProfilesCompanion.insert({
     required String id,
     this.displayName = const Value.absent(),
+    this.username = const Value.absent(),
     this.avatarPath = const Value.absent(),
+    this.bannerPath = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id);
   static Insertable<ProfileRow> custom({
     Expression<String>? id,
     Expression<String>? displayName,
+    Expression<String>? username,
     Expression<String>? avatarPath,
+    Expression<String>? bannerPath,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (displayName != null) 'display_name': displayName,
+      if (username != null) 'username': username,
       if (avatarPath != null) 'avatar_path': avatarPath,
+      if (bannerPath != null) 'banner_path': bannerPath,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -745,13 +882,17 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   ProfilesCompanion copyWith({
     Value<String>? id,
     Value<String>? displayName,
+    Value<String>? username,
     Value<String?>? avatarPath,
+    Value<String?>? bannerPath,
     Value<int>? rowid,
   }) {
     return ProfilesCompanion(
       id: id ?? this.id,
       displayName: displayName ?? this.displayName,
+      username: username ?? this.username,
       avatarPath: avatarPath ?? this.avatarPath,
+      bannerPath: bannerPath ?? this.bannerPath,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -765,8 +906,14 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     if (displayName.present) {
       map['display_name'] = Variable<String>(displayName.value);
     }
+    if (username.present) {
+      map['username'] = Variable<String>(username.value);
+    }
     if (avatarPath.present) {
       map['avatar_path'] = Variable<String>(avatarPath.value);
+    }
+    if (bannerPath.present) {
+      map['banner_path'] = Variable<String>(bannerPath.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -779,7 +926,9 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     return (StringBuffer('ProfilesCompanion(')
           ..write('id: $id, ')
           ..write('displayName: $displayName, ')
+          ..write('username: $username, ')
           ..write('avatarPath: $avatarPath, ')
+          ..write('bannerPath: $bannerPath, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1012,6 +1161,7 @@ typedef $$SolvesTableCreateCompanionBuilder =
       required int rawMs,
       required SolvePenalty penalty,
       required String scramble,
+      Value<String?> comment,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -1024,6 +1174,7 @@ typedef $$SolvesTableUpdateCompanionBuilder =
       Value<int> rawMs,
       Value<SolvePenalty> penalty,
       Value<String> scramble,
+      Value<String?> comment,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -1062,6 +1213,11 @@ class $$SolvesTableFilterComposer
 
   ColumnFilters<String> get scramble => $composableBuilder(
     column: $table.scramble,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1118,6 +1274,11 @@ class $$SolvesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -1157,6 +1318,9 @@ class $$SolvesTableAnnotationComposer
 
   GeneratedColumn<String> get scramble =>
       $composableBuilder(column: $table.scramble, builder: (column) => column);
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -1201,6 +1365,7 @@ class $$SolvesTableTableManager
                 Value<int> rawMs = const Value.absent(),
                 Value<SolvePenalty> penalty = const Value.absent(),
                 Value<String> scramble = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -1211,6 +1376,7 @@ class $$SolvesTableTableManager
                 rawMs: rawMs,
                 penalty: penalty,
                 scramble: scramble,
+                comment: comment,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -1223,6 +1389,7 @@ class $$SolvesTableTableManager
                 required int rawMs,
                 required SolvePenalty penalty,
                 required String scramble,
+                Value<String?> comment = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -1233,6 +1400,7 @@ class $$SolvesTableTableManager
                 rawMs: rawMs,
                 penalty: penalty,
                 scramble: scramble,
+                comment: comment,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -1273,14 +1441,18 @@ typedef $$ProfilesTableCreateCompanionBuilder =
     ProfilesCompanion Function({
       required String id,
       Value<String> displayName,
+      Value<String> username,
       Value<String?> avatarPath,
+      Value<String?> bannerPath,
       Value<int> rowid,
     });
 typedef $$ProfilesTableUpdateCompanionBuilder =
     ProfilesCompanion Function({
       Value<String> id,
       Value<String> displayName,
+      Value<String> username,
       Value<String?> avatarPath,
+      Value<String?> bannerPath,
       Value<int> rowid,
     });
 
@@ -1303,8 +1475,18 @@ class $$ProfilesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get username => $composableBuilder(
+    column: $table.username,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get avatarPath => $composableBuilder(
     column: $table.avatarPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bannerPath => $composableBuilder(
+    column: $table.bannerPath,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1328,8 +1510,18 @@ class $$ProfilesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get username => $composableBuilder(
+    column: $table.username,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get avatarPath => $composableBuilder(
     column: $table.avatarPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bannerPath => $composableBuilder(
+    column: $table.bannerPath,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -1351,8 +1543,16 @@ class $$ProfilesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get username =>
+      $composableBuilder(column: $table.username, builder: (column) => column);
+
   GeneratedColumn<String> get avatarPath => $composableBuilder(
     column: $table.avatarPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bannerPath => $composableBuilder(
+    column: $table.bannerPath,
     builder: (column) => column,
   );
 }
@@ -1390,24 +1590,32 @@ class $$ProfilesTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> displayName = const Value.absent(),
+                Value<String> username = const Value.absent(),
                 Value<String?> avatarPath = const Value.absent(),
+                Value<String?> bannerPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProfilesCompanion(
                 id: id,
                 displayName: displayName,
+                username: username,
                 avatarPath: avatarPath,
+                bannerPath: bannerPath,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
                 Value<String> displayName = const Value.absent(),
+                Value<String> username = const Value.absent(),
                 Value<String?> avatarPath = const Value.absent(),
+                Value<String?> bannerPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProfilesCompanion.insert(
                 id: id,
                 displayName: displayName,
+                username: username,
                 avatarPath: avatarPath,
+                bannerPath: bannerPath,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

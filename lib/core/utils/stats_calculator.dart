@@ -99,6 +99,7 @@ class CurrentAverageResult {
 /// Aggregated Phase 1 statistics derived from a list of solves.
 class StatsSummary {
   final FormattedStat bestSingle;
+  final FormattedStat mean;
   final CurrentAverageResult currentAo5;
   final CurrentAverageResult currentAo12;
   final FormattedStat bestAo5;
@@ -106,6 +107,7 @@ class StatsSummary {
 
   const StatsSummary({
     required this.bestSingle,
+    required this.mean,
     required this.currentAo5,
     required this.currentAo12,
     required this.bestAo5,
@@ -153,9 +155,10 @@ class StatsCalculator {
     return CurrentAverageResult(stat: stat, items: items);
   }
 
-  /// Computes best single, current Ao5/Ao12, and best Ao5/Ao12 from [solvesChronological].
+  /// Computes best single, mean, current Ao5/Ao12, and best Ao5/Ao12 from [solvesChronological].
   static StatsSummary computeSummary(List<StatSolve> solvesChronological) {
     final bestSingle = _computeBestSingle(solvesChronological);
+    final mean = computeSessionMean(solvesChronological);
     final currentAo5 = computeAverage(solvesChronological, size: 5);
     final currentAo12 = computeAverage(solvesChronological, size: 12);
     final bestAo5 = _computeBestAverage(solvesChronological, size: 5);
@@ -163,11 +166,35 @@ class StatsCalculator {
 
     return StatsSummary(
       bestSingle: bestSingle,
+      mean: mean,
       currentAo5: currentAo5,
       currentAo12: currentAo12,
       bestAo5: bestAo5,
       bestAo12: bestAo12,
     );
+  }
+
+  /// Computes the arithmetic mean over all non-DNF solves in integer centiseconds
+  /// (rounded half-up). Returns `--` if empty and `DNF` if every solve is DNF.
+  static FormattedStat computeSessionMean(List<StatSolve> solves) {
+    if (solves.isEmpty) {
+      return const FormattedStat.missing();
+    }
+    int sum = 0;
+    int count = 0;
+    for (final solve in solves) {
+      final cs = effectiveCentiseconds(solve.rawMs, solve.penalty);
+      if (cs == null) {
+        continue;
+      }
+      sum += cs;
+      count++;
+    }
+    if (count == 0) {
+      return const FormattedStat.dnf();
+    }
+    final roundedCs = (sum + count ~/ 2) ~/ count;
+    return FormattedStat.value(roundedCs);
   }
 
   /// Returns signed centisecond difference between current Ao5 and previous Ao5,

@@ -49,16 +49,19 @@ class SolveRepository {
     required int rawMs,
     required SolvePenalty penalty,
     required String scramble,
+    String? comment,
     DateTime? createdAt,
   }) async {
     final nowUtc = DateTime.now().toUtc();
     final createdUtc = (createdAt ?? nowUtc).toUtc();
+    final normalizedComment = _normalizeComment(comment);
     final solve = Solve(
       id: id ?? _uuid.v4(),
       event: event,
       rawMs: rawMs,
       penalty: penalty,
       scramble: scramble,
+      comment: normalizedComment,
       createdAt: createdUtc,
       updatedAt: nowUtc,
     );
@@ -70,6 +73,7 @@ class SolveRepository {
             rawMs: solve.rawMs,
             penalty: solve.penalty,
             scramble: solve.scramble,
+            comment: Value(solve.comment),
             createdAt: solve.createdAt,
             updatedAt: solve.updatedAt,
             deletedAt: const Value(null),
@@ -96,6 +100,28 @@ class SolveRepository {
     return existing.copyWith(penalty: penalty, updatedAt: nowUtc);
   }
 
+  /// Updates (or clears when blank) the note/comment on an existing solve.
+  Future<Solve?> updateComment(String id, String? comment) async {
+    final existing = await getSolveById(id);
+    if (existing == null) {
+      return null;
+    }
+
+    final normalized = _normalizeComment(comment);
+    final nowUtc = DateTime.now().toUtc();
+    await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
+      SolvesCompanion(
+        comment: Value(normalized),
+        updatedAt: Value(nowUtc),
+      ),
+    );
+    return existing.copyWith(
+      comment: normalized,
+      clearComment: normalized == null,
+      updatedAt: nowUtc,
+    );
+  }
+
   /// Soft-deletes a solve by setting `deletedAt` to UTC now.
   Future<void> softDeleteSolve(String id) async {
     final nowUtc = DateTime.now().toUtc();
@@ -107,7 +133,22 @@ class SolveRepository {
     );
   }
 
-  /// Restores a previously soft-deleted solve for 5 s Undo support.
+  /// Soft-deletes multiple solves in a single update query.
+  Future<void> softDeleteSolves(Iterable<String> ids) async {
+    final idList = ids.toList();
+    if (idList.isEmpty) {
+      return;
+    }
+    final nowUtc = DateTime.now().toUtc();
+    await (_db.update(_db.solves)..where((t) => t.id.isIn(idList))).write(
+      SolvesCompanion(
+        deletedAt: Value(nowUtc),
+        updatedAt: Value(nowUtc),
+      ),
+    );
+  }
+
+  /// Restores a previously soft-deleted solve for Undo support.
   Future<void> restoreSolve(String id) async {
     final nowUtc = DateTime.now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
@@ -118,6 +159,29 @@ class SolveRepository {
     );
   }
 
+  /// Restores multiple previously soft-deleted solves in a single update query.
+  Future<void> restoreSolves(Iterable<String> ids) async {
+    final idList = ids.toList();
+    if (idList.isEmpty) {
+      return;
+    }
+    final nowUtc = DateTime.now().toUtc();
+    await (_db.update(_db.solves)..where((t) => t.id.isIn(idList))).write(
+      SolvesCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(nowUtc),
+      ),
+    );
+  }
+
+  static String? _normalizeComment(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return null;
+    }
+    return trimmed;
+  }
+
   static Solve _fromRow(SolveRow row) {
     return Solve(
       id: row.id,
@@ -125,6 +189,7 @@ class SolveRepository {
       rawMs: row.rawMs,
       penalty: row.penalty,
       scramble: row.scramble,
+      comment: row.comment,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       deletedAt: row.deletedAt,

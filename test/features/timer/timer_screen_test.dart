@@ -5,12 +5,13 @@ import 'package:chronospin/core/utils/feedback_service.dart';
 import 'package:chronospin/data/database/app_database.dart';
 import 'package:chronospin/data/repositories/database_providers.dart';
 import 'package:chronospin/data/repositories/settings_repository.dart';
+import 'package:chronospin/features/history/history_screen.dart';
 import 'package:chronospin/features/timer/domain/scramble_service.dart';
-import 'package:chronospin/features/timer/result_screen.dart';
 import 'package:chronospin/features/timer/scramble_providers.dart';
 import 'package:chronospin/features/timer/timer_providers.dart';
 import 'package:chronospin/features/timer/timer_screen.dart';
 import 'package:chronospin/features/timer/widgets/scramble_banner.dart';
+import 'package:chronospin/features/timer/widgets/scramble_net.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,7 +150,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('full-screen tap to inspect, early release, 300ms ready, run, and stop to Result', (
+  testWidgets('full-screen tap to inspect, early release, 300ms ready, run, and stop inline on Timer', (
     tester,
   ) async {
     await _pumpTimerHarness(
@@ -162,6 +163,18 @@ void main() {
 
     expect(find.text('0.00'), findsOneWidget);
     expect(find.text('Tap to inspect'), findsOneWidget);
+    expect(find.text('Swipe left for history'), findsOneWidget);
+    expect(find.byType(ScrambleNet), findsOneWidget);
+    expect(find.text('AO5'), findsOneWidget);
+    expect(find.text('AO12'), findsOneWidget);
+    expect(find.text('BEST'), findsOneWidget);
+    expect(find.text('MEAN'), findsOneWidget);
+    expect(find.text('SOLVES'), findsOneWidget);
+
+    // Refresh scramble button works without entering inspection
+    await tester.tap(find.bySemanticsLabel('Refresh scramble'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap to inspect'), findsOneWidget);
 
     // Tap anywhere to enter inspection
     final tap1 = await tester.startGesture(const Offset(180, 360));
@@ -171,6 +184,7 @@ void main() {
 
     expect(find.text('15'), findsOneWidget);
     expect(find.text('Touch and hold'), findsOneWidget);
+    expect(find.text('Swipe left for history'), findsNothing);
     expect(wakelock.enabled, isTrue);
 
     // Hold < 300 ms and release -> back to inspection
@@ -198,27 +212,64 @@ void main() {
     await tester.pump();
     expect(feedback.startCount, 1);
 
-    // While running, show only the time (no hint, no scramble)
+    // While running, show only the time (no hint, no scramble, no net, no stats)
     clock.advance(const Duration(milliseconds: 4320));
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.text('4.32'), findsOneWidget);
     expect(find.text('Release'), findsNothing);
     expect(find.byType(ScrambleBanner), findsNothing);
+    expect(find.byType(ScrambleNet), findsNothing);
+    expect(find.text('AO5'), findsNothing);
+    expect(find.text('SOLVES'), findsNothing);
 
-    // Touch down stops immediately and navigates to ResultScreen
+    // Touch down stops immediately and shows result inline on TimerScreen
     final stopTouch = await tester.startGesture(const Offset(100, 200));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
     await stopTouch.up();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
 
     expect(feedback.stopCount, 1);
     expect(wakelock.enabled, isFalse);
-    expect(find.byType(ResultScreen), findsOneWidget);
-    expect(find.text('4.32'), findsOneWidget);
+    expect(find.byType(TimerScreen), findsOneWidget);
+    expect(find.text('4.32'), findsWidgets); // inline time + session stats
+    expect(find.text('New best'), findsOneWidget);
+    expect(find.text('+2'), findsOneWidget);
+    expect(find.text('DNF'), findsOneWidget);
+
+    // Toggle +2 inline
+    await tester.tap(find.text('+2'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('6.32+'), findsWidgets);
+
+    // Add a comment inline
+    await tester.tap(find.bySemanticsLabel('Add comment'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.enterText(find.byType(TextField), 'PLL skip');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('"PLL skip"'), findsOneWidget);
 
     final savedSolves = await db.select(db.solves).get();
     expect(savedSolves.length, 1);
     expect(savedSolves.single.rawMs, 4320);
+    expect(savedSolves.single.comment, 'PLL skip');
+
+    // Delete inline with 5s Undo snackbar
+    await tester.tap(find.bySemanticsLabel('Delete solve'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Solve deleted'), findsOneWidget);
+    expect(find.text('0.00'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('6.32+'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
@@ -257,10 +308,12 @@ void main() {
     expect(find.text('1.25'), findsOneWidget);
 
     final stop = await tester.startGesture(const Offset(180, 360));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
     await stop.up();
-    expect(find.byType(ResultScreen), findsOneWidget);
-    expect(find.text('1.25'), findsOneWidget);
+    await tester.pump();
+    expect(find.byType(TimerScreen), findsOneWidget);
+    expect(find.text('1.25'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
@@ -340,11 +393,13 @@ void main() {
     clock.advance(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 20));
     final edgeStop = await tester.startGesture(const Offset(10, 360));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
     await edgeStop.up();
+    await tester.pump();
 
-    expect(find.byType(ResultScreen), findsOneWidget);
-    expect(find.text('2.00'), findsOneWidget);
+    expect(find.byType(TimerScreen), findsOneWidget);
+    expect(find.text('2.00'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
@@ -381,7 +436,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('back cancels before running and returns Home; blocked while running', (
+  testWidgets('back during inspection stops timer keeping scramble; back in idle returns Home; blocked while running', (
     tester,
   ) async {
     await _pumpTimerHarness(
@@ -392,7 +447,15 @@ void main() {
       wakelock: wakelock,
     );
 
-    // Enter inspection then press system back
+    final scrambleText = tester
+        .widgetList<Text>(find.descendant(
+          of: find.byType(ScrambleBanner),
+          matching: find.byType(Text),
+        ))
+        .single
+        .data;
+
+    // Enter inspection then press system back -> stops inspection, stays on Timer, keeps scramble
     final tap = await tester.startGesture(const Offset(180, 360));
     await tester.pump();
     await tap.up();
@@ -401,8 +464,23 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Open Timer'), findsOneWidget);
+    expect(find.byType(TimerScreen), findsOneWidget);
+    expect(find.text('Tap to inspect'), findsOneWidget);
     expect(wakelock.enabled, isFalse);
+
+    final scrambleAfterBack = tester
+        .widgetList<Text>(find.descendant(
+          of: find.byType(ScrambleBanner),
+          matching: find.byType(Text),
+        ))
+        .single
+        .data;
+    expect(scrambleAfterBack, scrambleText);
+
+    // Back again from idle -> returns Home
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Open Timer'), findsOneWidget);
 
     // Re-open, start running, try system back -> blocked
     await tester.tap(find.text('Open Timer'));
@@ -527,5 +605,238 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
+  });
+
+  testWidgets('Edit scramble dialog validates input and applies valid custom scramble', (
+    tester,
+  ) async {
+    await _pumpTimerHarness(
+      tester,
+      db: db,
+      clock: clock,
+      feedback: feedback,
+      wakelock: wakelock,
+    );
+
+    await tester.tap(find.bySemanticsLabel('Edit scramble'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Edit scramble'), findsOneWidget);
+
+    // Invalid token displays error and keeps dialog open
+    await tester.enterText(find.byType(TextField), "R Z U'");
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+    expect(find.textContaining('Invalid move "Z"'), findsOneWidget);
+
+    // Valid custom scramble normalizes and updates TimerScreen
+    await tester.enterText(find.byType(TextField), "r u2 f' l d");
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Edit scramble'), findsNothing);
+    expect(find.text("R U2 F' L D"), findsOneWidget);
+    expect(find.text('Custom scramble loaded'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  });
+
+  group('left swipe to open History', () {
+    test('isLeftSwipeGesture distinguishes clear left swipes from noise', () {
+      expect(
+        isLeftSwipeGesture(
+          start: const Offset(260, 360),
+          current: const Offset(160, 365),
+        ),
+        isTrue,
+      );
+      // Too short
+      expect(
+        isLeftSwipeGesture(
+          start: const Offset(260, 360),
+          current: const Offset(210, 360),
+        ),
+        isFalse,
+      );
+      // Right swipe
+      expect(
+        isLeftSwipeGesture(
+          start: const Offset(120, 360),
+          current: const Offset(260, 360),
+        ),
+        isFalse,
+      );
+      // Mostly vertical
+      expect(
+        isLeftSwipeGesture(
+          start: const Offset(260, 360),
+          current: const Offset(180, 260),
+        ),
+        isFalse,
+      );
+    });
+
+    testWidgets('left swipe in idle (inspection on) opens History without entering inspection and keeps scramble on return', (
+      tester,
+    ) async {
+      await _pumpTimerHarness(
+        tester,
+        db: db,
+        clock: clock,
+        feedback: feedback,
+        wakelock: wakelock,
+      );
+
+      final scrambleBefore = tester
+          .widgetList<Text>(find.descendant(
+            of: find.byType(ScrambleBanner),
+            matching: find.byType(Text),
+          ))
+          .single
+          .data;
+
+      final swipe = await tester.startGesture(const Offset(290, 380));
+      await tester.pump();
+      await swipe.moveBy(const Offset(-120, 0));
+      await tester.pump();
+      await swipe.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+
+      expect(find.byType(HistoryScreen), findsOneWidget);
+      expect(wakelock.enabled, isFalse);
+
+      // Right swipe on History returns to TimerScreen in idle with the same scramble.
+      final returnSwipe = await tester.startGesture(const Offset(100, 380));
+      await tester.pump();
+      await returnSwipe.moveBy(const Offset(120, 0));
+      await tester.pump();
+      await returnSwipe.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+
+      expect(find.byType(TimerScreen), findsOneWidget);
+      expect(find.text('Tap to inspect'), findsOneWidget);
+      final scrambleAfter = tester
+          .widgetList<Text>(find.descendant(
+            of: find.byType(ScrambleBanner),
+            matching: find.byType(Text),
+          ))
+          .single
+          .data;
+      expect(scrambleAfter, scrambleBefore);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('left swipe in idle (inspection off) cancels hold and opens History', (
+      tester,
+    ) async {
+      await SettingsRepository(db).setInspectionEnabled(false);
+      await _pumpTimerHarness(
+        tester,
+        db: db,
+        clock: clock,
+        feedback: feedback,
+        wakelock: wakelock,
+      );
+
+      final swipe = await tester.startGesture(const Offset(290, 380));
+      await tester.pump();
+      await swipe.moveBy(const Offset(-120, 0));
+      await tester.pump();
+      await swipe.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+
+      expect(find.byType(HistoryScreen), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+
+      expect(find.byType(TimerScreen), findsOneWidget);
+      expect(find.text('Hold to start'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('left swipe during inspection does not open History', (
+      tester,
+    ) async {
+      await _pumpTimerHarness(
+        tester,
+        db: db,
+        clock: clock,
+        feedback: feedback,
+        wakelock: wakelock,
+      );
+
+      final tap = await tester.startGesture(const Offset(180, 360));
+      await tester.pump();
+      await tap.up();
+      await tester.pump();
+      expect(find.text('Touch and hold'), findsOneWidget);
+
+      final swipe = await tester.startGesture(const Offset(290, 380));
+      await tester.pump();
+      await swipe.moveBy(const Offset(-120, 0));
+      await tester.pump();
+      await swipe.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+
+      expect(find.byType(HistoryScreen), findsNothing);
+      expect(find.byType(TimerScreen), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('right swipe and system-edge left swipe do not open History', (
+      tester,
+    ) async {
+      await _pumpTimerHarness(
+        tester,
+        db: db,
+        clock: clock,
+        feedback: feedback,
+        wakelock: wakelock,
+        systemGestureInsets: const EdgeInsets.symmetric(horizontal: 24),
+      );
+
+      // Right swipe
+      final rightSwipe = await tester.startGesture(const Offset(100, 380));
+      await tester.pump();
+      await rightSwipe.moveBy(const Offset(140, 0));
+      await tester.pump();
+      await rightSwipe.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(find.byType(HistoryScreen), findsNothing);
+
+      // Return to idle if inspection was started by the non-left swipe
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      // Right-edge left swipe (Android Back gesture zone)
+      final screenWidth = tester.getSize(find.byType(TimerScreen)).width;
+      final edgeSwipe =
+          await tester.startGesture(Offset(screenWidth - 10, 380));
+      await tester.pump();
+      await edgeSwipe.moveBy(const Offset(-140, 0));
+      await tester.pump();
+      await edgeSwipe.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(find.byType(HistoryScreen), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
   });
 }

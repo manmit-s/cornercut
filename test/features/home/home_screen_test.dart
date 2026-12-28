@@ -3,10 +3,10 @@ import 'package:chronospin/core/utils/time_formatter.dart';
 import 'package:chronospin/data/database/app_database.dart';
 import 'package:chronospin/data/repositories/database_providers.dart';
 import 'package:chronospin/data/repositories/solve_repository.dart';
+import 'package:chronospin/features/history/history_screen.dart';
 import 'package:chronospin/features/home/home_providers.dart';
 import 'package:chronospin/features/home/home_screen.dart';
 import 'package:chronospin/features/profile/profile_screen.dart';
-import 'package:chronospin/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:chronospin/features/timer/domain/scramble_service.dart';
 import 'package:chronospin/features/timer/scramble_providers.dart';
 import 'package:chronospin/features/timer/timer_screen.dart';
@@ -53,26 +53,29 @@ void main() {
     await db.close();
   });
 
-  testWidgets('empty state shows -- placeholders, 0 streak, Lottie, and Start solving', (
+  testWidgets('empty state shows Cuber header, Daily Focus 0/25, Lottie, and quick access', (
     tester,
   ) async {
     await _pumpHome(tester, db: db, now: now);
 
+    expect(find.text('Cuber'), findsOneWidget);
     expect(find.text('CornerCut'), findsOneWidget);
-    expect(find.text('--'), findsNWidgets(2)); // Current Ao5 + Best single
-    expect(find.text('0'), findsOneWidget); // Streak
-    expect(
-      find.text('No solves yet. Your times will show up here.'),
-      findsOneWidget,
-    );
+    expect(find.text('Streak: 0 days'), findsOneWidget);
+    expect(find.text('DAILY FOCUS'), findsOneWidget);
+    expect(find.text('0 / 25'), findsOneWidget);
+    expect(find.text('0 total solves'), findsOneWidget);
     expect(find.text('Start solving'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Bests'), findsOneWidget);
+    expect(find.text('Duels'), findsOneWidget);
+    expect(find.text('SOON'), findsOneWidget);
     expect(find.byType(Lottie), findsNWidgets(2));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('fewer than 5 solves show -- with remaining count, best single, and streak', (
+  testWidgets('does not show raw solve times directly on Home and tracks daily progress + streak', (
     tester,
   ) async {
     await repo.saveSolve(
@@ -90,117 +93,42 @@ void main() {
 
     await _pumpHome(tester, db: db, now: now);
 
-    expect(find.text('--'), findsOneWidget); // Current Ao5
-    expect(find.text('3 more solves for your first Ao5'), findsOneWidget);
-    expect(find.text('12.10'), findsNWidgets(2)); // Best single + recent row
-    expect(find.text('14.32'), findsOneWidget);
-    expect(find.text('2 min ago'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget); // 2-day streak
+    expect(find.text('Streak: 2 days'), findsOneWidget);
+    expect(find.text('1 / 25'), findsOneWidget);
+    expect(find.text('2 total solves'), findsOneWidget);
+    // Raw solve times stay off Home (shown inside Profile / History).
+    expect(find.text('14.32'), findsNothing);
+    expect(find.text('12.10'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('5+ solves show Current Ao5, bracketed breakdown, and at most 5 recent solves', (
+  testWidgets('shows goal reached state when daily solves meet the goal', (
     tester,
   ) async {
-    final timesMs = [16000, 9000, 10000, 10010, 10010, 15000];
-    for (int i = 0; i < timesMs.length; i++) {
+    for (int i = 0; i < kDailySolveGoal; i++) {
       await repo.saveSolve(
-        rawMs: timesMs[i],
+        rawMs: 11000 + i * 100,
         penalty: SolvePenalty.none,
         scramble: 'R U$i',
-        createdAt: now.subtract(Duration(minutes: 10 - i)),
+        createdAt: now.subtract(Duration(minutes: i)),
       );
     }
 
     await _pumpHome(tester, db: db, now: now);
 
-    expect(find.text('10.01'), findsNWidgets(3)); // Current Ao5 + 2 recent rows
-    expect(find.text('(9.00) 10.00 10.01 10.01 (15.00)'), findsOneWidget);
-    expect(find.text('9.00'), findsNWidgets(2)); // Best single + recent row
-    // Oldest solve (16.00) is 6th, so not in the 5 recent solves list
-    expect(find.text('16.00'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  });
-
-  testWidgets('5+ solves with 2 DNFs show DNF for Current Ao5 instead of --', (
-    tester,
-  ) async {
-    final penalties = [
-      SolvePenalty.none,
-      SolvePenalty.none,
-      SolvePenalty.none,
-      SolvePenalty.dnf,
-      SolvePenalty.dnf,
-    ];
-    for (int i = 0; i < penalties.length; i++) {
-      await repo.saveSolve(
-        rawMs: 11000 + i * 500,
-        penalty: penalties[i],
-        scramble: 'R U$i',
-        createdAt: now.subtract(Duration(minutes: 5 - i)),
-      );
-    }
-
-    await _pumpHome(tester, db: db, now: now);
-
-    expect(find.text('DNF'), findsNWidgets(3)); // Hero Ao5 + 2 recent DNF rows
-    expect(find.text('--'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  });
-
-  testWidgets('tapping recent solve opens SolveDetailSheet for penalty update and delete-undo', (
-    tester,
-  ) async {
-    await repo.saveSolve(
-      rawMs: 10000,
-      penalty: SolvePenalty.none,
-      scramble: "R U2 F' L D",
-      createdAt: now.subtract(const Duration(minutes: 2)),
-    );
-
-    await _pumpHome(tester, db: db, now: now);
-
-    await tester.tap(find.text('10.00').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.byType(SolveDetailSheet), findsOneWidget);
-    expect(find.text("R U2 F' L D"), findsOneWidget);
-
-    await tester.tap(find.text('+2'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('12.00+'), findsWidgets);
-
-    await tester.tap(find.text('Delete solve'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.byType(SolveDetailSheet), findsNothing);
-    expect(find.text('Solve deleted'), findsOneWidget);
-    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('25 / 25'), findsOneWidget);
     expect(
-      find.text('No solves yet. Your times will show up here.'),
+      find.text('Daily goal reached. Keep the momentum going.'),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Undo'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-
-    expect(find.text('12.00+'), findsWidgets);
-
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('Start solving opens TimerScreen and avatar opens ProfileScreen', (
+  testWidgets('Start solving opens TimerScreen, History opens HistoryScreen, Avatar opens ProfileScreen, and Duels shows notice', (
     tester,
   ) async {
     await _pumpHome(tester, db: db, now: now);
@@ -214,6 +142,27 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
+    await tester.ensureVisible(find.text('History'));
+    await tester.pump();
+    await tester.tap(find.text('History'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(HistoryScreen), findsOneWidget);
+    expect(find.byType(ProfileScreen), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    await tester.ensureVisible(find.text('Duels'));
+    await tester.pump();
+    await tester.tap(find.text('Duels'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('1v1 Duels arrive in the next phase.'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Start solving'));
+    await tester.pump();
     await tester.tap(find.text('Start solving'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));

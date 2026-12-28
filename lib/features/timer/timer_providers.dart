@@ -43,7 +43,7 @@ final timerClockProvider = Provider<TimerClock>((ref) {
   return StopwatchTimerClock();
 });
 
-/// Completed solve payload handed to Result (or Keep/Discard prompt if backgrounded).
+/// Completed solve payload displayed inline on [TimerScreen] (or Keep/Discard prompt).
 class StoppedSolvePayload {
   final int rawMs;
   final SolvePenalty penalty;
@@ -60,6 +60,25 @@ class StoppedSolvePayload {
     this.savedSolve,
     this.saveError,
   });
+
+  StoppedSolvePayload copyWith({
+    int? rawMs,
+    SolvePenalty? penalty,
+    String? scramble,
+    bool? wasBackgrounded,
+    Solve? savedSolve,
+    Object? saveError,
+    bool clearSaveError = false,
+  }) {
+    return StoppedSolvePayload(
+      rawMs: rawMs ?? this.rawMs,
+      penalty: penalty ?? this.penalty,
+      scramble: scramble ?? this.scramble,
+      wasBackgrounded: wasBackgrounded ?? this.wasBackgrounded,
+      savedSolve: savedSolve ?? this.savedSolve,
+      saveError: clearSaveError ? null : (saveError ?? this.saveError),
+    );
+  }
 }
 
 /// Immutable UI snapshot rendered by [TimerScreen] and [TimerReadout].
@@ -73,6 +92,7 @@ class TimerViewState {
   final Duration solveElapsed;
   final StoppedSolvePayload? pendingBackgroundPrompt;
   final StoppedSolvePayload? completedSolve;
+  final StoppedSolvePayload? lastSolve;
   final bool shouldNavigateHome;
 
   const TimerViewState({
@@ -85,6 +105,7 @@ class TimerViewState {
     required this.solveElapsed,
     this.pendingBackgroundPrompt,
     this.completedSolve,
+    this.lastSolve,
     this.shouldNavigateHome = false,
   });
 
@@ -116,6 +137,8 @@ class TimerViewState {
     bool clearPendingBackgroundPrompt = false,
     StoppedSolvePayload? completedSolve,
     bool clearCompletedSolve = false,
+    StoppedSolvePayload? lastSolve,
+    bool clearLastSolve = false,
     bool? shouldNavigateHome,
   }) {
     return TimerViewState(
@@ -134,12 +157,16 @@ class TimerViewState {
       completedSolve: clearCompletedSolve
           ? null
           : (completedSolve ?? this.completedSolve),
+      lastSolve: clearLastSolve ? null : (lastSolve ?? this.lastSolve),
       shouldNavigateHome: shouldNavigateHome ?? this.shouldNavigateHome,
     );
   }
 }
 
 /// Bridges [TimerStateMachine], [TimerClock], [WakelockService], and [SolveRepository].
+///
+/// Results stay inline on [TimerScreen] so cubers can adjust penalties, comment,
+/// delete, or immediately start the next solve with zero redundant navigation.
 class TimerController extends Notifier<TimerViewState> {
   static const Duration _tickInterval = Duration(milliseconds: 16);
 
@@ -243,6 +270,144 @@ class TimerController extends Notifier<TimerViewState> {
     _syncState(now);
   }
 
+  /// Requests a fresh scramble when not actively running a solve.
+  Future<void> refreshScramble() async {
+    if (_machine.phase == TimerPhase.running) {
+      return;
+    }
+    await ref.read(scrambleControllerProvider.notifier).loadNext();
+  }
+
+  /// Applies a validated user-provided scramble when not actively running a solve.
+  void setCustomScramble(String scramble) {
+    if (_machine.phase == TimerPhase.running) {
+      return;
+    }
+    ref.read(scrambleControllerProvider.notifier).setCustomScramble(scramble);
+  }
+
+  /// Toggles `+2` or `DNF` on the inline last solve (tapping the active penalty clears to `none`).
+  Future<void> toggleLastSolvePenalty(SolvePenalty target) async {
+    final current = state.lastSolve;
+    if (current == null) {
+      return;
+    }
+    final nextPenalty =
+        current.penalty == target ? SolvePenalty.none : target;
+    state = state.copyWith(lastSolve: current.copyWith(penalty: nextPenalty));
+
+    final saved = current.savedSolve;
+    if (saved == null) {
+      await retryLastSolveSave();
+      return;
+    }
+
+    try {
+      final updated = await ref
+          .read(solveRepositoryProvider)
+          .updatePenalty(saved.id, nextPenalty);
+      if (!ref.mounted) {
+        return;
+      }
+      if (updated != null && state.lastSolve?.savedSolve?.id == saved.id) {
+        state = state.copyWith(
+          lastSolve: state.lastSolve!.copyWith(
+            penalty: updated.penalty,
+            savedSolve: updated,
+            clearSaveError: true,
+          ),
+        );
+      }
+    } catch (error) {
+      if (ref.mounted && state.lastSolve?.savedSolve?.id == saved.id) {
+        state = state.copyWith(
+          lastSolve: state.lastSolve!.copyWith(saveError: error),
+        );
+      }
+    }
+  }
+
+  /// Updates (or clears when blank) the note/comment on the inline last solve.
+  Future<void> updateLastSolveComment(String? comment) async {
+    final current = state.lastSolve;
+    final saved = current?.savedSolve;
+    if (current == null || saved == null) {
+      return;
+    }
+    final updated = await ref
+        .read(solveRepositoryProvider)
+        .updateComment(saved.id, comment);
+    if (!ref.mounted) {
+      return;
+    }
+    if (updated != null && state.lastSolve?.savedSolve?.id == saved.id) {
+      state = state.copyWith(
+        lastSolve: state.lastSolve!.copyWith(savedSolve: updated),
+      );
+    }
+  }
+
+  /// Retries persisting the last solve when the initial write failed.
+  Future<void> retryLastSolveSave() async {
+    final current = state.lastSolve;
+    if (current == null) {
+      return;
+    }
+    try {
+      final saved = await ref.read(solveRepositoryProvider).saveSolve(
+            rawMs: current.rawMs,
+            penalty: current.penalty,
+            scramble: current.scramble,
+          );
+      if (ref.mounted && state.lastSolve?.scramble == current.scramble) {
+        state = state.copyWith(
+          lastSolve: current.copyWith(
+            savedSolve: saved,
+            clearSaveError: true,
+          ),
+        );
+      }
+    } catch (error) {
+      if (ref.mounted) {
+        state = state.copyWith(
+          lastSolve: current.copyWith(saveError: error),
+        );
+      }
+    }
+  }
+
+  /// Soft-deletes the inline last solve and returns it for optional 5 s Undo.
+  Future<Solve?> deleteLastSolve() async {
+    final current = state.lastSolve;
+    if (current == null) {
+      return null;
+    }
+    final saved = current.savedSolve;
+    state = state.copyWith(clearLastSolve: true);
+    if (saved == null) {
+      return null;
+    }
+    await ref.read(solveRepositoryProvider).softDeleteSolve(saved.id);
+    return saved;
+  }
+
+  /// Restores a previously deleted solve and shows it inline again.
+  Future<void> restoreLastSolve(Solve solve) async {
+    await ref.read(solveRepositoryProvider).restoreSolve(solve.id);
+    if (!ref.mounted) {
+      return;
+    }
+    state = state.copyWith(
+      lastSolve: StoppedSolvePayload(
+        rawMs: solve.rawMs,
+        penalty: solve.penalty,
+        scramble: solve.scramble,
+        wasBackgrounded: false,
+        savedSolve: solve,
+      ),
+    );
+  }
+
   /// Saves a solve that was flagged for backgrounding when the user taps Keep.
   Future<void> keepBackgroundedSolve() async {
     final pending = state.pendingBackgroundPrompt;
@@ -335,6 +500,8 @@ class TimerController extends Notifier<TimerViewState> {
           if (effect.wasBackgrounded) {
             state = state.copyWith(pendingBackgroundPrompt: payload);
           } else {
+            // Immediately display final time inline while saving asynchronously.
+            state = state.copyWith(lastSolve: payload);
             unawaited(_persistAndFinish(payload));
           }
         case NavigateHomeEffect():
@@ -371,7 +538,10 @@ class TimerController extends Notifier<TimerViewState> {
       savedSolve: saved,
       saveError: saveError,
     );
-    state = state.copyWith(completedSolve: completed);
+    state = state.copyWith(
+      completedSolve: completed,
+      lastSolve: completed,
+    );
     _syncState(ref.read(timerClockProvider).elapsed);
   }
 

@@ -356,16 +356,31 @@ void main() {
       expect(machine.phase, TimerPhase.inspection);
     });
 
-    test('back pressed cancels before running and navigates Home; blocked while running', () {
+    test('back pressed during inspection cancels to idle; in idle goes Home; blocked while running', () {
       machine.onPointerDown(pointerId: 1, now: Duration.zero);
       machine.onPointerUp(pointerId: 1, now: const Duration(milliseconds: 50));
       expect(machine.phase, TimerPhase.inspection);
 
-      final cancelEffects = machine.onBackPressed();
+      // First back during inspection cancels back to idle without leaving Timer
+      final cancelInspectionEffects = machine.onBackPressed();
       expect(machine.phase, TimerPhase.idle);
-      expect(cancelEffects, contains(const DisableWakelockEffect()));
-      expect(cancelEffects, contains(const NavigateHomeEffect()));
-      expect(cancelEffects.whereType<SaveSolveEffect>(), isEmpty);
+      expect(cancelInspectionEffects, contains(const DisableWakelockEffect()));
+      expect(cancelInspectionEffects.whereType<NavigateHomeEffect>(), isEmpty);
+      expect(cancelInspectionEffects.whereType<SaveSolveEffect>(), isEmpty);
+
+      // Back from idle navigates Home
+      final homeEffects = machine.onBackPressed();
+      expect(machine.phase, TimerPhase.idle);
+      expect(homeEffects, contains(const NavigateHomeEffect()));
+
+      // Back while holding/ready during inspection also cancels to idle
+      machine.onPointerDown(pointerId: 10, now: const Duration(milliseconds: 60));
+      machine.onPointerUp(pointerId: 10, now: const Duration(milliseconds: 70));
+      machine.onPointerDown(pointerId: 11, now: const Duration(milliseconds: 80));
+      expect(machine.phase, TimerPhase.holding);
+      final cancelHoldingEffects = machine.onBackPressed();
+      expect(machine.phase, TimerPhase.idle);
+      expect(cancelHoldingEffects.whereType<NavigateHomeEffect>(), isEmpty);
 
       // Start running
       machine.onPointerDown(pointerId: 2, now: const Duration(milliseconds: 100));
