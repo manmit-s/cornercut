@@ -48,6 +48,7 @@ class _FailingOnceSolveRepository extends SolveRepository {
     required int rawMs,
     required SolvePenalty penalty,
     required String scramble,
+    String? comment,
     DateTime? createdAt,
   }) async {
     if (shouldFail) {
@@ -59,6 +60,7 @@ class _FailingOnceSolveRepository extends SolveRepository {
       rawMs: rawMs,
       penalty: penalty,
       scramble: scramble,
+      comment: comment,
       createdAt: createdAt,
     );
   }
@@ -224,16 +226,18 @@ void main() {
     expect(find.text('14.34+'), findsOneWidget);
 
     await tester.tap(find.text('Delete solve'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
-    // Returned to parent route and showing 5s Undo snackbar
+    // Returned to parent route and showing animated Undo toast
     expect(find.text('Open Result'), findsOneWidget);
     expect(find.text('Solve deleted'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
     expect(await repo.getActiveSolves(), isEmpty);
 
     await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     final restored = await repo.getActiveSolves();
     expect(restored.length, 1);

@@ -289,4 +289,27 @@ void main() {
       );
     });
   });
+
+  group('StatsCalculator — session mean', () {
+    test('returns -- when empty and DNF when all solves are DNF', () {
+      expect(StatsCalculator.computeSessionMean([]).format(), '--');
+      expect(
+        StatsCalculator.computeSessionMean([
+          const StatSolve(rawMs: 10000, penalty: SolvePenalty.dnf),
+          const StatSolve(rawMs: 12000, penalty: SolvePenalty.dnf),
+        ]).format(),
+        'DNF',
+      );
+    });
+
+    test('computes rounded centisecond mean excluding DNFs', () {
+      final mean = StatsCalculator.computeSessionMean([
+        _sec(10),
+        _sec(11),
+        _sec(12),
+        const StatSolve(rawMs: 9000, penalty: SolvePenalty.dnf),
+      ]);
+      expect(mean.format(), '11.00');
+    });
+  });
 }

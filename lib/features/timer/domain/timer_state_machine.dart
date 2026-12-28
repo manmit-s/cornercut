@@ -198,17 +198,25 @@ class TimerStateMachine {
     _transitionTo(TimerPhase.idle);
   }
 
-  /// Handles a system back action; blocked while running, otherwise cancels and goes Home.
+  /// Handles a system back action:
+  /// - blocked while running
+  /// - during inspection (or holding/ready with active inspection): cancels back
+  ///   to idle while staying on the Timer screen and keeping the current scramble
+  /// - otherwise: cancels and navigates Home
   List<TimerEffect> onBackPressed() {
     if (_phase == TimerPhase.running) {
       return const [];
     }
 
     final effects = <TimerEffect>[];
+    final cancellingInspection =
+        _inspectionStartedAt != null || _phase == TimerPhase.inspection;
     _disableWakelockIfNeeded(effects);
     _resetSessionState(clearSuppressedPointers: true);
     _transitionTo(TimerPhase.idle);
-    effects.add(const NavigateHomeEffect());
+    if (!cancellingInspection) {
+      effects.add(const NavigateHomeEffect());
+    }
     return effects;
   }
 
