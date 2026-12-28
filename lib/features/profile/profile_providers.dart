@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
-/// Abstraction over local gallery picking for avatar selection.
+/// Abstraction over local gallery picking for avatar and banner selection.
 abstract class AvatarPickerService {
   Future<String?> pickImageFromGallery();
 }
@@ -30,7 +30,7 @@ final avatarPickerServiceProvider = Provider<AvatarPickerService>((ref) {
   return DeviceAvatarPickerService();
 });
 
-/// One local calendar day's group of solves in Profile history.
+/// One local calendar day's group of solves.
 class HistoryDayGroup {
   final DateTime localDay;
   final String label;
@@ -94,6 +94,7 @@ class ProfileViewData {
   final Profile profile;
   final StatsSummary summary;
   final int streakDays;
+  final int totalSolves;
   final List<HistoryDayGroup> historyGroups;
   final bool inspectionEnabled;
 
@@ -101,6 +102,7 @@ class ProfileViewData {
     required this.profile,
     required this.summary,
     required this.streakDays,
+    required this.totalSolves,
     required this.historyGroups,
     required this.inspectionEnabled,
   });
@@ -110,7 +112,7 @@ final profileViewDataProvider = Provider<ProfileViewData>((ref) {
   final solvesNewestFirst =
       ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
   final profile = ref.watch(profileStreamProvider).value ??
-      const Profile(id: 'default', displayName: 'Cuber');
+      const Profile(id: 'default', displayName: 'Cuber', username: 'cuber');
   final inspectionEnabled =
       ref.watch(settingsStreamProvider).value?.inspectionEnabled ?? true;
   final now = ref.watch(homeNowProvider)();
@@ -129,6 +131,7 @@ final profileViewDataProvider = Provider<ProfileViewData>((ref) {
     profile: profile,
     summary: summary,
     streakDays: streakDays,
+    totalSolves: solvesNewestFirst.length,
     historyGroups: historyGroups,
     inspectionEnabled: inspectionEnabled,
   );

@@ -11,14 +11,11 @@ import 'package:chronospin/data/repositories/solve_repository.dart';
 import 'package:chronospin/features/home/home_providers.dart';
 import 'package:chronospin/features/profile/profile_providers.dart';
 import 'package:chronospin/features/profile/profile_screen.dart';
-import 'package:chronospin/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:chronospin/features/timer/domain/scramble_service.dart';
 import 'package:chronospin/features/timer/scramble_providers.dart';
-import 'package:chronospin/features/timer/timer_screen.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -68,41 +65,39 @@ void main() {
     await db.close();
   });
 
-  testWidgets('empty history shows default Cuber profile, -- stats, Lottie, and Start solving', (
+  testWidgets('renders social profile defaults, stats, WCA stats card, and no time history', (
     tester,
   ) async {
     await _pumpProfile(tester, db: db, now: now);
 
     expect(find.text('Cuber'), findsOneWidget);
-    expect(find.text('C'), findsOneWidget); // Default initial
-    expect(find.text('0'), findsOneWidget); // Streak
-    expect(find.text('--'), findsNWidgets(3)); // Best single, Best Ao5, Best Ao12
-    expect(
-      find.text('Solve your first scramble to start your history.'),
-      findsOneWidget,
-    );
-    expect(find.byType(Lottie), findsNWidgets(2));
-    expect(find.text('Start solving'), findsOneWidget);
+    expect(find.text('@cuber'), findsOneWidget);
+    expect(find.text('C'), findsOneWidget);
+    expect(find.text('STATS'), findsOneWidget);
+    expect(find.text('BEST SINGLE'), findsOneWidget);
+    expect(find.text('BEST AO5'), findsOneWidget);
+    expect(find.text('BEST AO12'), findsOneWidget);
+    expect(find.text('MEAN'), findsOneWidget);
+    expect(find.text('WCA STATS'), findsOneWidget);
+    expect(find.text('Link WCA ID'), findsOneWidget);
+    expect(find.text('SETTINGS'), findsOneWidget);
+    expect(find.text('Inspection'), findsOneWidget);
+    expect(find.text('HISTORY'), findsNothing);
 
-    await tester.scrollUntilVisible(
-      find.text('Start solving'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.tap(find.text('Start solving'));
+    // Tapping Link WCA ID shows toast
+    await tester.ensureVisible(find.text('Link WCA ID'));
+    await tester.tap(find.text('Link WCA ID'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byType(TimerScreen), findsOneWidget);
+    expect(find.text('WCA linking arrives soon.'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('displays bests, streak, and day-grouped history (Today, Yesterday, older date)', (
+  testWidgets('shows live stats and streak while keeping solve history off Profile', (
     tester,
   ) async {
-    // 5 solves across 3 days: Dec 25 (2), Dec 26 (1), Dec 27 (2)
     final solves = [
       (DateTime(2026, 12, 25, 10, 0), 15000),
       (DateTime(2026, 12, 25, 11, 0), 10000),
@@ -122,86 +117,69 @@ void main() {
     await _pumpProfile(tester, db: db, now: now);
 
     expect(find.text('3'), findsOneWidget); // 3-day streak
-    expect(find.text('--'), findsOneWidget); // Best Ao12 (< 12 solves)
-
-    expect(find.text('Today'), findsOneWidget);
-
-    // Scroll down to reveal Yesterday and older day group ("25 Dec 2026")
-    await tester.scrollUntilVisible(
-      find.text('25 Dec 2026'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Yesterday'), findsOneWidget);
-    expect(find.text('25 Dec 2026'), findsOneWidget);
-    expect(find.text('12.00'), findsWidgets);
-    expect(find.text('10.00'), findsWidgets);
-
-    // Scroll back up to inspect Best single + tap Today's 13.00 solve
-    await tester.scrollUntilVisible(
-      find.text('13.00'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('13.00'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(SolveDetailSheet), findsOneWidget);
-
-    await tester.tap(find.text('+2'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('15.00+'), findsWidgets);
+    expect(find.text('5'), findsOneWidget); // total solves
+    expect(find.text('10.00'), findsOneWidget); // Best single
+    expect(find.text('12.00'), findsOneWidget); // Best Ao5
+    expect(find.text('12.20'), findsOneWidget); // Mean (61 / 5)
+    expect(find.text('Today'), findsNothing);
+    expect(find.text('Yesterday'), findsNothing);
+    expect(find.text('13.00'), findsNothing); // individual solve row not listed
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('edits display name, picks local avatar, and toggles Inspection setting', (
+  testWidgets('edits display name, @username, and toggles Inspection setting', (
     tester,
   ) async {
-    await _pumpProfile(
-      tester,
-      db: db,
-      now: now,
-    );
+    await _pumpProfile(tester, db: db, now: now);
 
-    // Inspection switch defaults to true; toggle to false and verify persistence
+    // Toggle Inspection switch -> persists false
     final switchFinder = find.byType(Switch);
+    await tester.ensureVisible(switchFinder);
     expect(tester.widget<Switch>(switchFinder).value, isTrue);
     await tester.tap(switchFinder);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.widget<Switch>(switchFinder).value, isFalse);
-    expect((await SettingsRepository(db).getSettings()).inspectionEnabled, isFalse);
+    expect(
+      (await SettingsRepository(db).getSettings()).inspectionEnabled,
+      isFalse,
+    );
 
-    // Tap Edit profile -> change name to "Alex"
+    // Edit display name & username
+    await tester.ensureVisible(find.bySemanticsLabel('Edit profile'));
     await tester.tap(find.bySemanticsLabel('Edit profile'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.enterText(find.byType(TextField), 'Alex');
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Alex Rivera');
+    await tester.enterText(fields.at(1), '@Alex_Cubes!');
+    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('Alex'), findsOneWidget);
+    expect(find.text('Alex Rivera'), findsOneWidget);
+    expect(find.text('@alex_cubes'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('picks and removes local avatar photo', (tester) async {
-    final tempDir = Directory.systemTemp.createTempSync('cornercut_avatar2_');
-    final avatarSource = File(p.join(tempDir.path, 'pic.png'));
-    // Valid 1x1 transparent PNG
-    avatarSource.writeAsBytesSync(
+  testWidgets('picks and removes local avatar and banner photos', (
+    tester,
+  ) async {
+    final tempDir = Directory.systemTemp.createTempSync('cornercut_profile_');
+    final imageSource = File(p.join(tempDir.path, 'pic.png'));
+    imageSource.writeAsBytesSync(
       base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
       ),
     );
-    final picker = _FakeAvatarPicker()..nextPath = avatarSource.path;
+    final picker = _FakeAvatarPicker()..nextPath = imageSource.path;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -226,19 +204,28 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
+    // Pick banner
+    await tester.tap(find.text('Choose banner'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect((await db.select(db.profiles).getSingle()).bannerPath, isNotNull);
+
+    // Pick avatar
     await tester.tap(find.text('Choose photo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    expect((await db.select(db.profiles).getSingle()).avatarPath, isNotNull);
 
-    final profileAfterPick = await db.select(db.profiles).getSingle();
-    expect(profileAfterPick.avatarPath, isNotNull);
+    // Remove both
+    await tester.tap(find.text('Remove banner'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect((await db.select(db.profiles).getSingle()).bannerPath, isNull);
 
     await tester.tap(find.text('Remove photo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-
-    final profileAfterRemove = await db.select(db.profiles).getSingle();
-    expect(profileAfterRemove.avatarPath, isNull);
+    expect((await db.select(db.profiles).getSingle()).avatarPath, isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
