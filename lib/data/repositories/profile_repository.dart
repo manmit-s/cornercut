@@ -10,7 +10,20 @@ import 'package:uuid/uuid.dart';
 /// Maximum allowed size in bytes for a picked local avatar image (2 MB).
 const int kMaxAvatarSizeBytes = 2 * 1024 * 1024;
 
-/// Repository for the local user profile (`SPEC.md` §4 & §7).
+/// Maximum allowed size in bytes for a picked local banner image (4 MB).
+const int kMaxBannerSizeBytes = 4 * 1024 * 1024;
+
+/// Normalizes a raw username into a lowercase handle without leading `@` or spaces.
+String normalizeUsername(String raw) {
+  final cleaned = raw
+      .trim()
+      .replaceFirst(RegExp(r'^@+'), '')
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9._]'), '');
+  return cleaned.isEmpty ? 'cuber' : cleaned;
+}
+
+/// Repository for the local user profile.
 class ProfileRepository {
   final AppDatabase _db;
   final Uuid _uuid;
@@ -45,10 +58,30 @@ class ProfileRepository {
     await (_db.update(_db.profiles)..where((t) => t.id.equals(current.id)))
         .write(ProfilesCompanion(displayName: Value(resolved)));
 
-    return Profile(
-      id: current.id,
-      displayName: resolved,
-      avatarPath: current.avatarPath,
+    return _fromRow(current).copyWith(displayName: resolved);
+  }
+
+  /// Updates both display name and username handle together.
+  Future<Profile> updateProfileDetails({
+    required String displayName,
+    required String username,
+  }) async {
+    final current = await _ensureProfileRow();
+    final trimmedName = displayName.trim();
+    final resolvedName = trimmedName.isEmpty ? 'Cuber' : trimmedName;
+    final resolvedUsername = normalizeUsername(username);
+
+    await (_db.update(_db.profiles)..where((t) => t.id.equals(current.id)))
+        .write(
+      ProfilesCompanion(
+        displayName: Value(resolvedName),
+        username: Value(resolvedUsername),
+      ),
+    );
+
+    return _fromRow(current).copyWith(
+      displayName: resolvedName,
+      username: resolvedUsername,
     );
   }
 
@@ -56,13 +89,48 @@ class ProfileRepository {
   ///
   /// Passing `null` clears the saved avatar. Returns an error message on failure,
   /// or `null` on success.
-  Future<String?> updateAvatar(String? sourceFilePath) async {
+  Future<String?> updateAvatar(String? sourceFilePath) {
+    return _updateImageField(
+      sourceFilePath: sourceFilePath,
+      prefix: 'avatar',
+      maxBytes: kMaxAvatarSizeBytes,
+      maxLabel: '2 MB',
+      isBanner: false,
+    );
+  }
+
+  /// Copies [sourceFilePath] into persistent app storage and updates `bannerPath`.
+  ///
+  /// Passing `null` clears the saved banner. Returns an error message on failure,
+  /// or `null` on success.
+  Future<String?> updateBanner(String? sourceFilePath) {
+    return _updateImageField(
+      sourceFilePath: sourceFilePath,
+      prefix: 'banner',
+      maxBytes: kMaxBannerSizeBytes,
+      maxLabel: '4 MB',
+      isBanner: true,
+    );
+  }
+
+  Future<String?> _updateImageField({
+    required String? sourceFilePath,
+    required String prefix,
+    required int maxBytes,
+    required String maxLabel,
+    required bool isBanner,
+  }) async {
     final current = await _ensureProfileRow();
+    final oldPath = isBanner ? current.bannerPath : current.avatarPath;
 
     if (sourceFilePath == null) {
-      _deleteFileIfExists(current.avatarPath);
+      _deleteFileIfExists(oldPath);
       await (_db.update(_db.profiles)..where((t) => t.id.equals(current.id)))
-          .write(const ProfilesCompanion(avatarPath: Value(null)));
+          .write(
+        isBanner
+            ? const ProfilesCompanion(bannerPath: Value(null))
+            : const ProfilesCompanion(avatarPath: Value(null)),
+      );
       return null;
     }
 
@@ -72,9 +140,9 @@ class ProfileRepository {
     }
 
     final sizeBytes = sourceFile.lengthSync();
-    if (sizeBytes > kMaxAvatarSizeBytes) {
+    if (sizeBytes > maxBytes) {
       final sizeMb = (sizeBytes / (1024 * 1024)).toStringAsFixed(1);
-      return 'Image is too large (max 2 MB). Selected: $sizeMb MB.';
+      return 'Image is too large (max $maxLabel). Selected: $sizeMb MB.';
     }
 
     final dir = await _getAvatarDirectory();
@@ -86,13 +154,17 @@ class ProfileRepository {
     final safeExt = ext.isEmpty ? '.jpg' : ext;
     final targetPath = p.join(
       dir.path,
-      'avatar_${DateTime.now().millisecondsSinceEpoch}$safeExt',
+      '${prefix}_${DateTime.now().millisecondsSinceEpoch}$safeExt',
     );
     sourceFile.copySync(targetPath);
-    _deleteFileIfExists(current.avatarPath);
+    _deleteFileIfExists(oldPath);
 
     await (_db.update(_db.profiles)..where((t) => t.id.equals(current.id)))
-        .write(ProfilesCompanion(avatarPath: Value(targetPath)));
+        .write(
+      isBanner
+          ? ProfilesCompanion(bannerPath: Value(targetPath))
+          : ProfilesCompanion(avatarPath: Value(targetPath)),
+    );
 
     return null;
   }
@@ -109,7 +181,9 @@ class ProfileRepository {
           ProfilesCompanion.insert(
             id: newId,
             displayName: const Value('Cuber'),
+            username: const Value('cuber'),
             avatarPath: const Value(null),
+            bannerPath: const Value(null),
           ),
         );
     return (_db.select(_db.profiles)..where((t) => t.id.equals(newId)))
@@ -130,7 +204,9 @@ class ProfileRepository {
     return Profile(
       id: row.id,
       displayName: row.displayName,
+      username: row.username,
       avatarPath: row.avatarPath,
+      bannerPath: row.bannerPath,
     );
   }
 }

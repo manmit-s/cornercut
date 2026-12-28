@@ -21,6 +21,7 @@ class Solves extends Table {
   IntColumn get rawMs => integer()();
   TextColumn get penalty => textEnum<SolvePenalty>()();
   TextColumn get scramble => text()();
+  TextColumn get comment => text().nullable()();
   IntColumn get createdAt => integer().map(const UtcMillisConverter())();
   IntColumn get updatedAt => integer().map(const UtcMillisConverter())();
   IntColumn get deletedAt =>

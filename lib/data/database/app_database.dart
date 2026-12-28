@@ -17,7 +17,20 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (migrator, from, to) async {
+          if (from < 2) {
+            await migrator.addColumn(solves, solves.comment);
+          }
+          if (from < 3) {
+            await migrator.addColumn(profiles, profiles.username);
+            await migrator.addColumn(profiles, profiles.bannerPath);
+          }
+        },
+      );
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'cornercut_db');
