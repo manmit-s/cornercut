@@ -1,11 +1,12 @@
 import 'dart:io';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/profile/profile_providers.dart';
-import 'package:chronospin/features/profile/widgets/edit_profile_dialog.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/profile/profile_providers.dart';
+import 'package:cornercut/features/profile/widgets/edit_profile_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,9 @@ class ProfileScreen extends ConsumerWidget {
     const double avatarRadius = 40;
 
     return Scaffold(
-      body: SingleChildScrollView(
+      body: AmbientBackdrop(
+        topRightMist: true,
+        child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -109,7 +112,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
 
-                  // Overlapping PFP
+                  // Overlapping PFP with luminous mint halo ring
                   Positioned(
                     left: AppTheme.screenPadding,
                     top: topInset + bannerHeight - avatarRadius,
@@ -120,19 +123,31 @@ class ProfileScreen extends ConsumerWidget {
                       child: GestureDetector(
                         onTap: () => _openEdit(context, data),
                         child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: AppTheme.bg,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xCC9AFCE0),
+                                AppTheme.primary,
+                                Color(0x9900B87A),
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.primary.withValues(alpha: 0.28),
+                                blurRadius: 18,
+                                spreadRadius: 1,
+                              ),
+                            ],
                           ),
                           child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF0A0D0E),
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.borderStrong,
-                                width: 1.5,
-                              ),
                             ),
                             child: CircleAvatar(
                               radius: avatarRadius - 6,
@@ -155,7 +170,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
 
-                  // Edit profile pill button aligned beside overlapping PFP
+                  // Edit profile frosted glass pill aligned beside overlapping PFP
                   Positioned(
                     right: AppTheme.screenPadding,
                     top: topInset + bannerHeight + AppTheme.space8,
@@ -164,23 +179,17 @@ class ProfileScreen extends ConsumerWidget {
                       label: 'Edit profile',
                       excludeSemantics: true,
                       child: Material(
-                        color: AppTheme.elevated,
+                        color: Colors.transparent,
                         borderRadius: BorderRadius.circular(999),
                         child: InkWell(
                           onTap: () => _openEdit(context, data),
                           borderRadius: BorderRadius.circular(999),
-                          child: Container(
+                          child: GlassPanel(
+                            borderRadius: 999,
                             constraints: const BoxConstraints(minHeight: 38),
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppTheme.space16,
                               vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: AppTheme.borderStrong,
-                                width: 1,
-                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -343,14 +352,8 @@ class ProfileScreen extends ConsumerWidget {
                               : (!data.summary.bestSingle.isMissing
                                   ? AppTheme.primary
                                   : AppTheme.textPrimary),
-                          backgroundColor: (!data.summary.bestSingle.isMissing &&
-                                  !data.summary.bestSingle.isDnf)
-                              ? AppTheme.mintWash
-                              : AppTheme.surface,
-                          borderColor: (!data.summary.bestSingle.isMissing &&
-                                  !data.summary.bestSingle.isDnf)
-                              ? AppTheme.primary.withValues(alpha: 0.35)
-                              : AppTheme.border,
+                          heroMint: !data.summary.bestSingle.isMissing &&
+                              !data.summary.bestSingle.isDnf,
                         ),
                       ),
                       const SizedBox(width: AppTheme.space8),
@@ -438,16 +441,8 @@ class ProfileScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: AppTheme.space8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceRaised,
-                      borderRadius:
-                          BorderRadius.circular(AppTheme.cornerRadius),
-                      border: Border.all(
-                        color: AppTheme.borderStrong,
-                        width: 1,
-                      ),
-                    ),
+                  GlassPanel(
+                    borderRadius: 18,
                     child: Column(
                       children: [
                         Row(
@@ -460,8 +455,8 @@ class ProfileScreen extends ConsumerWidget {
                             ),
                             Container(
                               width: 1,
-                              height: 54,
-                              color: AppTheme.border,
+                              height: 56,
+                              color: const Color(0x2E7D8D93),
                             ),
                             Expanded(
                               child: _WcaMetricCell(
@@ -471,8 +466,8 @@ class ProfileScreen extends ConsumerWidget {
                             ),
                             Container(
                               width: 1,
-                              height: 54,
-                              color: AppTheme.border,
+                              height: 56,
+                              color: const Color(0x2E7D8D93),
                             ),
                             Expanded(
                               child: _WcaMetricCell(
@@ -482,21 +477,21 @@ class ProfileScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        Container(height: 1, color: AppTheme.border),
+                        Container(height: 1, color: const Color(0x2E7D8D93)),
                         Material(
-                          color: Colors.transparent,
+                          color: const Color(0x1400E5A0),
                           borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(AppTheme.cornerRadius),
+                            bottom: Radius.circular(18),
                           ),
                           child: InkWell(
                             borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(AppTheme.cornerRadius),
+                              bottom: Radius.circular(18),
                             ),
                             onTap: () => _showWcaComingSoon(context),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppTheme.space16,
-                                vertical: AppTheme.space12,
+                                vertical: AppTheme.space12 + 2,
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -533,7 +528,8 @@ class ProfileScreen extends ConsumerWidget {
                     child: Text('SETTINGS', style: AppTheme.sectionLabelStyle),
                   ),
                   const SizedBox(height: AppTheme.space8),
-                  Card(
+                  GlassPanel(
+                    borderRadius: 18,
                     child: SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: AppTheme.space16,
@@ -558,6 +554,7 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -576,11 +573,10 @@ class _OverlayIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0x9914161B),
-      shape: const CircleBorder(
-        side: BorderSide(color: Color(0x66323845), width: 1),
-      ),
+    return GlassPanel(
+      borderRadius: 999,
+      width: AppTheme.minTouchTarget,
+      height: AppTheme.minTouchTarget,
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
@@ -594,26 +590,23 @@ class _ProfileStatCard extends StatelessWidget {
   final String label;
   final String value;
   final Color valueColor;
-  final Color backgroundColor;
-  final Color borderColor;
+  final bool heroMint;
 
   const _ProfileStatCard({
     required this.label,
     required this.value,
     required this.valueColor,
-    this.backgroundColor = AppTheme.surface,
-    this.borderColor = AppTheme.border,
+    this.heroMint = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassPanel(
+      borderRadius: 18,
+      tone: heroMint ? GlassTone.mint : GlassTone.neutral,
+      emphasized: heroMint,
+      topBottomGlow: heroMint,
       padding: const EdgeInsets.all(AppTheme.space16),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        border: Border.all(color: borderColor, width: 1),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -624,7 +617,9 @@ class _ProfileStatCard extends StatelessWidget {
               label,
               style: AppTheme.sectionLabelStyle.copyWith(
                 fontSize: 10.5,
-                color: AppTheme.textTertiary,
+                color: heroMint
+                    ? AppTheme.textPrimary.withValues(alpha: 0.72)
+                    : AppTheme.textTertiary,
               ),
             ),
           ),
@@ -634,7 +629,17 @@ class _ProfileStatCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: AppTheme.statValueStyle.copyWith(color: valueColor),
+              style: AppTheme.statValueStyle.copyWith(
+                color: valueColor,
+                shadows: heroMint
+                    ? [
+                        Shadow(
+                          color: AppTheme.primary.withValues(alpha: 0.45),
+                          blurRadius: 14,
+                        ),
+                      ]
+                    : null,
+              ),
             ),
           ),
         ],

@@ -1,9 +1,10 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/features/timer/scramble_providers.dart';
-import 'package:chronospin/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/features/timer/scramble_providers.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,16 +154,10 @@ class ScrambleBanner extends ConsumerWidget {
           ],
         ),
       ),
-      error: (_, _) => Container(
+      error: (_, _) => GlassPanel(
+        borderRadius: 18,
+        tone: GlassTone.coral,
         padding: const EdgeInsets.all(AppTheme.space16),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-          border: Border.all(
-            color: AppTheme.duel.withValues(alpha: 0.45),
-            width: 1,
-          ),
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -204,15 +199,13 @@ class ScrambleBanner extends ConsumerWidget {
         final textScaler = MediaQuery.textScalerOf(context);
         const int maxLines = 4;
 
-        return Container(
+        return GlassPanel(
+          borderRadius: 18,
+          mintBottomRim: true,
+          blur: true,
           padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 12,
-          ),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-            border: Border.all(color: AppTheme.border, width: 1),
+            horizontal: 12,
+            vertical: 14,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -381,17 +374,13 @@ class _EnlargedScrambleNetDialog extends StatelessWidget {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final netHeight = ((screenWidth - 96) / 1.4).clamp(150.0, 240.0);
 
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.all(AppTheme.screenPadding),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-          border: Border.all(color: AppTheme.borderStrong, width: 1),
-        ),
-        child: Column(
+    return GlassPanel(
+      borderRadius: AppTheme.sheetRadius,
+      blur: true,
+      mintBottomRim: true,
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.all(AppTheme.screenPadding),
+      child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -411,13 +400,10 @@ class _EnlargedScrambleNetDialog extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppTheme.space8),
-            Container(
+            GlassPanel(
+              borderRadius: 16,
+              diagonalSheen: false,
               padding: const EdgeInsets.all(AppTheme.space16),
-              decoration: BoxDecoration(
-                color: AppTheme.bg,
-                borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-                border: Border.all(color: AppTheme.border, width: 1),
-              ),
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -439,7 +425,6 @@ class _EnlargedScrambleNetDialog extends StatelessWidget {
               ),
             ),
           ],
-        ),
       ),
     );
   }
@@ -466,17 +451,13 @@ class _EnlargedScrambleTextDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.all(AppTheme.screenPadding),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-          border: Border.all(color: AppTheme.borderStrong, width: 1),
-        ),
-        child: Column(
+    return GlassPanel(
+      borderRadius: AppTheme.sheetRadius,
+      blur: true,
+      mintBottomRim: true,
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.all(AppTheme.screenPadding),
+      child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -499,14 +480,11 @@ class _EnlargedScrambleTextDialog extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 280),
               child: SingleChildScrollView(
-                child: Container(
+                child: GlassPanel(
+                  borderRadius: 16,
+                  diagonalSheen: false,
                   width: double.infinity,
                   padding: const EdgeInsets.all(AppTheme.space16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.bg,
-                    borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-                    border: Border.all(color: AppTheme.border, width: 1),
-                  ),
                   child: Text(
                     scramble.trim().split(RegExp(r'\s+')).join(' '),
                     textAlign: TextAlign.center,
@@ -550,7 +528,6 @@ class _EnlargedScrambleTextDialog extends StatelessWidget {
               ],
             ),
           ],
-        ),
       ),
     );
   }
@@ -574,25 +551,19 @@ class _BannerActionButton extends StatelessWidget {
       label: semanticsLabel,
       excludeSemantics: true,
       child: Material(
-        color: AppTheme.elevated,
-        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-          child: Container(
-            width: 34,
-            height: 32,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-              border: Border.all(
-                color: AppTheme.borderStrong,
-                width: 1,
-              ),
-            ),
+          borderRadius: BorderRadius.circular(10),
+          child: GlassPanel(
+            borderRadius: 10,
+            width: 36,
+            height: 34,
             child: Center(
               child: CornerCutIcon(
                 icon,
-                color: AppTheme.textMuted,
+                color: AppTheme.textPrimary.withValues(alpha: 0.85),
                 size: 16,
               ),
             ),

@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:chronospin/app.dart';
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/stats_calculator.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/data/models/solve.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/timer/timer_providers.dart';
-import 'package:chronospin/features/timer/timer_screen.dart';
+import 'package:cornercut/app.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/timer/timer_providers.dart';
+import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,4 +1,4 @@
-import 'package:chronospin/features/timer/domain/scramble_service.dart';
+import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:flutter/services.dart';
 
 /// Generates WCA 3x3 scrambles via Android's TNoodle-lib Kotlin [MethodChannel].

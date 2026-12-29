@@ -1,7 +1,7 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/features/timer/domain/timer_state.dart';
-import 'package:chronospin/features/timer/timer_providers.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/features/timer/domain/timer_state.dart';
+import 'package:cornercut/features/timer/timer_providers.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -124,9 +124,34 @@ class TimerReadout extends StatelessWidget {
     final phase = viewState.phase;
     final isArmed = phase == TimerPhase.holding || phase == TimerPhase.ready;
     final showReticles = phase == TimerPhase.holding || phase == TimerPhase.ready;
+    final showIdleInstrument = phase == TimerPhase.idle && !_showingLastResult;
     final reticleColor = phase == TimerPhase.ready
         ? AppTheme.primary
         : AppTheme.duel.withValues(alpha: 0.40);
+    final digitsStyle = AppTheme.timerStyle.copyWith(
+      color: _centerColor,
+      shadows: switch (phase) {
+        TimerPhase.idle => [
+            Shadow(
+              color: AppTheme.primary.withValues(alpha: 0.14),
+              blurRadius: 28,
+            ),
+          ],
+        TimerPhase.ready => [
+            Shadow(
+              color: AppTheme.primary.withValues(alpha: 0.35),
+              blurRadius: 30,
+            ),
+          ],
+        TimerPhase.holding => [
+            Shadow(
+              color: AppTheme.duel.withValues(alpha: 0.25),
+              blurRadius: 24,
+            ),
+          ],
+        _ => null,
+      },
+    );
     final isPlus2Result = _showingLastResult &&
         viewState.lastSolve!.penalty == SolvePenalty.plus2 &&
         _centerText.endsWith('+');
@@ -137,6 +162,12 @@ class TimerReadout extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
+            if (showIdleInstrument)
+              const IgnorePointer(
+                child: CustomPaint(
+                  painter: _IdleInstrumentReticlePainter(),
+                ),
+              ),
             if (phase == TimerPhase.ready)
               Center(
                 child: Container(
@@ -146,7 +177,7 @@ class TimerReadout extends StatelessWidget {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        AppTheme.primary.withValues(alpha: 0.11),
+                        AppTheme.primary.withValues(alpha: 0.16),
                         AppTheme.primary.withValues(alpha: 0.0),
                       ],
                     ),
@@ -268,8 +299,7 @@ class TimerReadout extends StatelessWidget {
                                 : Text(
                                     _centerText,
                                     maxLines: 1,
-                                    style: AppTheme.timerStyle
-                                        .copyWith(color: _centerColor),
+                                    style: digitsStyle,
                                   ),
                           ),
                           if (_showingLastResult && ao5DeltaCs != null) ...[
@@ -298,12 +328,28 @@ class TimerReadout extends StatelessWidget {
                               style: AppTheme.labelStyle.copyWith(
                                 color: _hintColor,
                                 letterSpacing:
-                                    phase == TimerPhase.ready ? 0.6 : 0.1,
+                                    phase == TimerPhase.ready ? 0.6 : 0.15,
                                 fontWeight: phase == TimerPhase.ready
                                     ? FontWeight.w800
                                     : FontWeight.w600,
                               ),
                             ),
+                            if (showIdleInstrument) ...[
+                              const SizedBox(height: 6),
+                              Container(
+                                width: 64,
+                                height: 1,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      AppTheme.primary.withValues(alpha: 0.0),
+                                      AppTheme.primary.withValues(alpha: 0.42),
+                                      AppTheme.primary.withValues(alpha: 0.0),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                           if (alert != null) ...[
                             const SizedBox(height: AppTheme.space12),
@@ -381,6 +427,80 @@ class _PbChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Precision concentric optical rings and subtle corner brackets shown
+/// behind the idle `0.00` readout. Hidden completely while running.
+class _IdleInstrumentReticlePainter extends CustomPainter {
+  const _IdleInstrumentReticlePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final baseR = (size.shortestSide * 0.37).clamp(80.0, 148.0);
+
+    // Subtle concentric optical rings
+    final ringPaintOuter = Paint()
+      ..color = AppTheme.primary.withValues(alpha: 0.08)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    final ringPaintInner = Paint()
+      ..color = AppTheme.primary.withValues(alpha: 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    canvas.drawCircle(center, baseR, ringPaintOuter);
+    canvas.drawCircle(center, baseR * 0.72, ringPaintInner);
+
+    // Soft dashed outer tick ring
+    final dashPaint = Paint()
+      ..color = AppTheme.primary.withValues(alpha: 0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    for (int i = 0; i < 36; i++) {
+      final start = (i * 10.0) * 0.017453292519943295;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: baseR * 0.86),
+        start,
+        0.075,
+        false,
+        dashPaint,
+      );
+    }
+
+    // Whisper-subtle optical corner frame around the digits
+    final frameW = (size.width * 0.82).clamp(220.0, 320.0);
+    final frameH = (size.height * 0.42).clamp(160.0, 210.0);
+    final rect = Rect.fromCenter(
+      center: center,
+      width: frameW,
+      height: frameH,
+    );
+    const double arm = 22;
+    final bracketPaint = Paint()
+      ..color = AppTheme.primary.withValues(alpha: 0.24)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15
+      ..strokeCap = StrokeCap.square;
+
+    final path = Path()
+      ..moveTo(rect.left, rect.top + arm)
+      ..lineTo(rect.left, rect.top)
+      ..lineTo(rect.left + arm, rect.top)
+      ..moveTo(rect.right - arm, rect.top)
+      ..lineTo(rect.right, rect.top)
+      ..lineTo(rect.right, rect.top + arm)
+      ..moveTo(rect.left, rect.bottom - arm)
+      ..lineTo(rect.left, rect.bottom)
+      ..lineTo(rect.left + arm, rect.bottom)
+      ..moveTo(rect.right - arm, rect.bottom)
+      ..lineTo(rect.right, rect.bottom)
+      ..lineTo(rect.right, rect.bottom - arm);
+    canvas.drawPath(path, bracketPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _IdleInstrumentReticlePainter oldDelegate) =>
+      false;
 }
 
 /// Precision L-shaped corner brackets shown during holding and ready states.

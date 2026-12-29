@@ -1,5 +1,5 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/features/timer/domain/cube_net_state.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Compact 2D unfolded 3×3 Rubik's cube net rendered from a WCA scramble string.

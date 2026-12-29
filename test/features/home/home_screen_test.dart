@@ -1,15 +1,15 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/data/database/app_database.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/data/repositories/solve_repository.dart';
-import 'package:chronospin/features/history/history_screen.dart';
-import 'package:chronospin/features/home/home_providers.dart';
-import 'package:chronospin/features/home/home_screen.dart';
-import 'package:chronospin/features/profile/profile_screen.dart';
-import 'package:chronospin/features/timer/domain/scramble_service.dart';
-import 'package:chronospin/features/timer/scramble_providers.dart';
-import 'package:chronospin/features/timer/timer_screen.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/data/repositories/solve_repository.dart';
+import 'package:cornercut/features/history/history_screen.dart';
+import 'package:cornercut/features/home/home_providers.dart';
+import 'package:cornercut/features/home/home_screen.dart';
+import 'package:cornercut/features/profile/profile_screen.dart';
+import 'package:cornercut/features/timer/domain/scramble_service.dart';
+import 'package:cornercut/features/timer/scramble_providers.dart';
+import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,9 +58,9 @@ void main() {
   ) async {
     await _pumpHome(tester, db: db, now: now);
 
-    expect(find.text('Cuber'), findsOneWidget);
-    expect(find.text('CornerCut'), findsOneWidget);
-    expect(find.text('Streak: 0 days'), findsOneWidget);
+    expect(find.text('GOOD AFTERNOON'), findsOneWidget);
+    expect(find.text('Cuber.'), findsOneWidget);
+    expect(find.text('0 day streak'), findsOneWidget);
     expect(find.text('DAILY FOCUS'), findsOneWidget);
     expect(find.text('0 / 25'), findsOneWidget);
     expect(find.text('0 total solves'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
 
     await _pumpHome(tester, db: db, now: now);
 
-    expect(find.text('Streak: 2 days'), findsOneWidget);
+    expect(find.text('2 day streak'), findsOneWidget);
     expect(find.text('1 / 25'), findsOneWidget);
     expect(find.text('2 total solves'), findsOneWidget);
     // Raw solve times stay off Home (shown inside Profile / History).

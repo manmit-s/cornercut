@@ -1,7 +1,7 @@
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/data/database/tables/profiles_table.dart';
-import 'package:chronospin/data/database/tables/settings_table.dart';
-import 'package:chronospin/data/database/tables/solves_table.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/database/tables/profiles_table.dart';
+import 'package:cornercut/data/database/tables/settings_table.dart';
+import 'package:cornercut/data/database/tables/solves_table.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 

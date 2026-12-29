@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/data/database/app_database.dart';
-import 'package:chronospin/data/repositories/profile_repository.dart';
-import 'package:chronospin/data/repositories/settings_repository.dart';
-import 'package:chronospin/data/repositories/solve_repository.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/repositories/profile_repository.dart';
+import 'package:cornercut/data/repositories/settings_repository.dart';
+import 'package:cornercut/data/repositories/solve_repository.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;

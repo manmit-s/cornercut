@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/features/timer/domain/scramble_service.dart';
-import 'package:chronospin/features/timer/scramble_providers.dart';
-import 'package:chronospin/features/timer/widgets/scramble_banner.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/features/timer/domain/scramble_service.dart';
+import 'package:cornercut/features/timer/scramble_providers.dart';
+import 'package:cornercut/features/timer/widgets/scramble_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

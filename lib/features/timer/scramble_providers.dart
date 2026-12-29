@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:chronospin/features/timer/data/platform_scramble_service.dart';
-import 'package:chronospin/features/timer/domain/scramble_service.dart';
+import 'package:cornercut/features/timer/data/platform_scramble_service.dart';
+import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Underlying scramble service (overridable in tests with [FakeScrambleService]).

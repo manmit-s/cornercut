@@ -1,5 +1,5 @@
-import 'package:chronospin/features/timer/domain/timer_state.dart';
-import 'package:chronospin/features/timer/domain/timer_state_machine.dart';
+import 'package:cornercut/features/timer/domain/timer_state.dart';
+import 'package:cornercut/features/timer/domain/timer_state_machine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

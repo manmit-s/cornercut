@@ -1,4 +1,4 @@
-import 'package:chronospin/app.dart';
+import 'package:cornercut/app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';

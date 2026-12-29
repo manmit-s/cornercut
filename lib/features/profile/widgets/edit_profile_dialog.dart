@@ -1,10 +1,11 @@
 import 'dart:io';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/data/models/profile.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/profile/profile_providers.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/profile.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/profile/profile_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,19 +124,19 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
     final hasBanner = bannerPath != null && File(bannerPath).existsSync();
 
     return Dialog(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: AppTheme.screenPadding,
         vertical: AppTheme.space24,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTheme.screenPadding),
-        child: Column(
+      child: GlassPanel(
+        borderRadius: AppTheme.sheetRadius,
+        blur: true,
+        mintBottomRim: true,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppTheme.screenPadding),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -143,31 +144,26 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
             const SizedBox(height: AppTheme.space16),
 
             // Banner preview + actions
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-              child: Container(
-                height: 82,
-                decoration: BoxDecoration(
-                  color: AppTheme.bg,
-                  border: Border.all(color: AppTheme.border, width: 1),
-                  borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                ),
-                child: hasBanner
-                    ? Image.file(
-                        File(bannerPath),
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                      )
-                    : Center(
-                        child: Text(
-                          'No banner photo',
-                          style: AppTheme.labelStyle.copyWith(
-                            color: AppTheme.textTertiary,
-                            fontSize: 12,
-                          ),
+            GlassPanel(
+              borderRadius: 14,
+              diagonalSheen: false,
+              height: 86,
+              child: hasBanner
+                  ? Image.file(
+                      File(bannerPath),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    )
+                  : Center(
+                      child: Text(
+                        'No banner photo',
+                        style: AppTheme.labelStyle.copyWith(
+                          color: AppTheme.textTertiary,
+                          fontSize: 12,
                         ),
                       ),
-              ),
+                    ),
             ),
             const SizedBox(height: AppTheme.space4),
             Wrap(
@@ -194,22 +190,43 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
             ),
             const SizedBox(height: AppTheme.space8),
 
-            // Avatar preview + actions
+            // Avatar preview with luminous mint halo ring
             Center(
               child: Container(
-                padding: const EdgeInsets.all(2),
+                padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.borderStrong, width: 1),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xCC9AFCE0),
+                      AppTheme.primary,
+                      Color(0x9900B87A),
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.primary.withValues(alpha: 0.28),
+                      blurRadius: 16,
+                    ),
+                  ],
                 ),
-                child: CircleAvatar(
-                  radius: AppTheme.space32,
-                  backgroundColor: AppTheme.elevated,
-                  backgroundImage:
-                      hasAvatar ? FileImage(File(avatarPath)) : null,
-                  child: hasAvatar
-                      ? null
-                      : Text(profile.initial, style: AppTheme.titleStyle),
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF0A0D0E),
+                    shape: BoxShape.circle,
+                  ),
+                  child: CircleAvatar(
+                    radius: AppTheme.space32 - 2,
+                    backgroundColor: AppTheme.elevated,
+                    backgroundImage:
+                        hasAvatar ? FileImage(File(avatarPath)) : null,
+                    child: hasAvatar
+                        ? null
+                        : Text(profile.initial, style: AppTheme.titleStyle),
+                  ),
                 ),
               ),
             ),
@@ -251,23 +268,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
               controller: _nameController,
               style: AppTheme.bodyStyle,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: 'Display name',
-                labelStyle: AppTheme.labelStyle,
-                filled: true,
-                fillColor: AppTheme.bg,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                  borderSide: const BorderSide(color: AppTheme.border, width: 1),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                  borderSide: const BorderSide(
-                    color: AppTheme.primary,
-                    width: 1.5,
-                  ),
-                ),
-              ),
+              decoration: glassInputDecoration(labelText: 'Display name'),
             ),
             const SizedBox(height: AppTheme.space12),
 
@@ -275,25 +276,11 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
             TextField(
               controller: _usernameController,
               style: AppTheme.monoBodyStyle.copyWith(fontSize: 15),
-              decoration: InputDecoration(
+              decoration: glassInputDecoration(
                 labelText: 'Username',
-                labelStyle: AppTheme.labelStyle,
                 prefixText: '@',
                 prefixStyle: AppTheme.monoBodyStyle.copyWith(
                   color: AppTheme.primary,
-                ),
-                filled: true,
-                fillColor: AppTheme.bg,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                  borderSide: const BorderSide(color: AppTheme.border, width: 1),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                  borderSide: const BorderSide(
-                    color: AppTheme.primary,
-                    width: 1.5,
-                  ),
                 ),
               ),
             ),
@@ -318,6 +305,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
               ],
             ),
           ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,5 @@
-import 'package:chronospin/data/database/app_database.dart';
-import 'package:chronospin/data/models/app_settings.dart';
+import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/models/app_settings.dart';
 import 'package:drift/drift.dart';
 
 /// Repository for local timer settings (`SPEC.md` §7).

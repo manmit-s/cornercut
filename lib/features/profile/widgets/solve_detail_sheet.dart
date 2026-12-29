@@ -1,37 +1,37 @@
 import 'dart:async';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/stats_calculator.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/data/models/solve.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/timer/widgets/scramble_banner.dart';
-import 'package:chronospin/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/timer/widgets/scramble_banner.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens [SolveDetailSheet] as a sharp floating dark popup dialog.
+/// Opens [SolveDetailSheet] as a frosted smoked-glass floating popup dialog.
 Future<void> showSolveDetailSheet(BuildContext context, String solveId) {
   return showDialog<void>(
     context: context,
-    barrierColor: const Color(0xB30B0C0F),
+    barrierColor: const Color(0xB807090A),
     builder: (_) => Dialog(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: AppTheme.screenPadding,
         vertical: AppTheme.space24,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
+      child: GlassPanel(
+        borderRadius: AppTheme.sheetRadius,
+        blur: true,
+        mintBottomRim: true,
         constraints: const BoxConstraints(maxWidth: 420),
         child: SolveDetailSheet(solveId: solveId),
       ),
@@ -175,9 +175,9 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Header: Bold time (left) + calendar date/clock (right)
+            // 1. Header: Bold time (left) + aligned date/time metadata (right)
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
@@ -222,19 +222,15 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
                               ),
                       ),
                       if (isPb) ...[
-                        const SizedBox(height: 4),
-                        Container(
+                        const SizedBox(height: 6),
+                        GlassPanel(
+                          borderRadius: 8,
+                          tone: GlassTone.mint,
+                          emphasized: true,
+                          diagonalSheen: false,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.mintWash,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: AppTheme.primary.withValues(alpha: 0.45),
-                              width: 1,
-                            ),
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           child: Text(
                             'PERSONAL BEST',
@@ -250,40 +246,56 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
                   ),
                 ),
                 const SizedBox(width: AppTheme.space12),
-                Flexible(
-                  child: Row(
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CornerCutIcon(
-                        CornerCutIconType.calendar,
-                        size: 16,
-                        color: AppTheme.textTertiary,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            datePart,
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: AppTheme.labelStyle.copyWith(
+                              fontSize: 12,
+                              height: 1.2,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const CornerCutIcon(
+                            CornerCutIconType.calendar,
+                            size: 13,
+                            color: AppTheme.textMuted,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppTheme.space8),
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              datePart,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.labelStyle.copyWith(
-                                fontSize: 12,
-                                color: AppTheme.textMuted,
-                              ),
+                      const SizedBox(height: 5),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            timePart,
+                            textAlign: TextAlign.right,
+                            style: AppTheme.monoDeltaStyle.copyWith(
+                              fontSize: 11.5,
+                              height: 1.2,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.textTertiary,
                             ),
-                            Text(
-                              timePart,
-                              style: AppTheme.monoDeltaStyle.copyWith(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.textTertiary,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 6),
+                          const CornerCutIcon(
+                            CornerCutIconType.clock,
+                            size: 13,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -295,13 +307,10 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
             const SizedBox(height: AppTheme.space16),
 
             // 2. Scramble text + copy action + 2D cube net
-            Container(
-              padding: const EdgeInsets.all(AppTheme.space12),
-              decoration: BoxDecoration(
-                color: AppTheme.bg,
-                borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-                border: Border.all(color: AppTheme.border, width: 1),
-              ),
+            GlassPanel(
+              borderRadius: 16,
+              diagonalSheen: false,
+              padding: const EdgeInsets.all(AppTheme.space12 + 2),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -329,30 +338,21 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
                         button: true,
                         label: 'Copy scramble',
                         child: Material(
-                          color: AppTheme.surfaceRaised,
-                          borderRadius:
-                              BorderRadius.circular(AppTheme.chipRadius),
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
                           child: InkWell(
                             onTap: () => _copyScramble(solve.scramble),
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.chipRadius),
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  AppTheme.chipRadius,
-                                ),
-                                border: Border.all(
-                                  color: AppTheme.borderStrong,
-                                  width: 1,
-                                ),
-                              ),
-                              child: const Center(
+                            borderRadius: BorderRadius.circular(10),
+                            child: const GlassPanel(
+                              borderRadius: 10,
+                              diagonalSheen: false,
+                              width: 36,
+                              height: 36,
+                              child: Center(
                                 child: CornerCutIcon(
                                   CornerCutIconType.copy,
                                   size: 16,
-                                  color: AppTheme.textMuted,
+                                  color: AppTheme.textPrimary,
                                 ),
                               ),
                             ),
@@ -378,24 +378,19 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
 
             // 3. Editable comment row
             Material(
-              color: hasComment ? AppTheme.surfaceRaised : AppTheme.bg,
-              borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 onTap: _isBusy ? null : () => _editComment(solve),
-                borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                child: Container(
+                borderRadius: BorderRadius.circular(14),
+                child: GlassPanel(
+                  borderRadius: 14,
+                  tone: hasComment ? GlassTone.amber : GlassTone.neutral,
+                  emphasized: hasComment,
+                  diagonalSheen: false,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTheme.space12,
-                    vertical: AppTheme.space8 + 2,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    border: Border.all(
-                      color: hasComment
-                          ? AppTheme.streak.withValues(alpha: 0.4)
-                          : AppTheme.border,
-                      width: 1,
-                    ),
+                    vertical: AppTheme.space8 + 3,
                   ),
                   child: Row(
                     children: [
@@ -543,46 +538,58 @@ class _EditSolveCommentDialogState extends State<_EditSolveCommentDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppTheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.screenPadding,
+        vertical: AppTheme.space24,
       ),
-      title: Text('Solve note', style: AppTheme.titleStyle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLines: 3,
-        style: AppTheme.bodyStyle,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          hintText: 'Add a comment (e.g. PLL skip, lockup)…',
-          hintStyle: AppTheme.labelStyle,
-          filled: true,
-          fillColor: AppTheme.bg,
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-            borderSide: const BorderSide(color: AppTheme.border, width: 1),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-            borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
-          ),
+      child: GlassPanel(
+        borderRadius: AppTheme.sheetRadius,
+        blur: true,
+        mintBottomRim: true,
+        constraints: const BoxConstraints(maxWidth: 400),
+        padding: const EdgeInsets.all(AppTheme.screenPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Solve note', style: AppTheme.titleStyle),
+            const SizedBox(height: AppTheme.space16),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLines: 3,
+              style: AppTheme.bodyStyle,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: glassInputDecoration(
+                hintText: 'Add a comment (e.g. PLL skip, lockup)…',
+              ),
+            ),
+            const SizedBox(height: AppTheme.space24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: AppTheme.space8),
+                SizedBox(
+                  width: 96,
+                  child: ChunkyButton(
+                    height: AppTheme.minTouchTarget,
+                    onPressed: () =>
+                        Navigator.of(context).pop(_controller.text),
+                    child: const Text('Save'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ChunkyButton(
-          height: AppTheme.minTouchTarget,
-          expand: false,
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }
