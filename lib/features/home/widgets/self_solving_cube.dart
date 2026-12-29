@@ -535,3 +535,64 @@ class _MetallicSheenPainter extends CustomPainter {
   bool shouldRepaint(covariant _MetallicSheenPainter oldDelegate) =>
       oldDelegate.progress != progress;
 }
+
+/// Continuously scrambling and solving 3D isometric Rubik's cube for empty
+/// states. Uses a ping-pong (`reverse: true`) loop for seamless zero-jump
+/// motion and renders statically under reduced motion.
+class LoopingScrambleCube extends StatefulWidget {
+  final double size;
+
+  const LoopingScrambleCube({
+    super.key,
+    this.size = 76,
+  });
+
+  @override
+  State<LoopingScrambleCube> createState() => _LoopingScrambleCubeState();
+}
+
+class _LoopingScrambleCubeState extends State<LoopingScrambleCube>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 1.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => SelfSolvingCubeMark(
+          size: widget.size,
+          progress: reduceMotion ? 1.0 : _controller.value,
+          reduceMotion: reduceMotion,
+        ),
+      ),
+    );
+  }
+}

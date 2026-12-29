@@ -36,6 +36,7 @@ enum CornerCutIconType {
   timer,
   search,
   check,
+  chevronDown,
 }
 
 /// Renders a crisp, resolution-independent [CornerCutIconType] glyph.
@@ -163,9 +164,19 @@ class _CornerCutIconPainter extends CustomPainter {
         _paintSearch(canvas);
       case CornerCutIconType.check:
         _paintCheck(canvas);
+      case CornerCutIconType.chevronDown:
+        _paintChevronDown(canvas);
     }
 
     canvas.restore();
+  }
+
+  void _paintChevronDown(Canvas canvas) {
+    final path = Path()
+      ..moveTo(6.5, 9.5)
+      ..lineTo(12.0, 15.0)
+      ..lineTo(17.5, 9.5);
+    canvas.drawPath(path, _stroke(width: 1.9));
   }
 
   void _paintHistory(Canvas canvas) {
