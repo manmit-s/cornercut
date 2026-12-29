@@ -24,7 +24,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('CornerCut'), findsOneWidget);
+    expect(find.text('DAILY FOCUS'), findsOneWidget);
     expect(find.text('Start solving'), findsOneWidget);
     expect(find.byType(Lottie), findsNWidgets(2));
 

@@ -58,9 +58,9 @@ void main() {
   ) async {
     await _pumpHome(tester, db: db, now: now);
 
-    expect(find.text('Cuber'), findsOneWidget);
-    expect(find.text('CornerCut'), findsOneWidget);
-    expect(find.text('Streak: 0 days'), findsOneWidget);
+    expect(find.text('GOOD AFTERNOON'), findsOneWidget);
+    expect(find.text('Cuber.'), findsOneWidget);
+    expect(find.text('0 day streak'), findsOneWidget);
     expect(find.text('DAILY FOCUS'), findsOneWidget);
     expect(find.text('0 / 25'), findsOneWidget);
     expect(find.text('0 total solves'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
 
     await _pumpHome(tester, db: db, now: now);
 
-    expect(find.text('Streak: 2 days'), findsOneWidget);
+    expect(find.text('2 day streak'), findsOneWidget);
     expect(find.text('1 / 25'), findsOneWidget);
     expect(find.text('2 total solves'), findsOneWidget);
     // Raw solve times stay off Home (shown inside Profile / History).
