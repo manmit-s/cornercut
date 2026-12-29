@@ -186,8 +186,12 @@ class AppTheme {
   // Signature motion language
   static const Curve motionEaseOut = Cubic(0.22, 1.0, 0.36, 1.0);
   static const Curve motionSnap = Cubic(0.2, 0.0, 0.0, 1.0);
+  static const Curve motionRelaxed = Cubic(0.32, 0.0, 0.24, 1.0);
   static const Duration routeFadeDuration = Duration(milliseconds: 150);
   static const Duration microDuration = Duration(milliseconds: 220);
+  static const Duration chromeExitDuration = Duration(milliseconds: 180);
+  static const Duration chromeEnterDuration = Duration(milliseconds: 320);
+  static const Duration heroRevealDuration = Duration(milliseconds: 420);
 
   /// Always-dark Material theme built strictly from CornerCut tokens.
   static ThemeData get darkTheme {

@@ -89,7 +89,10 @@ Future<void> _showScaledCenterDialog(
             horizontal: AppTheme.screenPadding,
             vertical: AppTheme.space24,
           ),
-          child: child,
+          child: Material(
+            type: MaterialType.transparency,
+            child: child,
+          ),
         ),
       );
     },
@@ -197,6 +200,7 @@ class ScrambleBanner extends ConsumerWidget {
           letterSpacing: -0.2,
         );
         final textScaler = MediaQuery.textScalerOf(context);
+        final reduceMotion = MediaQuery.disableAnimationsOf(context);
         const int maxLines = 4;
 
         return GlassPanel(
@@ -321,11 +325,30 @@ class ScrambleBanner extends ConsumerWidget {
                           child: Semantics(
                             label: 'Scramble: $scramble',
                             excludeSemantics: true,
-                            child: Text(
-                              displayText,
-                              maxLines: maxLines,
-                              textAlign: TextAlign.left,
-                              style: textStyle,
+                            child: AnimatedSwitcher(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                              switchInCurve: AppTheme.motionEaseOut,
+                              switchOutCurve: AppTheme.motionRelaxed,
+                              transitionBuilder: (child, anim) =>
+                                  FadeTransition(
+                                opacity: anim,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0, 0.14),
+                                    end: Offset.zero,
+                                  ).animate(anim),
+                                  child: child,
+                                ),
+                              ),
+                              child: Text(
+                                displayText,
+                                key: ValueKey('scramble_$scramble'),
+                                maxLines: maxLines,
+                                textAlign: TextAlign.left,
+                                style: textStyle,
+                              ),
                             ),
                           ),
                         );
@@ -348,6 +371,7 @@ class ScrambleBanner extends ConsumerWidget {
                             _BannerActionButton(
                               icon: CornerCutIconType.refresh,
                               semanticsLabel: 'Refresh scramble',
+                              spinOnTap: true,
                               onTap: onRefresh!,
                             ),
                         ],
@@ -531,39 +555,81 @@ class _EnlargedScrambleTextDialog extends StatelessWidget {
   }
 }
 
-class _BannerActionButton extends StatelessWidget {
+class _BannerActionButton extends StatefulWidget {
   final CornerCutIconType icon;
   final String semanticsLabel;
   final VoidCallback onTap;
+  final bool spinOnTap;
 
   const _BannerActionButton({
     required this.icon,
     required this.semanticsLabel,
     required this.onTap,
+    this.spinOnTap = false,
   });
 
   @override
+  State<_BannerActionButton> createState() => _BannerActionButtonState();
+}
+
+class _BannerActionButtonState extends State<_BannerActionButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spinController;
+
+  @override
+  void initState() {
+    super.initState();
+    _spinController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+  }
+
+  @override
+  void dispose() {
+    _spinController.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    if (widget.spinOnTap && !MediaQuery.disableAnimationsOf(context)) {
+      _spinController.forward(from: 0.0);
+    }
+    widget.onTap();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final iconWidget = CornerCutIcon(
+      widget.icon,
+      color: AppTheme.textPrimary.withValues(alpha: 0.85),
+      size: 16,
+    );
+
     return Semantics(
       button: true,
-      label: semanticsLabel,
+      label: widget.semanticsLabel,
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          onTap: onTap,
+          onTap: _handleTap,
           borderRadius: BorderRadius.circular(10),
           child: GlassPanel(
             borderRadius: 10,
             width: 36,
             height: 34,
             child: Center(
-              child: CornerCutIcon(
-                icon,
-                color: AppTheme.textPrimary.withValues(alpha: 0.85),
-                size: 16,
-              ),
+              child: widget.spinOnTap
+                  ? RotationTransition(
+                      turns: CurvedAnimation(
+                        parent: _spinController,
+                        curve: AppTheme.motionEaseOut,
+                      ),
+                      child: iconWidget,
+                    )
+                  : iconWidget,
             ),
           ),
         ),

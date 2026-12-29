@@ -348,12 +348,20 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         ? PbTier.single
         : (isPbAo5 ? PbTier.ao5 : (isPbAo12 ? PbTier.ao12 : null));
 
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final isRunning = viewState.phase == TimerPhase.running;
     final isIdle = viewState.phase == TimerPhase.idle;
     final isArmed = viewState.phase == TimerPhase.holding ||
         viewState.phase == TimerPhase.ready;
     final scrambleText = scrambleAsync.value;
     final commentText = lastSolve?.savedSolve?.comment;
+    final chromeOpacity = isRunning ? 0.0 : (isArmed ? 0.28 : 1.0);
+    final chromeDuration = reduceMotion
+        ? Duration.zero
+        : (isRunning
+            ? AppTheme.chromeExitDuration
+            : AppTheme.chromeEnterDuration);
+    final showInlineActions = isIdle && lastSolve != null;
 
     return PopScope(
       canPop: false,
@@ -433,7 +441,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                   child: const SizedBox.expand(),
                 ),
 
-                // Layer 2: Non-blocking readout & chrome layout.
+                // Layer 2: Non-blocking readout & softly fading chrome layout.
                 SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -443,21 +451,24 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!isRunning)
-                          Opacity(
-                            opacity: isArmed ? 0.35 : 1.0,
-                            child: ScrambleBanner(
-                              interactive: isIdle,
-                              onRefresh: isIdle
-                                  ? () => controller.refreshScramble()
-                                  : null,
-                              onEdit: isIdle &&
-                                      scrambleText != null &&
-                                      scrambleText.isNotEmpty
-                                  ? () => _openEditScrambleDialog(scrambleText)
-                                  : null,
-                            ),
+                        _FadingChromeSlot(
+                          visible: !isRunning,
+                          opacity: chromeOpacity,
+                          duration: chromeDuration,
+                          slideOffset: const Offset(0, -0.06),
+                          ignorePointer: isRunning || !isIdle,
+                          child: ScrambleBanner(
+                            interactive: isIdle,
+                            onRefresh: isIdle
+                                ? () => controller.refreshScramble()
+                                : null,
+                            onEdit: isIdle &&
+                                    scrambleText != null &&
+                                    scrambleText.isNotEmpty
+                                ? () => _openEditScrambleDialog(scrambleText)
+                                : null,
                           ),
+                        ),
                         Expanded(
                           child: Stack(
                             fit: StackFit.expand,
@@ -477,155 +488,184 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                                   isPbAo5: isPbAo5,
                                   isPbAo12: isPbAo12,
                                   ao5DeltaCs: ao5DeltaCs,
-                                  inlineResultActions: (isIdle &&
-                                          lastSolve != null)
+                                  inlineResultActions: showInlineActions
                                       ? const SizedBox(height: 54)
                                       : null,
                                 ),
                               ),
-                              if (isIdle && lastSolve != null)
-                                Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 118),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (lastSolve.saveError != null) ...[
-                                          GestureDetector(
-                                            onTap: () =>
-                                                controller.retryLastSolveSave(),
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: AppTheme.space12,
-                                                vertical: 6,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: AppTheme.coralWash,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                  AppTheme.chipRadius,
+                              Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 118),
+                                  child: _FadingChromeSlot(
+                                    visible: showInlineActions,
+                                    opacity: showInlineActions ? 1.0 : 0.0,
+                                    duration: reduceMotion
+                                        ? Duration.zero
+                                        : (showInlineActions
+                                            ? const Duration(milliseconds: 280)
+                                            : const Duration(milliseconds: 140)),
+                                    slideOffset: const Offset(0, 0.14),
+                                    ignorePointer: !showInlineActions,
+                                    child: lastSolve == null
+                                        ? const SizedBox.shrink()
+                                        : Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (lastSolve.saveError !=
+                                                  null) ...[
+                                                GestureDetector(
+                                                  onTap: () => controller
+                                                      .retryLastSolveSave(),
+                                                  child: Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal:
+                                                          AppTheme.space12,
+                                                      vertical: 6,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: AppTheme.coralWash,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        AppTheme.chipRadius,
+                                                      ),
+                                                      border: Border.all(
+                                                        color: AppTheme.duel
+                                                            .withValues(
+                                                          alpha: 0.55,
+                                                        ),
+                                                        width: 1,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      "Couldn't save solve. Tap to retry.",
+                                                      style: AppTheme.labelStyle
+                                                          .copyWith(
+                                                        color: AppTheme.duel,
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
-                                                border: Border.all(
-                                                  color: AppTheme.duel
-                                                      .withValues(alpha: 0.55),
-                                                  width: 1,
+                                                const SizedBox(
+                                                  height: AppTheme.space8,
                                                 ),
-                                              ),
-                                              child: Text(
-                                                "Couldn't save solve. Tap to retry.",
-                                                style: AppTheme.labelStyle
-                                                    .copyWith(
-                                                  color: AppTheme.duel,
-                                                  fontSize: 12,
+                                              ],
+                                              _InlineResultActions(
+                                                penalty: lastSolve.penalty,
+                                                hasComment:
+                                                    commentText != null &&
+                                                        commentText.isNotEmpty,
+                                                onTogglePlus2: () => controller
+                                                    .toggleLastSolvePenalty(
+                                                  SolvePenalty.plus2,
                                                 ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(
-                                            height: AppTheme.space8,
-                                          ),
-                                        ],
-                                        _InlineResultActions(
-                                          penalty: lastSolve.penalty,
-                                          hasComment: commentText != null &&
-                                              commentText.isNotEmpty,
-                                          onTogglePlus2: () => controller
-                                              .toggleLastSolvePenalty(
-                                            SolvePenalty.plus2,
-                                          ),
-                                          onToggleDnf: () => controller
-                                              .toggleLastSolvePenalty(
-                                            SolvePenalty.dnf,
-                                          ),
-                                          onComment: () =>
-                                              _openCommentDialog(commentText),
-                                          onDelete: _handleDeleteLastSolve,
-                                        ),
-                                        if (commentText != null &&
-                                            commentText.isNotEmpty) ...[
-                                          const SizedBox(
-                                            height: AppTheme.space8,
-                                          ),
-                                          IgnorePointer(
-                                            child: ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                maxWidth: 280,
-                                              ),
-                                              child: Text(
-                                                '"$commentText"',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                textAlign: TextAlign.center,
-                                                style: AppTheme.labelStyle
-                                                    .copyWith(
-                                                  color: AppTheme.textTertiary,
-                                                  fontSize: 12,
+                                                onToggleDnf: () => controller
+                                                    .toggleLastSolvePenalty(
+                                                  SolvePenalty.dnf,
                                                 ),
+                                                onComment: () =>
+                                                    _openCommentDialog(
+                                                  commentText,
+                                                ),
+                                                onDelete:
+                                                    _handleDeleteLastSolve,
                                               ),
-                                            ),
+                                              if (commentText != null &&
+                                                  commentText.isNotEmpty) ...[
+                                                const SizedBox(
+                                                  height: AppTheme.space8,
+                                                ),
+                                                IgnorePointer(
+                                                  child: ConstrainedBox(
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                      maxWidth: 280,
+                                                    ),
+                                                    child: Text(
+                                                      '"$commentText"',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: AppTheme.labelStyle
+                                                          .copyWith(
+                                                        color: AppTheme
+                                                            .textTertiary,
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
                                           ),
-                                        ],
-                                      ],
-                                    ),
                                   ),
                                 ),
+                              ),
                             ],
                           ),
                         ),
-                        if (!isRunning) ...[
-                          if (isIdle) ...[
-                            const IgnorePointer(
-                              child: Padding(
-                                padding: EdgeInsets.only(bottom: 6),
-                                child: Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      CornerCutIcon(
-                                        CornerCutIconType.arrowBack,
-                                        size: 12,
+                        _FadingChromeSlot(
+                          visible: isIdle,
+                          opacity: isIdle ? 1.0 : 0.0,
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : (isIdle
+                                  ? AppTheme.chromeEnterDuration
+                                  : AppTheme.chromeExitDuration),
+                          slideOffset: const Offset(0, 0.25),
+                          ignorePointer: true,
+                          child: const Padding(
+                            padding: EdgeInsets.only(bottom: 6),
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CornerCutIcon(
+                                    CornerCutIconType.arrowBack,
+                                    size: 12,
+                                    color: AppTheme.textTertiary,
+                                  ),
+                                  SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'Swipe left for history',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.headingFontFamily,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        fontVariations: [
+                                          FontVariation.weight(600),
+                                        ],
+                                        letterSpacing: 0.2,
                                         color: AppTheme.textTertiary,
                                       ),
-                                      SizedBox(width: 5),
-                                      Flexible(
-                                        child: Text(
-                                          'Swipe left for history',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontFamily:
-                                                AppTheme.headingFontFamily,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            fontVariations: [
-                                              FontVariation.weight(600),
-                                            ],
-                                            letterSpacing: 0.2,
-                                            color: AppTheme.textTertiary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: AppTheme.space4),
-                          IgnorePointer(
-                            child: Opacity(
-                              opacity: isArmed ? 0.35 : 1.0,
-                              child: _SessionStatsBar(
-                                ao5: summary.currentAo5.stat,
-                                ao12: summary.currentAo12.stat,
-                                best: summary.bestSingle,
-                                mean: summary.mean,
-                                solveCount: activeNewestFirst.length,
+                                ],
                               ),
                             ),
                           ),
-                        ],
+                        ),
+                        const SizedBox(height: AppTheme.space4),
+                        _FadingChromeSlot(
+                          visible: !isRunning,
+                          opacity: chromeOpacity,
+                          duration: chromeDuration,
+                          slideOffset: const Offset(0, 0.08),
+                          ignorePointer: true,
+                          child: _SessionStatsBar(
+                            ao5: summary.currentAo5.stat,
+                            ao12: summary.currentAo12.stat,
+                            best: summary.bestSingle,
+                            mean: summary.mean,
+                            solveCount: activeNewestFirst.length,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -634,6 +674,80 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
             );
           },
         ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Smoothly fades and subtly slides timer chrome in/out while immediately
+/// disabling hit-testing when hidden and unmounting once the exit fade ends.
+class _FadingChromeSlot extends StatefulWidget {
+  final bool visible;
+  final double opacity;
+  final Duration duration;
+  final Offset slideOffset;
+  final bool ignorePointer;
+  final Widget child;
+
+  const _FadingChromeSlot({
+    required this.visible,
+    required this.opacity,
+    required this.duration,
+    required this.slideOffset,
+    required this.ignorePointer,
+    required this.child,
+  });
+
+  @override
+  State<_FadingChromeSlot> createState() => _FadingChromeSlotState();
+}
+
+class _FadingChromeSlotState extends State<_FadingChromeSlot> {
+  late bool _mountedChild;
+
+  @override
+  void initState() {
+    super.initState();
+    _mountedChild = widget.visible;
+  }
+
+  @override
+  void didUpdateWidget(covariant _FadingChromeSlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible && !_mountedChild) {
+      _mountedChild = true;
+    } else if (!widget.visible &&
+        _mountedChild &&
+        widget.duration == Duration.zero) {
+      _mountedChild = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_mountedChild && !widget.visible) {
+      return const SizedBox.shrink();
+    }
+
+    final targetOffset = widget.visible ? Offset.zero : widget.slideOffset;
+    return IgnorePointer(
+      ignoring: widget.ignorePointer || !widget.visible,
+      child: AnimatedSlide(
+        offset: targetOffset,
+        duration: widget.duration,
+        curve: widget.visible ? AppTheme.motionEaseOut : AppTheme.motionRelaxed,
+        child: AnimatedOpacity(
+          opacity: widget.visible ? widget.opacity : 0.0,
+          duration: widget.duration,
+          curve:
+              widget.visible ? AppTheme.motionEaseOut : AppTheme.motionRelaxed,
+          onEnd: () {
+            if (!widget.visible && _mountedChild && mounted) {
+              setState(() => _mountedChild = false);
+            }
+          },
+          child: widget.child,
         ),
       ),
     );
@@ -907,8 +1021,8 @@ class _InlineResultActions extends StatelessWidget {
           label: '+2',
           semanticsLabel: 'Toggle plus 2 penalty',
           active: plus2Active,
-          activeFill: AppTheme.inspection,
-          activeInk: AppTheme.onSemantic,
+          activeTone: GlassTone.amber,
+          activeInk: AppTheme.inspection,
           onTap: onTogglePlus2,
         ),
         const SizedBox(width: AppTheme.space8),
@@ -916,8 +1030,8 @@ class _InlineResultActions extends StatelessWidget {
           label: 'DNF',
           semanticsLabel: 'Toggle DNF penalty',
           active: dnfActive,
-          activeFill: AppTheme.duel,
-          activeInk: AppTheme.onSemantic,
+          activeTone: GlassTone.coral,
+          activeInk: AppTheme.duel,
           onTap: onToggleDnf,
         ),
         const SizedBox(width: AppTheme.space8),
@@ -927,7 +1041,8 @@ class _InlineResultActions extends StatelessWidget {
               : CornerCutIconType.comment,
           semanticsLabel: 'Add comment',
           active: hasComment,
-          activeColor: AppTheme.primary,
+          tone: hasComment ? GlassTone.mint : GlassTone.neutral,
+          iconColor: hasComment ? AppTheme.primary : AppTheme.textPrimary,
           onTap: onComment,
         ),
         const SizedBox(width: AppTheme.space8),
@@ -935,7 +1050,7 @@ class _InlineResultActions extends StatelessWidget {
           icon: CornerCutIconType.delete,
           semanticsLabel: 'Delete solve',
           active: false,
-          activeColor: AppTheme.duel,
+          tone: GlassTone.coral,
           iconColor: AppTheme.duel,
           onTap: onDelete,
         ),
@@ -944,11 +1059,56 @@ class _InlineResultActions extends StatelessWidget {
   }
 }
 
+class _PillPressWrapper extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _PillPressWrapper({
+    required this.child,
+    required this.onTap,
+  });
+
+  @override
+  State<_PillPressWrapper> createState() => _PillPressWrapperState();
+}
+
+class _PillPressWrapperState extends State<_PillPressWrapper> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: reduceMotion ? 1.0 : (_pressed ? 0.90 : 1.0),
+      duration: Duration(milliseconds: _pressed ? 65 : 130),
+      curve: AppTheme.motionSnap,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+        child: InkWell(
+          onTap: widget.onTap,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
 class _ActionPill extends StatelessWidget {
   final String label;
   final String semanticsLabel;
   final bool active;
-  final Color activeFill;
+  final GlassTone activeTone;
   final Color activeInk;
   final VoidCallback onTap;
 
@@ -956,7 +1116,7 @@ class _ActionPill extends StatelessWidget {
     required this.label,
     required this.semanticsLabel,
     required this.active,
-    required this.activeFill,
+    required this.activeTone,
     required this.activeInk,
     required this.onTap,
   });
@@ -967,28 +1127,30 @@ class _ActionPill extends StatelessWidget {
       button: true,
       selected: active,
       label: semanticsLabel,
-      child: Material(
-        color: active ? activeFill : AppTheme.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 52, minHeight: 42),
-            padding: const EdgeInsets.symmetric(horizontal: AppTheme.space12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-              border: Border.all(
-                color: active ? activeFill : AppTheme.borderStrong,
-                width: 1,
-              ),
-            ),
-            child: Center(
-              child: Text(
-                label,
-                style: AppTheme.monoDeltaStyle.copyWith(
-                  color: active ? activeInk : AppTheme.textPrimary,
-                  fontSize: 13,
+      child: _PillPressWrapper(
+        onTap: onTap,
+        child: GlassPanel(
+          borderRadius: AppTheme.buttonRadius,
+          tone: active ? activeTone : GlassTone.neutral,
+          emphasized: active,
+          diagonalSheen: false,
+          width: label.length <= 2 ? 54 : 60,
+          height: 42,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.monoDeltaStyle.copyWith(
+                    color: active ? activeInk : AppTheme.textPrimary,
+                    fontSize: 13,
+                    height: 1.0,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -1003,16 +1165,16 @@ class _IconActionPill extends StatelessWidget {
   final CornerCutIconType icon;
   final String semanticsLabel;
   final bool active;
-  final Color activeColor;
-  final Color? iconColor;
+  final GlassTone tone;
+  final Color iconColor;
   final VoidCallback onTap;
 
   const _IconActionPill({
     required this.icon,
     required this.semanticsLabel,
     required this.active,
-    required this.activeColor,
-    this.iconColor,
+    required this.tone,
+    required this.iconColor,
     required this.onTap,
   });
 
@@ -1021,32 +1183,20 @@ class _IconActionPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticsLabel,
-      child: Material(
-        color: active
-            ? activeColor.withValues(alpha: 0.14)
-            : AppTheme.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-          child: Container(
-            width: 44,
-            height: 42,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-              border: Border.all(
-                color: active
-                    ? activeColor.withValues(alpha: 0.55)
-                    : AppTheme.borderStrong,
-                width: 1,
-              ),
-            ),
-            child: Center(
-              child: CornerCutIcon(
-                icon,
-                size: 18,
-                color: iconColor ?? (active ? activeColor : AppTheme.textMuted),
-              ),
+      child: _PillPressWrapper(
+        onTap: onTap,
+        child: GlassPanel(
+          borderRadius: AppTheme.buttonRadius,
+          tone: tone,
+          emphasized: active,
+          diagonalSheen: false,
+          width: 44,
+          height: 42,
+          child: Center(
+            child: CornerCutIcon(
+              icon,
+              size: 18,
+              color: iconColor,
             ),
           ),
         ),
@@ -1182,22 +1332,40 @@ class _MetricCell extends StatelessWidget {
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: AppTheme.monoBodyStyle.copyWith(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: isDnf
-                    ? AppTheme.duel
-                    : (accent ? AppTheme.primary : AppTheme.textPrimary),
-                shadows: accent
-                    ? [
-                        Shadow(
-                          color: AppTheme.primary.withValues(alpha: 0.38),
-                          blurRadius: 12,
-                        ),
-                      ]
-                    : null,
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              switchInCurve: AppTheme.motionEaseOut,
+              switchOutCurve: AppTheme.motionRelaxed,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, -0.30),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: Text(
+                value,
+                key: ValueKey('${label}_$value'),
+                style: AppTheme.monoBodyStyle.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: isDnf
+                      ? AppTheme.duel
+                      : (accent ? AppTheme.primary : AppTheme.textPrimary),
+                  shadows: accent
+                      ? [
+                          Shadow(
+                            color: AppTheme.primary.withValues(alpha: 0.38),
+                            blurRadius: 12,
+                          ),
+                        ]
+                      : null,
+                ),
               ),
             ),
           ),

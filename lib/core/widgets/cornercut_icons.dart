@@ -440,67 +440,90 @@ class _CornerCutIconPainter extends CustomPainter {
   }
 
   void _paintDelete(Canvas canvas) {
-    // Lid bar + handle
+    // Signature chamfered floating lid tilted slightly open for crisp character
+    canvas.save();
+    canvas.translate(12.0, 6.4);
+    canvas.rotate(-0.14);
     canvas.drawLine(
-      const Offset(4.2, 6.8),
-      const Offset(19.8, 6.8),
-      _stroke(width: 1.65),
+      const Offset(-7.2, 0.0),
+      const Offset(7.2, 0.0),
+      _stroke(width: 1.7),
     );
-    final handle = Path()
-      ..moveTo(9.0, 6.8)
-      ..lineTo(9.5, 4.4)
-      ..quadraticBezierTo(9.7, 3.6, 10.6, 3.6)
-      ..lineTo(13.4, 3.6)
-      ..quadraticBezierTo(14.3, 3.6, 14.5, 4.4)
-      ..lineTo(15.0, 6.8);
-    canvas.drawPath(handle, _stroke(width: 1.55));
+    final cap = Path()
+      ..moveTo(-2.6, 0.0)
+      ..lineTo(-1.8, -2.5)
+      ..lineTo(1.8, -2.5)
+      ..lineTo(2.6, 0.0);
+    canvas.drawPath(cap, _stroke(width: 1.55));
+    canvas.restore();
 
-    // Tapered chamber body
+    // Corner-cut octagonal vessel body
     final body = Path()
-      ..moveTo(6.2, 6.8)
-      ..lineTo(7.1, 18.4)
-      ..quadraticBezierTo(7.2, 20.2, 9.0, 20.2)
-      ..lineTo(15.0, 20.2)
-      ..quadraticBezierTo(16.8, 20.2, 16.9, 18.4)
-      ..lineTo(17.8, 6.8)
+      ..moveTo(6.2, 8.6)
+      ..lineTo(17.8, 8.6)
+      ..lineTo(16.9, 17.8)
+      ..lineTo(14.8, 20.2)
+      ..lineTo(9.2, 20.2)
+      ..lineTo(7.1, 17.8)
       ..close();
-    canvas.drawPath(body, _fill(alpha: 0.14));
+    canvas.drawPath(body, _fill(alpha: 0.16));
     canvas.drawPath(body, _stroke(width: 1.65));
 
-    // Twin inner flutes
-    final flute = _stroke(width: 1.4, alpha: 0.7);
-    canvas.drawLine(const Offset(10.2, 10.6), const Offset(10.5, 16.6), flute);
-    canvas.drawLine(const Offset(13.8, 10.6), const Offset(13.5, 16.6), flute);
+    // Precision X-cut core mark inside the vessel
+    canvas.drawLine(
+      const Offset(9.8, 12.2),
+      const Offset(14.2, 16.6),
+      _stroke(width: 1.55, alpha: 0.88),
+    );
+    canvas.drawLine(
+      const Offset(14.2, 12.2),
+      const Offset(9.8, 16.6),
+      _stroke(width: 1.55, alpha: 0.88),
+    );
   }
 
   void _paintComment(Canvas canvas, {required bool filled}) {
-    final bubble = Path()
-      ..moveTo(5.6, 4.6)
-      ..lineTo(18.4, 4.6)
-      ..quadraticBezierTo(20.6, 4.6, 20.6, 6.8)
-      ..lineTo(20.6, 14.8)
-      ..quadraticBezierTo(20.6, 17.0, 18.4, 17.0)
-      ..lineTo(10.2, 17.0)
-      ..lineTo(5.6, 20.4)
-      ..lineTo(5.6, 17.0)
-      ..quadraticBezierTo(3.4, 17.0, 3.4, 14.8)
-      ..lineTo(3.4, 6.8)
-      ..quadraticBezierTo(3.4, 4.6, 5.6, 4.6)
+    // Corner-cut chamfered note-tag with folded top-right dog-ear
+    final card = Path()
+      ..moveTo(6.4, 4.0)
+      ..lineTo(15.2, 4.0)
+      ..lineTo(19.6, 8.4)
+      ..lineTo(19.6, 17.2)
+      ..lineTo(17.2, 19.6)
+      ..lineTo(6.4, 19.6)
+      ..lineTo(4.4, 17.6)
+      ..lineTo(4.4, 6.0)
       ..close();
+    canvas.drawPath(card, _fill(alpha: filled ? 0.28 : 0.08));
+    canvas.drawPath(card, _stroke(width: 1.65));
 
-    canvas.drawPath(bubble, _fill(alpha: filled ? 0.28 : 0.08));
-    canvas.drawPath(bubble, _stroke(width: 1.65));
+    // Folded corner crease
+    final fold = Path()
+      ..moveTo(15.0, 4.0)
+      ..lineTo(15.0, 8.6)
+      ..lineTo(19.6, 8.6);
+    canvas.drawPath(fold, _stroke(width: 1.4, alpha: filled ? 0.95 : 0.72));
 
+    // Technical annotation bars
     canvas.drawLine(
-      const Offset(7.8, 9.5),
-      const Offset(16.2, 9.5),
-      _stroke(width: 1.45, alpha: filled ? 1.0 : 0.72),
+      const Offset(7.8, 11.4),
+      const Offset(15.8, 11.4),
+      _stroke(width: 1.5, alpha: filled ? 1.0 : 0.78),
     );
     canvas.drawLine(
-      const Offset(7.8, 12.8),
-      const Offset(13.0, 12.8),
-      _stroke(width: 1.45, alpha: filled ? 0.9 : 0.55),
+      const Offset(7.8, 14.8),
+      const Offset(13.0, 14.8),
+      _stroke(width: 1.5, alpha: filled ? 0.92 : 0.56),
     );
+
+    // Active note dot accent when a solve has a saved comment
+    if (filled) {
+      canvas.drawCircle(
+        const Offset(15.8, 14.8),
+        1.4,
+        Paint()..color = color,
+      );
+    }
   }
 
   void _paintInfo(Canvas canvas) {
