@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/stats_calculator.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/core/widgets/glass_panel.dart';
-import 'package:chronospin/data/models/solve.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/timer/widgets/scramble_banner.dart';
-import 'package:chronospin/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/timer/widgets/scramble_banner.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -175,9 +175,9 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Header: Bold time (left) + calendar date/clock (right)
+            // 1. Header: Bold time (left) + aligned date/time metadata (right)
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
@@ -246,40 +246,56 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
                   ),
                 ),
                 const SizedBox(width: AppTheme.space12),
-                Flexible(
-                  child: Row(
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CornerCutIcon(
-                        CornerCutIconType.calendar,
-                        size: 16,
-                        color: AppTheme.textTertiary,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            datePart,
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: AppTheme.labelStyle.copyWith(
+                              fontSize: 12,
+                              height: 1.2,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const CornerCutIcon(
+                            CornerCutIconType.calendar,
+                            size: 13,
+                            color: AppTheme.textMuted,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppTheme.space8),
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              datePart,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.labelStyle.copyWith(
-                                fontSize: 12,
-                                color: AppTheme.textMuted,
-                              ),
+                      const SizedBox(height: 5),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            timePart,
+                            textAlign: TextAlign.right,
+                            style: AppTheme.monoDeltaStyle.copyWith(
+                              fontSize: 11.5,
+                              height: 1.2,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.textTertiary,
                             ),
-                            Text(
-                              timePart,
-                              style: AppTheme.monoDeltaStyle.copyWith(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.textTertiary,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 6),
+                          const CornerCutIcon(
+                            CornerCutIconType.clock,
+                            size: 13,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ],
                       ),
                     ],
                   ),

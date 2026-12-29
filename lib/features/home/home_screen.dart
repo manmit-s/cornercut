@@ -1,15 +1,17 @@
 import 'dart:io';
+import 'dart:math' as math;
 
-import 'package:chronospin/app.dart';
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/core/widgets/glass_panel.dart';
-import 'package:chronospin/data/models/profile.dart';
-import 'package:chronospin/features/history/history_screen.dart';
-import 'package:chronospin/features/home/home_providers.dart';
-import 'package:chronospin/features/profile/profile_screen.dart';
-import 'package:chronospin/features/timer/timer_screen.dart';
+import 'package:cornercut/app.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/profile.dart';
+import 'package:cornercut/features/bests/bests_screen.dart';
+import 'package:cornercut/features/history/history_screen.dart';
+import 'package:cornercut/features/home/home_providers.dart';
+import 'package:cornercut/features/profile/profile_screen.dart';
+import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
@@ -29,6 +31,10 @@ class HomeScreen extends ConsumerWidget {
 
   void _openHistory(BuildContext context) {
     Navigator.of(context).push(buildAppRoute(const HistoryScreen()));
+  }
+
+  void _openBests(BuildContext context) {
+    Navigator.of(context).push(buildAppRoute(const BestsScreen()));
   }
 
   void _openProfile(BuildContext context) {
@@ -341,7 +347,7 @@ class HomeScreen extends ConsumerWidget {
                                     color: AppTheme.primary,
                                   ),
                                   tone: GlassTone.mint,
-                                  onTap: () => _openProfile(context),
+                                  onTap: () => _openBests(context),
                                 ),
                               ),
                             ],
@@ -437,7 +443,9 @@ class _ProfileAvatarButton extends StatelessWidget {
   }
 }
 
-class _ProgressBar extends StatelessWidget {
+/// Liquid, fluid, animated electric-mint progress bar housed inside a frosted
+/// glass calibration tube. Honors reduced-motion automatically.
+class _ProgressBar extends StatefulWidget {
   final double value;
   final bool reduceMotion;
 
@@ -447,76 +455,330 @@ class _ProgressBar extends StatelessWidget {
   });
 
   @override
+  State<_ProgressBar> createState() => _ProgressBarState();
+}
+
+class _ProgressBarState extends State<_ProgressBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _waveController;
+  double _previousValue = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _previousValue = widget.reduceMotion ? widget.value : 0.0;
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    if (!widget.reduceMotion) {
+      _waveController.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _previousValue = oldWidget.value;
+    }
+    if (oldWidget.reduceMotion != widget.reduceMotion) {
+      if (widget.reduceMotion) {
+        _waveController.stop();
+      } else {
+        _waveController.repeat();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _waveController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Container(
-      height: 11,
+      height: 15,
       decoration: BoxDecoration(
-        color: const Color(0x661E2629),
+        color: const Color(0x66161E21),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: const Color(0x38809299),
+          color: const Color(0x52809299),
           width: 0.9,
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: value, end: value),
-            duration: reduceMotion ? Duration.zero : AppTheme.microDuration,
-            curve: AppTheme.motionEaseOut,
-            builder: (context, animatedValue, _) {
-              return Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: animatedValue,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      gradient: const LinearGradient(
-                        colors: [
-                          AppTheme.primaryLedge,
-                          AppTheme.primary,
-                          Color(0xFF91FCE0),
-                        ],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.primary.withValues(alpha: 0.45),
-                          blurRadius: 10,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          // Subtle segmented calibration ticks matching the reference bar
-          IgnorePointer(
-            child: Row(
-              children: List.generate(
-                10,
-                (i) => Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: i > 0
-                          ? const Border(
-                              left: BorderSide(
-                                color: Color(0x280A0D0E),
-                                width: 1,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: _previousValue, end: widget.value),
+        duration: widget.reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 680),
+        curve: AppTheme.motionEaseOut,
+        builder: (context, animatedValue, _) {
+          return AnimatedBuilder(
+            animation: _waveController,
+            builder: (context, _) {
+              return CustomPaint(
+                size: const Size(double.infinity, 15),
+                painter: _LiquidProgressPainter(
+                  progress: animatedValue.clamp(0.0, 1.0),
+                  phase: widget.reduceMotion ? 0.0 : _waveController.value,
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
+  }
+}
+
+class _LiquidProgressPainter extends CustomPainter {
+  final double progress;
+  final double phase;
+
+  const _LiquidProgressPainter({
+    required this.progress,
+    required this.phase,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final tubeRRect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(h / 2),
+    );
+
+    canvas.save();
+    canvas.clipRRect(tubeRRect);
+
+    // Subtle dark recessed inner ceiling inside glass tube
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, h * 0.45),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0x44000000),
+            Color(0x00000000),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, w, h * 0.45)),
+    );
+
+    if (progress > 0.004) {
+      final fillW = (w * progress).clamp(h * 0.85, w);
+      final isComplete = progress >= 0.995;
+      final twoPiPhase = phase * math.pi * 2;
+
+      // Soft ambient glow cast behind the liquid edge
+      final glowRect = Rect.fromLTWH(
+        (fillW - 24).clamp(0.0, w),
+        0,
+        28,
+        h,
+      );
+      canvas.drawRect(
+        glowRect,
+        Paint()
+          ..shader = RadialGradient(
+            center: Alignment.center,
+            radius: 0.9,
+            colors: [
+              AppTheme.primary.withValues(alpha: 0.55),
+              const Color(0x0000E5A0),
+            ],
+          ).createShader(glowRect),
+      );
+
+      // 1. Back translucent wave layer (slightly slower phase offset for liquid depth)
+      final backWave = Path()..moveTo(0, h);
+      final ampBack = isComplete ? 0.8 : 1.7;
+      final backEdgeX = (fillW + 2.5).clamp(0.0, w);
+      for (double x = 0; x <= backEdgeX; x += 3) {
+        final waveY =
+            h * 0.24 + math.sin((x / 22.0) - twoPiPhase + 1.4) * ampBack;
+        backWave.lineTo(x, waveY);
+      }
+      if (!isComplete) {
+        // Gentle curved leading meniscus at right edge
+        final sway = math.sin(twoPiPhase * 2) * 1.4;
+        backWave
+          ..quadraticBezierTo(
+            (backEdgeX + 2.5 + sway).clamp(0.0, w),
+            h * 0.55,
+            backEdgeX,
+            h,
+          )
+          ..close();
+      } else {
+        backWave
+          ..lineTo(w, h)
+          ..close();
+      }
+      canvas.drawPath(
+        backWave,
+        Paint()..color = AppTheme.primaryLedge.withValues(alpha: 0.55),
+      );
+
+      // 2. Front luminous electric-mint liquid body
+      final frontWave = Path()..moveTo(0, h);
+      final ampFront = isComplete ? 0.6 : 1.5;
+      for (double x = 0; x <= fillW; x += 3) {
+        final waveY = h * 0.30 + math.sin((x / 18.0) - twoPiPhase) * ampFront;
+        frontWave.lineTo(x, waveY);
+      }
+      if (!isComplete) {
+        final sway = math.cos(twoPiPhase * 2) * 1.3;
+        frontWave
+          ..quadraticBezierTo(
+            (fillW + 3.0 + sway).clamp(0.0, w),
+            h * 0.62,
+            fillW,
+            h,
+          )
+          ..close();
+      } else {
+        frontWave
+          ..lineTo(w, h)
+          ..close();
+      }
+
+      canvas.drawPath(
+        frontWave,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: const [
+              Color(0xFF00A872),
+              AppTheme.primary,
+              Color(0xFF8CFFDE),
+            ],
+            stops: const [0.0, 0.72, 1.0],
+          ).createShader(Rect.fromLTWH(0, 0, fillW, h)),
+      );
+
+      // 3. Soft shimmering fluid reflection gliding smoothly across the liquid
+      final shimmerX = (phase * (fillW + 80)) - 40;
+      canvas.save();
+      canvas.clipPath(frontWave);
+      canvas.drawRect(
+        Rect.fromLTWH(shimmerX - 28, 0, 56, h),
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              Color(0x00F4F1EA),
+              Color(0x4DF4F1EA),
+              Color(0x00F4F1EA),
+            ],
+          ).createShader(Rect.fromLTWH(shimmerX - 28, 0, 56, h)),
+      );
+
+      // Micro suspended bubbles drifting gently along the liquid
+      final bubblePaint = Paint()..color = const Color(0x55E9FFF8);
+      for (int i = 0; i < 3; i++) {
+        final bx = ((i * 0.34 + phase * (0.45 + i * 0.12)) % 1.0) * fillW;
+        final by =
+            h * (0.52 + (i.isEven ? 0.12 : -0.10)) +
+            math.sin(twoPiPhase + i * 2.1) * 1.6;
+        final br = 1.0 + (i % 2) * 0.55;
+        canvas.drawCircle(Offset(bx, by), br, bubblePaint);
+      }
+      canvas.restore();
+
+      // 4. Crisp luminous meniscus highlight crest along the top wave curve
+      final crest = Path();
+      bool started = false;
+      for (double x = 0; x <= fillW; x += 3) {
+        final waveY = h * 0.30 + math.sin((x / 18.0) - twoPiPhase) * ampFront;
+        if (!started) {
+          crest.moveTo(x, waveY);
+          started = true;
+        } else {
+          crest.lineTo(x, waveY);
+        }
+      }
+      canvas.drawPath(
+        crest,
+        Paint()
+          ..color = const Color(0xB8D6FFF2)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.15
+          ..strokeCap = StrokeCap.round,
+      );
+
+      // 5. Subtle glowing leading meniscus dot when mid-progress
+      if (!isComplete) {
+        final dotY = h * 0.56 + math.sin(twoPiPhase * 2) * 0.9;
+        canvas.drawCircle(
+          Offset(fillW, dotY),
+          4.5,
+          Paint()
+            ..color = const Color(0x66A8FFE4)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+        );
+        canvas.drawCircle(
+          Offset(fillW, dotY),
+          1.7,
+          Paint()..color = const Color(0xFFE6FFF7),
+        );
+      }
+    } else {
+      // Quiet living pulse at the left origin when 0 / 25
+      final pulseAlpha = 0.28 + 0.22 * math.sin(phase * math.pi * 2);
+      canvas.drawCircle(
+        Offset(h / 2, h / 2),
+        3.2,
+        Paint()
+          ..color = AppTheme.primary.withValues(alpha: pulseAlpha)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+      canvas.drawCircle(
+        Offset(h / 2, h / 2),
+        1.5,
+        Paint()..color = AppTheme.primary.withValues(alpha: pulseAlpha + 0.2),
+      );
+    }
+
+    // 6. Calibrated glass tick lines above the fluid
+    final tickPaint = Paint()
+      ..color = const Color(0x280A0D0E)
+      ..strokeWidth = 1.0;
+    for (int i = 1; i < 10; i++) {
+      final tx = (w / 10) * i;
+      canvas.drawLine(Offset(tx, 0), Offset(tx, h), tickPaint);
+    }
+
+    // 7. Glossy horizontal specular reflection along upper edge of the glass tube
+    canvas.drawLine(
+      const Offset(8, 2.0),
+      Offset(w - 8, 2.0),
+      Paint()
+        ..color = const Color(0x28F4F1EA)
+        ..strokeWidth = 1.1
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiquidProgressPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.phase != phase;
   }
 }
 
