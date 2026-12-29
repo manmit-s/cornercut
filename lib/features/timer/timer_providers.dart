@@ -9,6 +9,7 @@ import 'package:cornercut/features/timer/domain/timer_state_machine.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 /// Clock source abstraction for deterministic testing of [TimerController].
 abstract class TimerClock {
@@ -45,6 +46,8 @@ final timerClockProvider = Provider<TimerClock>((ref) {
 
 /// Completed solve payload displayed inline on [TimerScreen] (or Keep/Discard prompt).
 class StoppedSolvePayload {
+  final String? clientId;
+  final String event;
   final int rawMs;
   final SolvePenalty penalty;
   final String scramble;
@@ -53,6 +56,8 @@ class StoppedSolvePayload {
   final Object? saveError;
 
   const StoppedSolvePayload({
+    this.clientId,
+    this.event = '333',
     required this.rawMs,
     required this.penalty,
     required this.scramble,
@@ -62,6 +67,8 @@ class StoppedSolvePayload {
   });
 
   StoppedSolvePayload copyWith({
+    String? clientId,
+    String? event,
     int? rawMs,
     SolvePenalty? penalty,
     String? scramble,
@@ -71,6 +78,8 @@ class StoppedSolvePayload {
     bool clearSaveError = false,
   }) {
     return StoppedSolvePayload(
+      clientId: clientId ?? this.clientId,
+      event: event ?? this.event,
       rawMs: rawMs ?? this.rawMs,
       penalty: penalty ?? this.penalty,
       scramble: scramble ?? this.scramble,
@@ -169,11 +178,14 @@ class TimerViewState {
 /// delete, or immediately start the next solve with zero redundant navigation.
 class TimerController extends Notifier<TimerViewState> {
   static const Duration _tickInterval = Duration(milliseconds: 16);
+  static const Uuid _uuid = Uuid();
 
   late TimerStateMachine _machine;
   Timer? _ticker;
   BuildContext? _announcementContext;
   String? _activeScramble;
+  final Set<String> _inFlightSaveIds = <String>{};
+  final Set<String> _deletedClientIds = <String>{};
 
   @override
   TimerViewState build() {
@@ -200,15 +212,22 @@ class TimerController extends Notifier<TimerViewState> {
 
     ref.listen(activeEventProvider, (previous, next) {
       if (previous != null && previous != next) {
-        if (_machine.phase == TimerPhase.idle) {
+        final last = state.lastSolve;
+        final hasUnsaved = last != null &&
+            (last.saveError != null ||
+                (last.clientId != null &&
+                    _inFlightSaveIds.contains(last.clientId)));
+        if (_machine.phase == TimerPhase.idle && !hasUnsaved) {
           state = state.copyWith(clearLastSolve: true);
         }
       }
     });
 
     ref.listen(scrambleControllerProvider, (_, next) {
-      _activeScramble = next.value;
-      final ready = next.hasValue && (_activeScramble?.isNotEmpty ?? false);
+      final ready = next.hasValue && (next.value?.isNotEmpty ?? false);
+      if (_machine.phase == TimerPhase.idle) {
+        _activeScramble = next.value;
+      }
       _machine.setScrambleReady(ready);
       _syncState(clock.elapsed);
     });
@@ -308,6 +327,11 @@ class TimerController extends Notifier<TimerViewState> {
 
     final saved = current.savedSolve;
     if (saved == null) {
+      if (current.clientId != null &&
+          _inFlightSaveIds.contains(current.clientId)) {
+        // Initial save is still running; _persistAndFinish will apply nextPenalty.
+        return;
+      }
       await retryLastSolveSave();
       return;
     }
@@ -363,27 +387,71 @@ class TimerController extends Notifier<TimerViewState> {
     if (current == null) {
       return;
     }
+    final clientId = current.clientId ?? _uuid.v4();
+    if (_inFlightSaveIds.contains(clientId)) {
+      return;
+    }
+
+    _inFlightSaveIds.add(clientId);
+    final solveRepo = ref.read(solveRepositoryProvider);
     try {
-      final saved = await ref.read(solveRepositoryProvider).saveSolve(
-            event: ref.read(activeEventProvider).id,
-            rawMs: current.rawMs,
-            penalty: current.penalty,
-            scramble: current.scramble,
-          );
-      if (ref.mounted && state.lastSolve?.scramble == current.scramble) {
+      final saved = await solveRepo.saveSolve(
+        id: clientId,
+        event: current.event,
+        rawMs: current.rawMs,
+        penalty: current.penalty,
+        scramble: current.scramble,
+      );
+      final wasDeleted = _deletedClientIds.remove(clientId);
+      if (wasDeleted) {
+        await solveRepo.softDeleteSolve(saved.id);
+        return;
+      }
+      if (!ref.mounted) {
+        return;
+      }
+      final latest = state.lastSolve;
+      final isSame = latest != null &&
+          (latest.clientId != null
+              ? latest.clientId == clientId
+              : identical(latest, current));
+      if (!isSame) {
+        return;
+      }
+      Solve resolved = saved;
+      final latestPenalty = latest.penalty;
+      if (latestPenalty != current.penalty) {
+        final updated = await solveRepo.updatePenalty(saved.id, latestPenalty);
+        if (updated != null) {
+          resolved = updated;
+        }
+      }
+      if (!ref.mounted ||
+          (state.lastSolve?.clientId != null &&
+              state.lastSolve?.clientId != clientId)) {
+        return;
+      }
+      state = state.copyWith(
+        lastSolve: latest.copyWith(
+          clientId: clientId,
+          penalty: resolved.penalty,
+          savedSolve: resolved,
+          clearSaveError: true,
+        ),
+      );
+    } catch (error) {
+      if (ref.mounted &&
+          (state.lastSolve?.clientId == current.clientId ||
+              identical(state.lastSolve, current))) {
         state = state.copyWith(
-          lastSolve: current.copyWith(
-            savedSolve: saved,
-            clearSaveError: true,
+          lastSolve: state.lastSolve!.copyWith(
+            clientId: clientId,
+            saveError: error,
           ),
         );
       }
-    } catch (error) {
-      if (ref.mounted) {
-        state = state.copyWith(
-          lastSolve: current.copyWith(saveError: error),
-        );
-      }
+    } finally {
+      _inFlightSaveIds.remove(clientId);
     }
   }
 
@@ -394,8 +462,12 @@ class TimerController extends Notifier<TimerViewState> {
       return null;
     }
     final saved = current.savedSolve;
+    final clientId = current.clientId;
     state = state.copyWith(clearLastSolve: true);
     if (saved == null) {
+      if (clientId != null && _inFlightSaveIds.contains(clientId)) {
+        _deletedClientIds.add(clientId);
+      }
       return null;
     }
     await ref.read(solveRepositoryProvider).softDeleteSolve(saved.id);
@@ -410,6 +482,8 @@ class TimerController extends Notifier<TimerViewState> {
     }
     state = state.copyWith(
       lastSolve: StoppedSolvePayload(
+        clientId: solve.id,
+        event: solve.event,
         rawMs: solve.rawMs,
         penalty: solve.penalty,
         scramble: solve.scramble,
@@ -498,7 +572,10 @@ class TimerController extends Notifier<TimerViewState> {
         case SaveSolveEffect():
           final penalty = _mapPenalty(effect.inspectionPenalty);
           final scramble = _activeScramble ?? '';
+          final eventId = ref.read(activeEventProvider).id;
           final payload = StoppedSolvePayload(
+            clientId: _uuid.v4(),
+            event: eventId,
             rawMs: effect.elapsed.inMilliseconds,
             penalty: penalty,
             scramble: scramble,
@@ -522,37 +599,102 @@ class TimerController extends Notifier<TimerViewState> {
   }
 
   Future<void> _persistAndFinish(StoppedSolvePayload payload) async {
+    final clientId = payload.clientId ?? _uuid.v4();
+    final solveRepo = ref.read(solveRepositoryProvider);
+    _inFlightSaveIds.add(clientId);
+
     Solve? saved;
     Object? saveError;
     try {
-      saved = await ref.read(solveRepositoryProvider).saveSolve(
-            event: ref.read(activeEventProvider).id,
-            rawMs: payload.rawMs,
-            penalty: payload.penalty,
-            scramble: payload.scramble,
-          );
+      saved = await solveRepo.saveSolve(
+        id: clientId,
+        event: payload.event,
+        rawMs: payload.rawMs,
+        penalty: payload.penalty,
+        scramble: payload.scramble,
+      );
     } catch (error) {
       saveError = error;
+    } finally {
+      _inFlightSaveIds.remove(clientId);
+    }
+
+    var wasDeleted = _deletedClientIds.remove(clientId);
+    if (wasDeleted && saved != null) {
+      try {
+        await solveRepo.softDeleteSolve(saved.id);
+      } catch (_) {
+        // Leave state cleared even if soft-delete cleanup fails.
+      }
     }
 
     _machine.onResultSaved();
+
+    if (!ref.mounted) {
+      return;
+    }
+
+    _activeScramble = ref.read(scrambleControllerProvider).value;
     unawaited(ref.read(scrambleControllerProvider.notifier).loadNext());
+
+    if (wasDeleted) {
+      _syncState(ref.read(timerClockProvider).elapsed);
+      return;
+    }
+
+    final latest = state.lastSolve;
+    final isSameLast = latest != null && latest.clientId == clientId;
+    final effectivePenalty = isSameLast ? latest.penalty : payload.penalty;
+
+    if (saved != null && effectivePenalty != payload.penalty) {
+      try {
+        final updated = await solveRepo.updatePenalty(
+          saved.id,
+          effectivePenalty,
+        );
+        if (updated != null) {
+          saved = updated;
+        }
+      } catch (error) {
+        saveError = error;
+      }
+    }
+
+    // Re-check deletion in case user deleted during the penalty follow-up write.
+    wasDeleted = _deletedClientIds.remove(clientId);
+    if (wasDeleted) {
+      if (saved != null) {
+        try {
+          await solveRepo.softDeleteSolve(saved.id);
+        } catch (_) {}
+      }
+      if (ref.mounted) {
+        _syncState(ref.read(timerClockProvider).elapsed);
+      }
+      return;
+    }
 
     if (!ref.mounted) {
       return;
     }
 
     final completed = StoppedSolvePayload(
+      clientId: clientId,
+      event: payload.event,
       rawMs: payload.rawMs,
-      penalty: payload.penalty,
+      penalty: effectivePenalty,
       scramble: payload.scramble,
       wasBackgrounded: payload.wasBackgrounded,
       savedSolve: saved,
       saveError: saveError,
     );
+
+    final stillSameLast = state.lastSolve?.clientId == clientId;
     state = state.copyWith(
       completedSolve: completed,
-      lastSolve: completed,
+      lastSolve: (stillSameLast || payload.wasBackgrounded)
+          ? completed
+          : state.lastSolve,
     );
     _syncState(ref.read(timerClockProvider).elapsed);
   }
