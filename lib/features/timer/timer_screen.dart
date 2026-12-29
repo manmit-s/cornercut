@@ -7,6 +7,7 @@ import 'package:chronospin/core/utils/time_formatter.dart';
 import 'package:chronospin/core/widgets/chunky_button.dart';
 import 'package:chronospin/core/widgets/cornercut_icons.dart';
 import 'package:chronospin/core/widgets/cornercut_toast.dart';
+import 'package:chronospin/core/widgets/glass_panel.dart';
 import 'package:chronospin/data/models/solve.dart';
 import 'package:chronospin/data/repositories/database_providers.dart';
 import 'package:chronospin/features/history/history_screen.dart';
@@ -142,33 +143,54 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: AppTheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-            side: const BorderSide(color: AppTheme.borderStrong, width: 1),
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.screenPadding,
+            vertical: AppTheme.space24,
           ),
-          title: Text('Solve interrupted', style: AppTheme.titleStyle),
-          content: Text(
-            'CornerCut moved to the background during this solve ($formatted). Keep or discard this time?',
-            style: AppTheme.bodyStyle.copyWith(color: AppTheme.textMuted),
+          child: GlassPanel(
+            borderRadius: AppTheme.sheetRadius,
+            tone: GlassTone.amber,
+            blur: true,
+            constraints: const BoxConstraints(maxWidth: 400),
+            padding: const EdgeInsets.all(AppTheme.screenPadding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Solve interrupted', style: AppTheme.titleStyle),
+                const SizedBox(height: AppTheme.space12),
+                Text(
+                  'CornerCut moved to the background during this solve ($formatted). Keep or discard this time?',
+                  style: AppTheme.bodyStyle.copyWith(color: AppTheme.textMuted),
+                ),
+                const SizedBox(height: AppTheme.space24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: Text(
+                        'Discard',
+                        style: AppTheme.bodyStyle.copyWith(color: AppTheme.duel),
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.space8),
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: Text(
+                        'Keep',
+                        style:
+                            AppTheme.bodyStyle.copyWith(color: AppTheme.primary),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(
-                'Discard',
-                style: AppTheme.bodyStyle.copyWith(color: AppTheme.duel),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                'Keep',
-                style: AppTheme.bodyStyle.copyWith(color: AppTheme.primary),
-              ),
-            ),
-          ],
         );
       },
     );
@@ -342,7 +364,9 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         controller.onBackPressed();
       },
       child: Scaffold(
-        body: LayoutBuilder(
+        body: AmbientBackdrop(
+          timerCenterGlow: !isRunning,
+          child: LayoutBuilder(
           builder: (context, constraints) {
             final gestureInsets = MediaQuery.systemGestureInsetsOf(context);
             final viewPadding = MediaQuery.viewPaddingOf(context);
@@ -610,6 +634,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
             );
           },
         ),
+        ),
       ),
     );
   }
@@ -669,16 +694,16 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
     final previewScramble = _validation.normalized;
 
     return Dialog(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: AppTheme.screenPadding,
         vertical: AppTheme.space24,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
-      ),
-      child: ConstrainedBox(
+      child: GlassPanel(
+        borderRadius: AppTheme.sheetRadius,
+        blur: true,
+        mintBottomRim: true,
         constraints: const BoxConstraints(maxWidth: 420),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppTheme.screenPadding),
@@ -693,14 +718,11 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
                 style: AppTheme.labelStyle,
               ),
               const SizedBox(height: AppTheme.space16),
-              Container(
+              GlassPanel(
+                borderRadius: 16,
+                diagonalSheen: false,
                 height: 108,
                 padding: const EdgeInsets.all(AppTheme.space12),
-                decoration: BoxDecoration(
-                  color: AppTheme.bg,
-                  borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-                  border: Border.all(color: AppTheme.border, width: 1),
-                ),
                 child: Center(
                   child: previewScramble != null
                       ? ScrambleNet(scramble: previewScramble, height: 82)
@@ -726,35 +748,13 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
                   height: 1.45,
                 ),
                 onChanged: _onChanged,
-                decoration: InputDecoration(
+                decoration: glassInputDecoration(
                   hintText: "R U2 F' L D B2 R' U F2 D'",
                   hintStyle: AppTheme.monoDeltaStyle.copyWith(
                     color: AppTheme.textTertiary,
                   ),
                   errorText: _shownError,
                   errorMaxLines: 2,
-                  filled: true,
-                  fillColor: AppTheme.bg,
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    borderSide:
-                        const BorderSide(color: AppTheme.border, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    borderSide:
-                        const BorderSide(color: AppTheme.primary, width: 1.5),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    borderSide:
-                        const BorderSide(color: AppTheme.duel, width: 1),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    borderSide:
-                        const BorderSide(color: AppTheme.duel, width: 1.5),
-                  ),
                 ),
               ),
               const SizedBox(height: AppTheme.space16),
@@ -822,46 +822,58 @@ class _CommentDialogState extends State<_CommentDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppTheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.screenPadding,
+        vertical: AppTheme.space24,
       ),
-      title: Text('Solve note', style: AppTheme.titleStyle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLines: 3,
-        style: AppTheme.bodyStyle,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          hintText: 'Add a comment (e.g. PLL skip, lockup)…',
-          hintStyle: AppTheme.labelStyle,
-          filled: true,
-          fillColor: AppTheme.bg,
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-            borderSide: const BorderSide(color: AppTheme.border, width: 1),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-            borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
-          ),
+      child: GlassPanel(
+        borderRadius: AppTheme.sheetRadius,
+        blur: true,
+        mintBottomRim: true,
+        constraints: const BoxConstraints(maxWidth: 400),
+        padding: const EdgeInsets.all(AppTheme.screenPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Solve note', style: AppTheme.titleStyle),
+            const SizedBox(height: AppTheme.space16),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLines: 3,
+              style: AppTheme.bodyStyle,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: glassInputDecoration(
+                hintText: 'Add a comment (e.g. PLL skip, lockup)…',
+              ),
+            ),
+            const SizedBox(height: AppTheme.space24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: AppTheme.space8),
+                SizedBox(
+                  width: 96,
+                  child: ChunkyButton(
+                    height: AppTheme.minTouchTarget,
+                    onPressed: () =>
+                        Navigator.of(context).pop(_controller.text),
+                    child: const Text('Save'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ChunkyButton(
-          height: AppTheme.minTouchTarget,
-          expand: false,
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }
@@ -1060,12 +1072,10 @@ class _SessionStatsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        border: Border.all(color: AppTheme.border, width: 1),
-      ),
+    return GlassPanel(
+      borderRadius: 18,
+      mintBottomRim: !best.isMissing && !best.isDnf,
+      blur: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1078,7 +1088,11 @@ class _SessionStatsBar extends StatelessWidget {
                   isDnf: ao5.isDnf,
                 ),
               ),
-              Container(width: 1, height: 42, color: AppTheme.border),
+              Container(
+                width: 1,
+                height: 44,
+                color: const Color(0x2E7D8D93),
+              ),
               Expanded(
                 child: _MetricCell(
                   label: 'AO12',
@@ -1088,7 +1102,7 @@ class _SessionStatsBar extends StatelessWidget {
               ),
             ],
           ),
-          Container(height: 1, color: AppTheme.border),
+          Container(height: 1, color: const Color(0x2E7D8D93)),
           Row(
             children: [
               Expanded(
@@ -1099,7 +1113,11 @@ class _SessionStatsBar extends StatelessWidget {
                   accent: !best.isMissing && !best.isDnf,
                 ),
               ),
-              Container(width: 1, height: 42, color: AppTheme.border),
+              Container(
+                width: 1,
+                height: 44,
+                color: const Color(0x2E7D8D93),
+              ),
               Expanded(
                 child: _MetricCell(
                   label: 'MEAN',
@@ -1107,7 +1125,11 @@ class _SessionStatsBar extends StatelessWidget {
                   isDnf: mean.isDnf,
                 ),
               ),
-              Container(width: 1, height: 42, color: AppTheme.border),
+              Container(
+                width: 1,
+                height: 44,
+                color: const Color(0x2E7D8D93),
+              ),
               Expanded(
                 child: _MetricCell(
                   label: 'SOLVES',
@@ -1163,11 +1185,19 @@ class _MetricCell extends StatelessWidget {
             child: Text(
               value,
               style: AppTheme.monoBodyStyle.copyWith(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: isDnf
                     ? AppTheme.duel
                     : (accent ? AppTheme.primary : AppTheme.textPrimary),
+                shadows: accent
+                    ? [
+                        Shadow(
+                          color: AppTheme.primary.withValues(alpha: 0.38),
+                          blurRadius: 12,
+                        ),
+                      ]
+                    : null,
               ),
             ),
           ),
