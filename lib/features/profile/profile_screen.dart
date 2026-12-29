@@ -15,8 +15,64 @@ import 'package:material_ui/material_ui.dart';
 /// `@username`, personal stats, upcoming WCA stats card, and settings.
 ///
 /// Solve history lives exclusively on `HistoryScreen`.
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entranceController;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 620),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entranceController.value = 1.0;
+    } else if (_entranceController.status == AnimationStatus.dismissed &&
+        _entranceController.value == 0.0) {
+      _entranceController.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
+
+  Widget _stagger(int index, Widget child, bool reduceMotion) {
+    if (reduceMotion) {
+      return child;
+    }
+    final start = (index * 0.14).clamp(0.0, 0.56);
+    final end = (start + 0.44).clamp(0.0, 1.0);
+    final curved = CurvedAnimation(
+      parent: _entranceController,
+      curve: Interval(start, end, curve: AppTheme.motionEaseOut),
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.08),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
 
   void _openEdit(BuildContext context, ProfileViewData data) {
     showDialog<void>(
@@ -36,7 +92,7 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final data = ref.watch(profileViewDataProvider);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final topInset = MediaQuery.paddingOf(context).top;
@@ -53,6 +109,7 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       body: AmbientBackdrop(
         topRightMist: true,
+        ambientPulse: true,
         child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,27 +181,8 @@ class ProfileScreen extends ConsumerWidget {
                       excludeSemantics: true,
                       child: GestureDetector(
                         onTap: () => _openEdit(context, data),
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xCC9AFCE0),
-                                AppTheme.primary,
-                                Color(0x9900B87A),
-                              ],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.primary.withValues(alpha: 0.28),
-                                blurRadius: 18,
-                                spreadRadius: 1,
-                              ),
-                            ],
-                          ),
+                        child: AvatarHaloRing(
+                          padding: 3,
                           child: Container(
                             padding: const EdgeInsets.all(2.5),
                             decoration: const BoxDecoration(
@@ -282,11 +320,26 @@ class ProfileScreen extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Lottie.asset(
-                              AppTheme.streakFlameLottie,
-                              width: 18,
-                              height: 18,
-                              animate: !reduceMotion && hasStreak,
+                            DecoratedBox(
+                              decoration: hasStreak
+                                  ? BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppTheme.streak
+                                              .withValues(alpha: 0.42),
+                                          blurRadius: 12,
+                                          spreadRadius: 1,
+                                        ),
+                                      ],
+                                    )
+                                  : const BoxDecoration(),
+                              child: Lottie.asset(
+                                AppTheme.streakFlameLottie,
+                                width: 20,
+                                height: 20,
+                                animate: !reduceMotion && hasStreak,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -337,218 +390,255 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppTheme.space24),
 
-                  // 3. Personal Stats 2x2 grid
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppTheme.space4),
-                    child: Text('STATS', style: AppTheme.sectionLabelStyle),
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ProfileStatCard(
-                          label: 'BEST SINGLE',
-                          value: data.summary.bestSingle.format(),
-                          valueColor: data.summary.bestSingle.isDnf
-                              ? AppTheme.duel
-                              : (!data.summary.bestSingle.isMissing
-                                  ? AppTheme.primary
-                                  : AppTheme.textPrimary),
-                          heroMint: !data.summary.bestSingle.isMissing &&
-                              !data.summary.bestSingle.isDnf,
-                        ),
-                      ),
-                      const SizedBox(width: AppTheme.space8),
-                      Expanded(
-                        child: _ProfileStatCard(
-                          label: 'BEST AO5',
-                          value: data.summary.bestAo5.format(),
-                          valueColor: data.summary.bestAo5.isDnf
-                              ? AppTheme.duel
-                              : AppTheme.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ProfileStatCard(
-                          label: 'BEST AO12',
-                          value: data.summary.bestAo12.format(),
-                          valueColor: data.summary.bestAo12.isDnf
-                              ? AppTheme.duel
-                              : AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: AppTheme.space8),
-                      Expanded(
-                        child: _ProfileStatCard(
-                          label: 'MEAN',
-                          value: data.summary.mean.format(),
-                          valueColor: data.summary.mean.isDnf
-                              ? AppTheme.duel
-                              : AppTheme.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppTheme.space24),
-
-                  // 4. WCA Stats card (structured placeholder ready for linking)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: AppTheme.space4),
-                          child: Text(
-                            'WCA STATS',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.sectionLabelStyle,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppTheme.space8),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceRaised,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: AppTheme.borderStrong,
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              'SOON',
-                              style: AppTheme.monoDeltaStyle.copyWith(
-                                fontSize: 9.5,
-                                color: AppTheme.textMuted,
-                                letterSpacing: 0.7,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  GlassPanel(
-                    borderRadius: 18,
-                    child: Column(
+                  // 3. Personal Stats 2x2 grid (staggered entrance)
+                  _stagger(
+                    0,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: AppTheme.space4),
+                          child:
+                              Text('STATS', style: AppTheme.sectionLabelStyle),
+                        ),
+                        const SizedBox(height: AppTheme.space8),
                         Row(
                           children: [
                             Expanded(
-                              child: _WcaMetricCell(
-                                label: '3×3 SINGLE',
-                                value: '--',
+                              child: _ProfileStatCard(
+                                label: 'BEST SINGLE',
+                                value: data.summary.bestSingle.format(),
+                                valueColor: data.summary.bestSingle.isDnf
+                                    ? AppTheme.duel
+                                    : (!data.summary.bestSingle.isMissing
+                                        ? AppTheme.primary
+                                        : AppTheme.textPrimary),
+                                heroMint: !data.summary.bestSingle.isMissing &&
+                                    !data.summary.bestSingle.isDnf,
                               ),
                             ),
-                            Container(
-                              width: 1,
-                              height: 56,
-                              color: const Color(0x2E7D8D93),
-                            ),
+                            const SizedBox(width: AppTheme.space8),
                             Expanded(
-                              child: _WcaMetricCell(
-                                label: '3×3 AVG',
-                                value: '--',
-                              ),
-                            ),
-                            Container(
-                              width: 1,
-                              height: 56,
-                              color: const Color(0x2E7D8D93),
-                            ),
-                            Expanded(
-                              child: _WcaMetricCell(
-                                label: 'WORLD RANK',
-                                value: '--',
+                              child: _ProfileStatCard(
+                                label: 'BEST AO5',
+                                value: data.summary.bestAo5.format(),
+                                valueColor: data.summary.bestAo5.isDnf
+                                    ? AppTheme.duel
+                                    : AppTheme.textPrimary,
                               ),
                             ),
                           ],
                         ),
-                        Container(height: 1, color: const Color(0x2E7D8D93)),
-                        Material(
-                          color: const Color(0x1400E5A0),
-                          borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(18),
-                          ),
-                          child: InkWell(
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(18),
-                            ),
-                            onTap: () => _showWcaComingSoon(context),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppTheme.space16,
-                                vertical: AppTheme.space12 + 2,
+                        const SizedBox(height: AppTheme.space8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _ProfileStatCard(
+                                label: 'BEST AO12',
+                                value: data.summary.bestAo12.format(),
+                                valueColor: data.summary.bestAo12.isDnf
+                                    ? AppTheme.duel
+                                    : AppTheme.textPrimary,
                               ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const CornerCutIcon(
-                                    CornerCutIconType.link,
-                                    size: 17,
-                                    color: AppTheme.primary,
+                            ),
+                            const SizedBox(width: AppTheme.space8),
+                            Expanded(
+                              child: _ProfileStatCard(
+                                label: 'MEAN',
+                                value: data.summary.mean.format(),
+                                valueColor: data.summary.mean.isDnf
+                                    ? AppTheme.duel
+                                    : AppTheme.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    reduceMotion,
+                  ),
+                  const SizedBox(height: AppTheme.space24),
+
+                  // 4. WCA Stats card (staggered entrance)
+                  _stagger(
+                    1,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  left: AppTheme.space4,
+                                ),
+                                child: Text(
+                                  'WCA STATS',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.sectionLabelStyle,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppTheme.space8),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
                                   ),
-                                  const SizedBox(width: AppTheme.space8),
-                                  Flexible(
-                                    child: Text(
-                                      'Link WCA ID',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTheme.bodyStyle.copyWith(
-                                        fontSize: 14,
-                                        color: AppTheme.primary,
-                                      ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.surfaceRaised,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: AppTheme.borderStrong,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'SOON',
+                                    style: AppTheme.monoDeltaStyle.copyWith(
+                                      fontSize: 9.5,
+                                      color: AppTheme.textMuted,
+                                      letterSpacing: 0.7,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppTheme.space8),
+                        GlassPanel(
+                          borderRadius: 18,
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _WcaMetricCell(
+                                      label: '3×3 SINGLE',
+                                      value: '--',
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 56,
+                                    color: const Color(0x2E7D8D93),
+                                  ),
+                                  Expanded(
+                                    child: _WcaMetricCell(
+                                      label: '3×3 AVG',
+                                      value: '--',
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 56,
+                                    color: const Color(0x2E7D8D93),
+                                  ),
+                                  Expanded(
+                                    child: _WcaMetricCell(
+                                      label: 'WORLD RANK',
+                                      value: '--',
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
+                              Container(
+                                height: 1,
+                                color: const Color(0x2E7D8D93),
+                              ),
+                              Material(
+                                color: const Color(0x1400E5A0),
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(18),
+                                ),
+                                child: InkWell(
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(18),
+                                  ),
+                                  onTap: () => _showWcaComingSoon(context),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppTheme.space16,
+                                      vertical: AppTheme.space12 + 2,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const CornerCutIcon(
+                                          CornerCutIconType.link,
+                                          size: 17,
+                                          color: AppTheme.primary,
+                                        ),
+                                        const SizedBox(width: AppTheme.space8),
+                                        Flexible(
+                                          child: Text(
+                                            'Link WCA ID',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.bodyStyle.copyWith(
+                                              fontSize: 14,
+                                              color: AppTheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
+                    reduceMotion,
                   ),
                   const SizedBox(height: AppTheme.space24),
 
-                  // 5. Settings
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppTheme.space4),
-                    child: Text('SETTINGS', style: AppTheme.sectionLabelStyle),
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  GlassPanel(
-                    borderRadius: 18,
-                    child: SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppTheme.space16,
-                        vertical: AppTheme.space4,
-                      ),
-                      title: Text('Inspection', style: AppTheme.bodyStyle),
-                      subtitle: Text(
-                        '15-second WCA countdown before starting',
-                        style: AppTheme.labelStyle,
-                      ),
-                      value: data.inspectionEnabled,
-                      onChanged: (enabled) {
-                        ref
-                            .read(settingsRepositoryProvider)
-                            .setInspectionEnabled(enabled);
-                      },
+                  // 5. Settings (staggered entrance)
+                  _stagger(
+                    2,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: AppTheme.space4),
+                          child: Text(
+                            'SETTINGS',
+                            style: AppTheme.sectionLabelStyle,
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.space8),
+                        GlassPanel(
+                          borderRadius: 18,
+                          child: SwitchListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppTheme.space16,
+                              vertical: AppTheme.space4,
+                            ),
+                            title: Text('Inspection', style: AppTheme.bodyStyle),
+                            subtitle: Text(
+                              '15-second WCA countdown before starting',
+                              style: AppTheme.labelStyle,
+                            ),
+                            value: data.inspectionEnabled,
+                            onChanged: (enabled) {
+                              ref
+                                  .read(settingsRepositoryProvider)
+                                  .setInspectionEnabled(enabled);
+                            },
+                          ),
+                        ),
+                      ],
                     ),
+                    reduceMotion,
                   ),
                   const SizedBox(height: AppTheme.space32),
                 ],

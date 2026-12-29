@@ -17,20 +17,51 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (migrator, from, to) async {
           if (from < 2) {
-            await migrator.addColumn(solves, solves.comment);
+            await _addColumnIfMissing(migrator, solves, solves.comment);
           }
           if (from < 3) {
-            await migrator.addColumn(profiles, profiles.username);
-            await migrator.addColumn(profiles, profiles.bannerPath);
+            await _addColumnIfMissing(migrator, profiles, profiles.username);
+            await _addColumnIfMissing(migrator, profiles, profiles.bannerPath);
+          }
+          if (from < 4) {
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.lastStreakCelebratedDate,
+            );
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.lastStreakCelebratedCount,
+            );
           }
         },
       );
+
+  /// Idempotently adds [column] to [table] only if missing from `table_info`,
+  /// preventing `duplicate column name` crashes if an earlier upgrade was
+  /// interrupted before `PRAGMA user_version` advanced.
+  Future<void> _addColumnIfMissing(
+    Migrator migrator,
+    TableInfo<Table, Object?> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    final rows =
+        await customSelect('PRAGMA table_info("${table.actualTableName}")')
+            .get();
+    final existingColumns = {
+      for (final row in rows) row.read<String>('name'),
+    };
+    if (!existingColumns.contains(column.$name)) {
+      await migrator.addColumn(table, column);
+    }
+  }
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'cornercut_db');

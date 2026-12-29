@@ -184,6 +184,8 @@ void main() {
 
     expect(find.text('15'), findsOneWidget);
     expect(find.text('Touch and hold'), findsOneWidget);
+    // Swipe hint fades out cleanly over chromeExitDuration.
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('Swipe left for history'), findsNothing);
     expect(wakelock.enabled, isTrue);
 
@@ -212,10 +214,11 @@ void main() {
     await tester.pump();
     expect(feedback.startCount, 1);
 
-    // While running, show only the time (no hint, no scramble, no net, no stats)
+    // While running, digits update at 0 ms and chrome fades out over chromeExitDuration.
     clock.advance(const Duration(milliseconds: 4320));
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.text('4.32'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('Release'), findsNothing);
     expect(find.byType(ScrambleBanner), findsNothing);
     expect(find.byType(ScrambleNet), findsNothing);

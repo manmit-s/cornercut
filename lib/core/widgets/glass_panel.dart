@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:cornercut/core/theme/app_theme.dart';
@@ -61,37 +62,36 @@ class GlassPanel extends StatelessWidget {
       GlassTone.mint => (
           emphasized
               ? const [
-                  Color(0x99235B4A),
-                  Color(0x80102A22),
-                  Color(0x8C0B1C17),
+                  Color(0x9916332A),
+                  Color(0x880E1B18),
+                  Color(0x940A1211),
                 ]
               : const [
-                  Color(0x801E4A3C),
-                  Color(0x6E0F241E),
-                  Color(0x780B1915),
+                  Color(0x88132620),
+                  Color(0x780D1614),
+                  Color(0x820A100F),
                 ],
           emphasized
               ? const [
-                  Color(0xF0A6FFE2),
-                  Color(0xCC00E5A0),
-                  Color(0xB84CEEC0),
+                  Color(0xD98DECD2),
+                  Color(0x9900E5A0),
+                  Color(0x8036C9A2),
                 ]
               : const [
-                  Color(0xD97EF7D1),
-                  Color(0x9900E5A0),
-                  Color(0x7800B87A),
+                  Color(0xBF6FE2C2),
+                  Color(0x7300E5A0),
+                  Color(0x5C00B87A),
                 ],
-          const Color(0x3D9CFDE0),
+          const Color(0x289CFDE0),
           AppTheme.primary,
           [
             BoxShadow(
-              color: AppTheme.primary.withValues(alpha: emphasized ? 0.30 : 0.16),
-              blurRadius: emphasized ? 26 : 16,
-              spreadRadius: emphasized ? 0.5 : 0,
+              color: AppTheme.primary.withValues(alpha: emphasized ? 0.16 : 0.08),
+              blurRadius: emphasized ? 20 : 12,
             ),
             if (emphasized)
               BoxShadow(
-                color: AppTheme.primary.withValues(alpha: 0.14),
+                color: AppTheme.primary.withValues(alpha: 0.08),
                 blurRadius: 8,
                 offset: const Offset(0, 4),
               ),
@@ -99,29 +99,29 @@ class GlassPanel extends StatelessWidget {
         ),
       GlassTone.coral => (
           const [
-            Color(0x8C3D1D25),
-            Color(0x78231116),
-            Color(0x82170C10),
+            Color(0x88351921),
+            Color(0x781E0F13),
+            Color(0x85140A0E),
           ],
           [
-            Color(emphasized ? 0xD9FF9AAB : 0xA6FF7D93),
-            AppTheme.duel.withValues(alpha: emphasized ? 0.72 : 0.44),
-            AppTheme.duel.withValues(alpha: emphasized ? 0.52 : 0.30),
+            Color(emphasized ? 0xCCFF96A7 : 0x99FF7D93),
+            AppTheme.duel.withValues(alpha: emphasized ? 0.62 : 0.38),
+            AppTheme.duel.withValues(alpha: emphasized ? 0.44 : 0.25),
           ],
-          const Color(0x2EFF8EA2),
+          const Color(0x26FF8EA2),
           AppTheme.duel,
           [
             BoxShadow(
-              color: AppTheme.duel.withValues(alpha: emphasized ? 0.22 : 0.10),
-              blurRadius: emphasized ? 18 : 12,
+              color: AppTheme.duel.withValues(alpha: emphasized ? 0.18 : 0.08),
+              blurRadius: emphasized ? 16 : 10,
             ),
           ],
         ),
       GlassTone.amber => (
           const [
-            Color(0x85382B13),
-            Color(0x73211A0D),
-            Color(0x7D16120B),
+            Color(0x82302511),
+            Color(0x731C160B),
+            Color(0x7D130F0A),
           ],
           [
             Color(emphasized ? 0xD9FFE082 : 0xA6F7CE4E),
@@ -418,8 +418,9 @@ class _BeveledGlassBorderPainter extends CustomPainter {
   }
 }
 
-/// Circular frosted-glass icon button matching Profile's floating Back control.
-class GlassIconButton extends StatelessWidget {
+/// Circular frosted-glass icon button matching Profile's floating Back control,
+/// with a crisp tactile micro-press dip.
+class GlassIconButton extends StatefulWidget {
   final CornerCutIconType icon;
   final String tooltip;
   final VoidCallback onPressed;
@@ -442,38 +443,62 @@ class GlassIconButton extends StatelessWidget {
   });
 
   @override
+  State<GlassIconButton> createState() => _GlassIconButtonState();
+}
+
+class _GlassIconButtonState extends State<GlassIconButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final resolvedColor = color ??
-        (tone == GlassTone.mint ? AppTheme.primary : AppTheme.textPrimary);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final resolvedColor = widget.color ??
+        (widget.tone == GlassTone.mint
+            ? AppTheme.primary
+            : AppTheme.textPrimary);
 
     return Tooltip(
-      message: tooltip,
+      message: widget.tooltip,
       child: Semantics(
         button: true,
-        label: tooltip,
+        label: widget.tooltip,
         excludeSemantics: true,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: visualSize < 42 ? 42 : visualSize + 4,
-              height: AppTheme.minTouchTarget,
-              child: Center(
-                child: GlassPanel(
-                  borderRadius: 999,
-                  tone: tone,
-                  emphasized: emphasized,
-                  diagonalSheen: false,
-                  width: visualSize,
-                  height: visualSize,
-                  child: Center(
-                    child: CornerCutIcon(
-                      icon,
-                      size: iconSize,
-                      color: resolvedColor,
+        child: AnimatedScale(
+          scale: reduceMotion ? 1.0 : (_pressed ? 0.88 : 1.0),
+          duration: Duration(milliseconds: _pressed ? 75 : 150),
+          curve: AppTheme.motionSnap,
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: widget.onPressed,
+              onTapDown: (_) => _setPressed(true),
+              onTapUp: (_) => _setPressed(false),
+              onTapCancel: () => _setPressed(false),
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: widget.visualSize < 42 ? 42 : widget.visualSize + 4,
+                height: AppTheme.minTouchTarget,
+                child: Center(
+                  child: GlassPanel(
+                    borderRadius: 999,
+                    tone: widget.tone,
+                    emphasized: widget.emphasized,
+                    diagonalSheen: false,
+                    width: widget.visualSize,
+                    height: widget.visualSize,
+                    child: Center(
+                      child: CornerCutIcon(
+                        widget.icon,
+                        size: widget.iconSize,
+                        color: resolvedColor,
+                      ),
                     ),
                   ),
                 ),
@@ -545,12 +570,17 @@ InputDecoration glassInputDecoration({
 
 /// Smoked-obsidian ambient backdrop with emerald (and optional coral) mist blooms
 /// designed to shine visibly through translucent [GlassPanel] cards.
-class AmbientBackdrop extends StatelessWidget {
+///
+/// When [ambientPulse] is enabled (Home / Profile), the mist blooms drift slowly
+/// on an `18 s` cycle to keep the dark glass quietly alive while honoring
+/// reduced-motion settings.
+class AmbientBackdrop extends StatefulWidget {
   final Widget child;
   final bool timerCenterGlow;
   final bool topLeftMist;
   final bool topRightMist;
   final bool bottomCoralMist;
+  final bool ambientPulse;
 
   const AmbientBackdrop({
     super.key,
@@ -559,84 +589,205 @@ class AmbientBackdrop extends StatelessWidget {
     this.topLeftMist = false,
     this.topRightMist = false,
     this.bottomCoralMist = false,
+    this.ambientPulse = false,
+  });
+
+  @override
+  State<AmbientBackdrop> createState() => _AmbientBackdropState();
+}
+
+class _AmbientBackdropState extends State<AmbientBackdrop>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _driftController;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ambientPulse) {
+      _driftController = AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 9),
+      );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncController();
+  }
+
+  @override
+  void didUpdateWidget(covariant AmbientBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ambientPulse && _driftController == null) {
+      _driftController = AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 9),
+      );
+    }
+    _syncController();
+  }
+
+  void _syncController() {
+    final controller = _driftController;
+    if (controller == null) {
+      return;
+    }
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (widget.ambientPulse && !reduceMotion) {
+      if (!controller.isAnimating) {
+        controller.repeat();
+      }
+    } else {
+      controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _driftController?.dispose();
+    super.dispose();
+  }
+
+  Widget _buildMistLayers(double phase) {
+    final tau = phase * math.pi * 2;
+    final dx = math.sin(tau) * 0.18;
+    final dy = math.cos(tau) * 0.14;
+    final breath = 1.0 + math.sin(tau) * 0.12;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0xFF0A0C0E)),
+        if (widget.topLeftMist)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(-0.78 + dx, -0.82 + dy),
+                  radius: 1.02 * breath,
+                  colors: const [
+                    Color(0x1400E5A0),
+                    Color(0x0813201C),
+                    Color(0x000A0C0E),
+                  ],
+                  stops: const [0.0, 0.46, 1.0],
+                ),
+              ),
+            ),
+          ),
+        if (widget.topRightMist)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0.92 - dx, -0.85 + dy),
+                  radius: 0.92 * breath,
+                  colors: const [
+                    Color(0x1500E5A0),
+                    Color(0x0813201C),
+                    Color(0x000A0C0E),
+                  ],
+                  stops: const [0.0, 0.46, 1.0],
+                ),
+              ),
+            ),
+          ),
+        if (widget.timerCenterGlow)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(dx * 0.75, 0.02 - dy * 0.75),
+                  radius: 0.88 * breath,
+                  colors: const [
+                    Color(0x1200E5A0),
+                    Color(0x07121E1A),
+                    Color(0x000A0C0E),
+                  ],
+                  stops: const [0.0, 0.48, 1.0],
+                ),
+              ),
+            ),
+          ),
+        if (widget.bottomCoralMist)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(-0.65 - dx, 0.92 - dy * 0.65),
+                  radius: 0.76 * (2.0 - breath),
+                  colors: const [
+                    Color(0x2FFF4D6A),
+                    Color(0x112B141A),
+                    Color(0x000A0C0E),
+                  ],
+                  stops: const [0.0, 0.48, 1.0],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _driftController;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (controller != null && widget.ambientPulse && !reduceMotion)
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: controller,
+              builder: (context, _) => _buildMistLayers(controller.value),
+            ),
+          )
+        else
+          _buildMistLayers(0.0),
+        widget.child,
+      ],
+    );
+  }
+}
+
+/// Static refined electric-mint rim ring around an avatar.
+class AvatarHaloRing extends StatelessWidget {
+  final Widget child;
+  final double padding;
+
+  const AvatarHaloRing({
+    super.key,
+    required this.child,
+    this.padding = 2.5,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: Color(0xFF0A0D0E)),
-        if (topLeftMist)
-          const IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(-0.78, -0.82),
-                  radius: 1.05,
-                  colors: [
-                    Color(0x2E00E5A0),
-                    Color(0x12162A24),
-                    Color(0x000A0D0E),
-                  ],
-                  stops: [0.0, 0.44, 1.0],
-                ),
-              ),
-            ),
+    return Container(
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xB88CE6CC),
+            Color(0xD900C98E),
+            Color(0x88009966),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primary.withValues(alpha: 0.16),
+            blurRadius: 12,
           ),
-        if (topRightMist)
-          const IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0.92, -0.85),
-                  radius: 0.92,
-                  colors: [
-                    Color(0x3000E5A0),
-                    Color(0x12152621),
-                    Color(0x000A0D0E),
-                  ],
-                  stops: [0.0, 0.45, 1.0],
-                ),
-              ),
-            ),
-          ),
-        if (timerCenterGlow)
-          const IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0.0, 0.02),
-                  radius: 0.88,
-                  colors: [
-                    Color(0x2E00E5A0),
-                    Color(0x14152822),
-                    Color(0x000A0D0E),
-                  ],
-                  stops: [0.0, 0.46, 1.0],
-                ),
-              ),
-            ),
-          ),
-        if (bottomCoralMist)
-          const IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(-0.65, 0.92),
-                  radius: 0.72,
-                  colors: [
-                    Color(0x26FF4D6A),
-                    Color(0x0D2B141A),
-                    Color(0x000A0D0E),
-                  ],
-                  stops: [0.0, 0.45, 1.0],
-                ),
-              ),
-            ),
-          ),
-        child,
-      ],
+        ],
+      ),
+      child: child,
     );
   }
 }

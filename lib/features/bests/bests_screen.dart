@@ -6,6 +6,7 @@ import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/features/bests/bests_providers.dart';
+import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -509,30 +510,63 @@ class _BestSingleHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isNumeric = !record.stat.isMissing && !record.stat.isDnf;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 1100),
+      curve: AppTheme.motionEaseOut,
+      builder: (context, progress, child) {
+        final sheen =
+            (isNumeric && !reduceMotion && progress > 0.16 && progress < 1.0)
+                ? ((progress - 0.16) / 0.84).clamp(0.0, 1.0)
+                : 0.0;
+        final enterOpacity = (progress / 0.32).clamp(0.0, 1.0);
+        final enterY = (1.0 - enterOpacity) * 18.0;
+        return Opacity(
+          opacity: enterOpacity,
+          child: Transform.translate(
+            offset: Offset(0, enterY),
+            child: Stack(
+              children: [
+                child!,
+                if (sheen > 0.0 && sheen < 1.0)
+                  Positioned.fill(
+                    child: MetallicSheenOverlay(
+                      progress: sheen,
+                      borderRadius: 20,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
-        child: GlassPanel(
-          borderRadius: 20,
-          tone: isNumeric ? GlassTone.mint : GlassTone.neutral,
-          emphasized: isNumeric,
-          topBottomGlow: isNumeric,
-          blur: true,
-          padding: const EdgeInsets.all(AppTheme.screenPadding),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'BEST SINGLE',
-                      style: AppTheme.sectionLabelStyle.copyWith(
-                        fontSize: 10.5,
-                        color: isNumeric
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: GlassPanel(
+            borderRadius: 20,
+            tone: isNumeric ? GlassTone.mint : GlassTone.neutral,
+            emphasized: isNumeric,
+            topBottomGlow: isNumeric,
+            blur: true,
+            padding: const EdgeInsets.all(AppTheme.screenPadding),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'BEST SINGLE',
+                        style: AppTheme.sectionLabelStyle.copyWith(
+                          fontSize: 10.5,
+                          color: isNumeric
                             ? AppTheme.textPrimary.withValues(alpha: 0.72)
                             : AppTheme.textTertiary,
                       ),
@@ -598,6 +632,7 @@ class _BestSingleHeroCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -861,8 +896,22 @@ class _DistributionCard extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: buckets[i].fraction.clamp(0.05, 1.0),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: MediaQuery.disableAnimationsOf(context)
+                              ? buckets[i].fraction.clamp(0.05, 1.0)
+                              : 0.0,
+                          end: buckets[i].fraction.clamp(0.05, 1.0),
+                        ),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : Duration(milliseconds: 640 + i * 75),
+                        curve: AppTheme.motionEaseOut,
+                        builder: (context, animatedFactor, child) =>
+                            FractionallySizedBox(
+                          widthFactor: animatedFactor.clamp(0.0, 1.0),
+                          child: child,
+                        ),
                         child: Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(999),
@@ -1096,24 +1145,42 @@ class _CleanRateCard extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: total == 0
                 ? null
-                : Row(
-                    children: [
-                      if (stats.okCount > 0)
-                        Expanded(
-                          flex: stats.okCount,
-                          child: Container(color: AppTheme.primary),
-                        ),
-                      if (stats.plus2Count > 0)
-                        Expanded(
-                          flex: stats.plus2Count,
-                          child: Container(color: AppTheme.inspection),
-                        ),
-                      if (stats.dnfCount > 0)
-                        Expanded(
-                          flex: stats.dnfCount,
-                          child: Container(color: AppTheme.duel),
-                        ),
-                    ],
+                : TweenAnimationBuilder<double>(
+                    tween: Tween<double>(
+                      begin:
+                          MediaQuery.disableAnimationsOf(context) ? 1.0 : 0.0,
+                      end: 1.0,
+                    ),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 740),
+                    curve: AppTheme.motionEaseOut,
+                    builder: (context, factor, child) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: factor.clamp(0.0, 1.0),
+                        child: child,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        if (stats.okCount > 0)
+                          Expanded(
+                            flex: stats.okCount,
+                            child: Container(color: AppTheme.primary),
+                          ),
+                        if (stats.plus2Count > 0)
+                          Expanded(
+                            flex: stats.plus2Count,
+                            child: Container(color: AppTheme.inspection),
+                          ),
+                        if (stats.dnfCount > 0)
+                          Expanded(
+                            flex: stats.dnfCount,
+                            child: Container(color: AppTheme.duel),
+                          ),
+                      ],
+                    ),
                   ),
           ),
         ],
