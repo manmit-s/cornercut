@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chronospin/core/theme/app_theme.dart';
 import 'package:chronospin/core/widgets/cornercut_icons.dart';
+import 'package:chronospin/core/widgets/glass_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Semantic color tone for [CornerCutToast].
@@ -177,21 +178,21 @@ class _CornerCutToastWidgetState extends State<_CornerCutToastWidget>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    final (Color accent, Color wash, CornerCutIconType fallbackIcon) =
+    final (Color accent, GlassTone glassTone, CornerCutIconType fallbackIcon) =
         switch (widget.tone) {
       CornerCutToastTone.info => (
           AppTheme.primary,
-          AppTheme.mintWash,
+          GlassTone.mint,
           CornerCutIconType.info,
         ),
       CornerCutToastTone.warning => (
           AppTheme.inspection,
-          AppTheme.inspectWash,
+          GlassTone.amber,
           CornerCutIconType.warning,
         ),
       CornerCutToastTone.danger => (
           AppTheme.duel,
-          AppTheme.coralWash,
+          GlassTone.coral,
           CornerCutIconType.delete,
         ),
     };
@@ -213,24 +214,12 @@ class _CornerCutToastWidgetState extends State<_CornerCutToastWidget>
             _dismissTimer?.cancel();
             widget.onRemoved();
           },
-          child: Container(
+          child: GlassPanel(
+            borderRadius: 16,
+            tone: glassTone,
+            emphasized: true,
+            blur: true,
             constraints: const BoxConstraints(maxWidth: 460),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceRaised,
-              borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-              border: Border.all(
-                color: accent.withValues(alpha: 0.4),
-                width: 1,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x660B0C0F),
-                  blurRadius: 18,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -243,18 +232,12 @@ class _CornerCutToastWidgetState extends State<_CornerCutToastWidget>
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: wash,
-                          borderRadius:
-                              BorderRadius.circular(AppTheme.chipRadius),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.35),
-                            width: 1,
-                          ),
-                        ),
+                      GlassPanel(
+                        borderRadius: 9,
+                        tone: glassTone,
+                        diagonalSheen: false,
+                        width: 30,
+                        height: 30,
                         child: Center(
                           child: CornerCutIcon(
                             widget.icon ?? fallbackIcon,
