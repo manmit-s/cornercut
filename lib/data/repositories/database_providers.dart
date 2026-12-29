@@ -1,3 +1,4 @@
+import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/profile.dart';
@@ -26,14 +27,32 @@ final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return SettingsRepository(ref.watch(appDatabaseProvider));
 });
 
+final settingsStreamProvider = StreamProvider<AppSettings>((ref) {
+  return ref.watch(settingsRepositoryProvider).watchSettings();
+});
+
+/// Currently selected WCA puzzle event, persisted in [Settings.activeEvent].
+final activeEventProvider = Provider<WcaEvent>((ref) {
+  final settings = ref.watch(settingsStreamProvider).value;
+  return WcaEvent.fromId(settings?.activeEvent);
+});
+
+/// Active (non-deleted) solves scoped strictly to [activeEventProvider].
 final activeSolvesStreamProvider = StreamProvider<List<Solve>>((ref) {
-  return ref.watch(solveRepositoryProvider).watchActiveSolves();
+  final event = ref.watch(activeEventProvider);
+  return ref.watch(solveRepositoryProvider).watchActiveSolves(event: event.id);
+});
+
+/// Active (non-deleted) solves across **all** events (used for Home Daily Focus & Streak).
+final allActiveSolvesStreamProvider = StreamProvider<List<Solve>>((ref) {
+  return ref.watch(solveRepositoryProvider).watchAllActiveSolves();
+});
+
+/// Live count of active solves per WCA event ID.
+final eventCountsStreamProvider = StreamProvider<Map<String, int>>((ref) {
+  return ref.watch(solveRepositoryProvider).watchEventCounts();
 });
 
 final profileStreamProvider = StreamProvider<Profile>((ref) {
   return ref.watch(profileRepositoryProvider).watchProfile();
-});
-
-final settingsStreamProvider = StreamProvider<AppSettings>((ref) {
-  return ref.watch(settingsRepositoryProvider).watchSettings();
 });

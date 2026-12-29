@@ -11,6 +11,40 @@ class SolveRepository {
 
   SolveRepository(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
 
+  /// Watches all non-deleted solves across **all** events, ordered newest first.
+  Stream<List<Solve>> watchAllActiveSolves() {
+    final query = (_db.select(_db.solves)
+          ..where((t) => t.deletedAt.isNull())
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ]));
+    return query.watch().map((rows) => rows.map(_fromRow).toList());
+  }
+
+  /// Fetches all non-deleted solves across **all** events, ordered newest first.
+  Future<List<Solve>> getAllActiveSolves() async {
+    final rows = await (_db.select(_db.solves)
+          ..where((t) => t.deletedAt.isNull())
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ]))
+        .get();
+    return rows.map(_fromRow).toList();
+  }
+
+  /// Watches active solve counts grouped by WCA event ID (e.g. `{'333': 185, '444': 12}`).
+  Stream<Map<String, int>> watchEventCounts() {
+    return watchAllActiveSolves().map((solves) {
+      final counts = <String, int>{};
+      for (final solve in solves) {
+        counts[solve.event] = (counts[solve.event] ?? 0) + 1;
+      }
+      return counts;
+    });
+  }
+
   /// Watches all non-deleted solves for [event], ordered newest first.
   Stream<List<Solve>> watchActiveSolves({String event = '333'}) {
     final query = (_db.select(_db.solves)
