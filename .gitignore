@@ -47,3 +47,10 @@ app.*.map.json
 
 # Environment variables
 .env
+
+#Temp Assets
+store-assets-v2
+store-assets-v3
+assets/in-app-screenshots
+assets/references
+assets/ui-mockups
