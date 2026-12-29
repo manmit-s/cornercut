@@ -37,6 +37,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   late final AnimationController _entranceController;
   int? _pendingStreakSplash;
   bool _splashInFlight = false;
+  bool _splashCallbackQueued = false;
+  String? _sessionCelebratedKey;
 
   @override
   void initState() {
@@ -65,11 +67,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _maybeTriggerStreakSplash(HomeViewData data, AppSettings settings) {
-    if (_splashInFlight || _pendingStreakSplash != null) {
+    if (_splashInFlight ||
+        _splashCallbackQueued ||
+        _pendingStreakSplash != null) {
+      return;
+    }
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!isCurrentRoute) {
       return;
     }
     final now = ref.read(homeNowProvider)();
     final todayKey = localDateKey(now);
+    final attemptKey = '$todayKey#${data.streakDays}';
+    if (_sessionCelebratedKey == attemptKey) {
+      return;
+    }
     final shouldShow = shouldCelebrateStreak(
       streakDays: data.streakDays,
       todaySolves: data.todaySolves,
@@ -80,15 +92,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!shouldShow) {
       return;
     }
-    _splashInFlight = true;
+    _splashCallbackQueued = true;
+    final streakToShow = data.streakDays;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _splashCallbackQueued = false;
       if (!mounted) {
         return;
       }
-      setState(() => _pendingStreakSplash = data.streakDays);
-      ref
-          .read(settingsRepositoryProvider)
-          .markStreakCelebrated(todayKey, data.streakDays);
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
+      if (_splashInFlight || _pendingStreakSplash != null) {
+        return;
+      }
+      _splashInFlight = true;
+      _sessionCelebratedKey = attemptKey;
+      setState(() => _pendingStreakSplash = streakToShow);
+      unawaited(
+        ref
+            .read(settingsRepositoryProvider)
+            .markStreakCelebrated(todayKey, streakToShow)
+            .catchError((_) {}),
+      );
     });
   }
 
@@ -160,7 +185,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final data = ref.watch(homeViewDataProvider);
     final solvesReady = ref.watch(allActiveSolvesStreamProvider).hasValue;
     final settingsAsync = ref.watch(settingsStreamProvider);
-    if (solvesReady && settingsAsync.hasValue) {
+    // Subscribing to ModalRoute ensures Home rebuilds immediately when popped back into view.
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    if (isCurrentRoute && solvesReady && settingsAsync.hasValue) {
       _maybeTriggerStreakSplash(data, settingsAsync.requireValue);
     }
     final now = ref.watch(homeNowProvider)().toLocal();
