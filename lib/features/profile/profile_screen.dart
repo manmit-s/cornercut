@@ -105,10 +105,12 @@ class ProfileScreen extends ConsumerWidget {
                   Positioned(
                     top: topInset + AppTheme.space8,
                     left: AppTheme.space12,
-                    child: _OverlayIconButton(
+                    child: GlassIconButton(
                       icon: CornerCutIconType.arrowBack,
                       tooltip: 'Back',
-                      onTap: () => Navigator.of(context).maybePop(),
+                      visualSize: 42,
+                      iconSize: 20,
+                      onPressed: () => Navigator.of(context).maybePop(),
                     ),
                   ),
 
@@ -555,32 +557,6 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
         ),
-      ),
-    );
-  }
-}
-
-class _OverlayIconButton extends StatelessWidget {
-  final CornerCutIconType icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _OverlayIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassPanel(
-      borderRadius: 999,
-      width: AppTheme.minTouchTarget,
-      height: AppTheme.minTouchTarget,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        icon: CornerCutIcon(icon, color: AppTheme.textPrimary, size: 20),
       ),
     );
   }

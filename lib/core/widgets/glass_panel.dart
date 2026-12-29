@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Semantic surface tone for [GlassPanel].
@@ -414,6 +415,74 @@ class _BeveledGlassBorderPainter extends CustomPainter {
         oldDelegate.innerBevelColor != innerBevelColor ||
         oldDelegate.rimGlowColor != rimGlowColor ||
         oldDelegate.outerColors != outerColors;
+  }
+}
+
+/// Circular frosted-glass icon button matching Profile's floating Back control.
+class GlassIconButton extends StatelessWidget {
+  final CornerCutIconType icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final double visualSize;
+  final double iconSize;
+  final Color? color;
+  final GlassTone tone;
+  final bool emphasized;
+
+  const GlassIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.visualSize = 40,
+    this.iconSize = 18,
+    this.color,
+    this.tone = GlassTone.neutral,
+    this.emphasized = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedColor = color ??
+        (tone == GlassTone.mint ? AppTheme.primary : AppTheme.textPrimary);
+
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: visualSize < 42 ? 42 : visualSize + 4,
+              height: AppTheme.minTouchTarget,
+              child: Center(
+                child: GlassPanel(
+                  borderRadius: 999,
+                  tone: tone,
+                  emphasized: emphasized,
+                  diagonalSheen: false,
+                  width: visualSize,
+                  height: visualSize,
+                  child: Center(
+                    child: CornerCutIcon(
+                      icon,
+                      size: iconSize,
+                      color: resolvedColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

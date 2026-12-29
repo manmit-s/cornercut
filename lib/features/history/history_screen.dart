@@ -205,100 +205,112 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           appBar: _selectionMode
               ? AppBar(
                   backgroundColor: Colors.transparent,
-                leading: IconButton(
-                  tooltip: 'Cancel selection',
-                  onPressed: _exitSelectionMode,
-                  icon: const CornerCutIcon(
-                    CornerCutIconType.close,
-                    size: 18,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                title: Text('${_selectedIds.length} selected'),
-                actions: [
-                  IconButton(
-                    tooltip: allVisibleSelected ? 'Deselect all' : 'Select all',
-                    onPressed: () => _toggleSelectAll(data.filteredSolves),
-                    icon: CornerCutIcon(
-                      allVisibleSelected
-                          ? CornerCutIconType.deselect
-                          : CornerCutIconType.selectAll,
-                      size: 20,
-                      color: allVisibleSelected
-                          ? AppTheme.primary
-                          : AppTheme.textMuted,
+                  leadingWidth: 58,
+                  titleSpacing: 6,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: GlassIconButton(
+                      icon: CornerCutIconType.close,
+                      tooltip: 'Cancel selection',
+                      visualSize: 38,
+                      iconSize: 17,
+                      onPressed: _exitSelectionMode,
                     ),
                   ),
-                ],
-              )
-              : AppBar(
-                  backgroundColor: Colors.transparent,
-                  title: const Text('History'),
-                actions: [
-                  if (data.filteredSolves.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Select solves',
-                      onPressed: _enterSelectionMode,
-                      icon: const CornerCutIcon(
-                        CornerCutIconType.checklist,
-                        size: 20,
-                        color: AppTheme.textMuted,
+                  title: Text('${_selectedIds.length} selected'),
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: GlassIconButton(
+                        icon: allVisibleSelected
+                            ? CornerCutIconType.deselect
+                            : CornerCutIconType.selectAll,
+                        tooltip:
+                            allVisibleSelected ? 'Deselect all' : 'Select all',
+                        visualSize: 36,
+                        iconSize: 17,
+                        tone: allVisibleSelected
+                            ? GlassTone.mint
+                            : GlassTone.neutral,
+                        color: allVisibleSelected
+                            ? AppTheme.primary
+                            : AppTheme.textMuted,
+                        onPressed: () => _toggleSelectAll(data.filteredSolves),
                       ),
                     ),
-                  IconButton(
-                    tooltip: filterState.sort == HistorySort.newest
-                        ? 'Sort by fastest'
-                        : 'Sort by newest',
-                    onPressed: filterController.toggleSort,
-                    icon: CornerCutIcon(
-                      filterState.sort == HistorySort.newest
+                  ],
+                )
+              : AppBar(
+                  backgroundColor: Colors.transparent,
+                  leadingWidth: 58,
+                  titleSpacing: 6,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: GlassIconButton(
+                      icon: CornerCutIconType.arrowBack,
+                      tooltip: 'Back',
+                      visualSize: 38,
+                      iconSize: 18,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                  title: const Text('History'),
+                  actions: [
+                    if (data.filteredSolves.isNotEmpty)
+                      GlassIconButton(
+                        icon: CornerCutIconType.checklist,
+                        tooltip: 'Select solves',
+                        visualSize: 36,
+                        iconSize: 17,
+                        color: AppTheme.textMuted,
+                        onPressed: _enterSelectionMode,
+                      ),
+                    GlassIconButton(
+                      icon: filterState.sort == HistorySort.newest
                           ? CornerCutIconType.clock
                           : CornerCutIconType.speed,
-                      size: 20,
+                      tooltip: filterState.sort == HistorySort.newest
+                          ? 'Sort by fastest'
+                          : 'Sort by newest',
+                      visualSize: 36,
+                      iconSize: 17,
+                      tone: filterState.sort == HistorySort.fastest
+                          ? GlassTone.mint
+                          : GlassTone.neutral,
                       color: filterState.sort == HistorySort.fastest
                           ? AppTheme.primary
                           : AppTheme.textMuted,
+                      onPressed: filterController.toggleSort,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: filterState.viewMode == HistoryViewMode.grid
-                        ? 'List view'
-                        : 'Grid view',
-                    onPressed: filterController.toggleViewMode,
-                    icon: CornerCutIcon(
-                      filterState.viewMode == HistoryViewMode.grid
+                    GlassIconButton(
+                      icon: filterState.viewMode == HistoryViewMode.grid
                           ? CornerCutIconType.listView
                           : CornerCutIconType.gridView,
-                      size: 20,
+                      tooltip: filterState.viewMode == HistoryViewMode.grid
+                          ? 'List view'
+                          : 'Grid view',
+                      visualSize: 36,
+                      iconSize: 17,
                       color: AppTheme.textMuted,
+                      onPressed: filterController.toggleViewMode,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Start timer',
-                    onPressed: () {
-                      Navigator.of(context)
-                          .push(buildAppRoute(const TimerScreen()));
-                    },
-                    icon: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.primary.withValues(alpha: 0.28),
-                            blurRadius: 14,
-                          ),
-                        ],
-                      ),
-                      child: const CornerCutIcon(
-                        CornerCutIconType.timer,
-                        size: 21,
-                        color: AppTheme.primary,
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GlassIconButton(
+                        icon: CornerCutIconType.timer,
+                        tooltip: 'Start timer',
+                        visualSize: 36,
+                        iconSize: 18,
+                        tone: GlassTone.mint,
+                        emphasized: true,
+                        onPressed: () {
+                          Navigator.of(context)
+                              .push(buildAppRoute(const TimerScreen()));
+                        },
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
         bottomNavigationBar: _selectionMode
             ? SafeArea(
                 child: Container(

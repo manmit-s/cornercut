@@ -91,14 +91,13 @@ class BestsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  IconButton(
+                  GlassIconButton(
+                    icon: CornerCutIconType.close,
                     tooltip: 'Close',
+                    visualSize: 36,
+                    iconSize: 16,
+                    color: AppTheme.textMuted,
                     onPressed: () => Navigator.of(dialogContext).pop(),
-                    icon: const CornerCutIcon(
-                      CornerCutIconType.close,
-                      color: AppTheme.textMuted,
-                      size: 18,
-                    ),
                   ),
                 ],
               ),
@@ -179,6 +178,18 @@ class BestsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
+          leadingWidth: 58,
+          titleSpacing: 6,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: GlassIconButton(
+              icon: CornerCutIconType.arrowBack,
+              tooltip: 'Back',
+              visualSize: 38,
+              iconSize: 18,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
           title: const Text('Bests'),
           actions: [
             Padding(

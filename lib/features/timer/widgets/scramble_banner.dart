@@ -388,14 +388,13 @@ class _EnlargedScrambleNetDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('SCRAMBLE NET', style: AppTheme.sectionLabelStyle),
-                IconButton(
+                GlassIconButton(
+                  icon: CornerCutIconType.close,
                   tooltip: 'Close',
+                  visualSize: 36,
+                  iconSize: 16,
+                  color: AppTheme.textMuted,
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const CornerCutIcon(
-                    CornerCutIconType.close,
-                    color: AppTheme.textMuted,
-                    size: 18,
-                  ),
                 ),
               ],
             ),
@@ -465,14 +464,13 @@ class _EnlargedScrambleTextDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('SCRAMBLE', style: AppTheme.sectionLabelStyle),
-                IconButton(
+                GlassIconButton(
+                  icon: CornerCutIconType.close,
                   tooltip: 'Close',
+                  visualSize: 36,
+                  iconSize: 16,
+                  color: AppTheme.textMuted,
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const CornerCutIcon(
-                    CornerCutIconType.close,
-                    color: AppTheme.textMuted,
-                    size: 18,
-                  ),
                 ),
               ],
             ),
