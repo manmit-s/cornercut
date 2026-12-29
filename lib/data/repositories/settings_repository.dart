@@ -33,6 +33,20 @@ class SettingsRepository {
         .write(SettingsCompanion(inspectionEnabled: Value(enabled)));
   }
 
+  /// Records that the daily streak ignition splash was shown for [localDate]
+  /// (`YYYY-MM-DD`) at [streakCount].
+  Future<void> markStreakCelebrated(String localDate, int streakCount) async {
+    await _ensureSettingsRow();
+    await (_db.update(_db.settings)
+          ..where((t) => t.id.equals(_settingsRowId)))
+        .write(
+      SettingsCompanion(
+        lastStreakCelebratedDate: Value(localDate),
+        lastStreakCelebratedCount: Value(streakCount),
+      ),
+    );
+  }
+
   Future<SettingsRow> _ensureSettingsRow() async {
     final existing = await (_db.select(_db.settings)
           ..where((t) => t.id.equals(_settingsRowId)))
@@ -53,6 +67,10 @@ class SettingsRepository {
   }
 
   static AppSettings _fromRow(SettingsRow row) {
-    return AppSettings(inspectionEnabled: row.inspectionEnabled);
+    return AppSettings(
+      inspectionEnabled: row.inspectionEnabled,
+      lastStreakCelebratedDate: row.lastStreakCelebratedDate,
+      lastStreakCelebratedCount: row.lastStreakCelebratedCount,
+    );
   }
 }

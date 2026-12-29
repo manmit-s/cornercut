@@ -6,6 +6,9 @@ class Settings extends Table {
   IntColumn get id => integer()();
   BoolColumn get inspectionEnabled =>
       boolean().withDefault(const Constant(true))();
+  TextColumn get lastStreakCelebratedDate => text().nullable()();
+  IntColumn get lastStreakCelebratedCount =>
+      integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};

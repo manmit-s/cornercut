@@ -965,8 +965,36 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _lastStreakCelebratedDateMeta =
+      const VerificationMeta('lastStreakCelebratedDate');
   @override
-  List<GeneratedColumn> get $columns => [id, inspectionEnabled];
+  late final GeneratedColumn<String> lastStreakCelebratedDate =
+      GeneratedColumn<String>(
+        'last_streak_celebrated_date',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastStreakCelebratedCountMeta =
+      const VerificationMeta('lastStreakCelebratedCount');
+  @override
+  late final GeneratedColumn<int> lastStreakCelebratedCount =
+      GeneratedColumn<int>(
+        'last_streak_celebrated_count',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    inspectionEnabled,
+    lastStreakCelebratedDate,
+    lastStreakCelebratedCount,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -991,6 +1019,24 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('last_streak_celebrated_date')) {
+      context.handle(
+        _lastStreakCelebratedDateMeta,
+        lastStreakCelebratedDate.isAcceptableOrUnknown(
+          data['last_streak_celebrated_date']!,
+          _lastStreakCelebratedDateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_streak_celebrated_count')) {
+      context.handle(
+        _lastStreakCelebratedCountMeta,
+        lastStreakCelebratedCount.isAcceptableOrUnknown(
+          data['last_streak_celebrated_count']!,
+          _lastStreakCelebratedCountMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1008,6 +1054,14 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}inspection_enabled'],
       )!,
+      lastStreakCelebratedDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_streak_celebrated_date'],
+      ),
+      lastStreakCelebratedCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_streak_celebrated_count'],
+      )!,
     );
   }
 
@@ -1020,12 +1074,27 @@ class $SettingsTable extends Settings
 class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int id;
   final bool inspectionEnabled;
-  const SettingsRow({required this.id, required this.inspectionEnabled});
+  final String? lastStreakCelebratedDate;
+  final int lastStreakCelebratedCount;
+  const SettingsRow({
+    required this.id,
+    required this.inspectionEnabled,
+    this.lastStreakCelebratedDate,
+    required this.lastStreakCelebratedCount,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['inspection_enabled'] = Variable<bool>(inspectionEnabled);
+    if (!nullToAbsent || lastStreakCelebratedDate != null) {
+      map['last_streak_celebrated_date'] = Variable<String>(
+        lastStreakCelebratedDate,
+      );
+    }
+    map['last_streak_celebrated_count'] = Variable<int>(
+      lastStreakCelebratedCount,
+    );
     return map;
   }
 
@@ -1033,6 +1102,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsCompanion(
       id: Value(id),
       inspectionEnabled: Value(inspectionEnabled),
+      lastStreakCelebratedDate: lastStreakCelebratedDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastStreakCelebratedDate),
+      lastStreakCelebratedCount: Value(lastStreakCelebratedCount),
     );
   }
 
@@ -1044,6 +1117,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsRow(
       id: serializer.fromJson<int>(json['id']),
       inspectionEnabled: serializer.fromJson<bool>(json['inspectionEnabled']),
+      lastStreakCelebratedDate: serializer.fromJson<String?>(
+        json['lastStreakCelebratedDate'],
+      ),
+      lastStreakCelebratedCount: serializer.fromJson<int>(
+        json['lastStreakCelebratedCount'],
+      ),
     );
   }
   @override
@@ -1052,12 +1131,28 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'inspectionEnabled': serializer.toJson<bool>(inspectionEnabled),
+      'lastStreakCelebratedDate': serializer.toJson<String?>(
+        lastStreakCelebratedDate,
+      ),
+      'lastStreakCelebratedCount': serializer.toJson<int>(
+        lastStreakCelebratedCount,
+      ),
     };
   }
 
-  SettingsRow copyWith({int? id, bool? inspectionEnabled}) => SettingsRow(
+  SettingsRow copyWith({
+    int? id,
+    bool? inspectionEnabled,
+    Value<String?> lastStreakCelebratedDate = const Value.absent(),
+    int? lastStreakCelebratedCount,
+  }) => SettingsRow(
     id: id ?? this.id,
     inspectionEnabled: inspectionEnabled ?? this.inspectionEnabled,
+    lastStreakCelebratedDate: lastStreakCelebratedDate.present
+        ? lastStreakCelebratedDate.value
+        : this.lastStreakCelebratedDate,
+    lastStreakCelebratedCount:
+        lastStreakCelebratedCount ?? this.lastStreakCelebratedCount,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -1065,6 +1160,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       inspectionEnabled: data.inspectionEnabled.present
           ? data.inspectionEnabled.value
           : this.inspectionEnabled,
+      lastStreakCelebratedDate: data.lastStreakCelebratedDate.present
+          ? data.lastStreakCelebratedDate.value
+          : this.lastStreakCelebratedDate,
+      lastStreakCelebratedCount: data.lastStreakCelebratedCount.present
+          ? data.lastStreakCelebratedCount.value
+          : this.lastStreakCelebratedCount,
     );
   }
 
@@ -1072,46 +1173,76 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   String toString() {
     return (StringBuffer('SettingsRow(')
           ..write('id: $id, ')
-          ..write('inspectionEnabled: $inspectionEnabled')
+          ..write('inspectionEnabled: $inspectionEnabled, ')
+          ..write('lastStreakCelebratedDate: $lastStreakCelebratedDate, ')
+          ..write('lastStreakCelebratedCount: $lastStreakCelebratedCount')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, inspectionEnabled);
+  int get hashCode => Object.hash(
+    id,
+    inspectionEnabled,
+    lastStreakCelebratedDate,
+    lastStreakCelebratedCount,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SettingsRow &&
           other.id == this.id &&
-          other.inspectionEnabled == this.inspectionEnabled);
+          other.inspectionEnabled == this.inspectionEnabled &&
+          other.lastStreakCelebratedDate == this.lastStreakCelebratedDate &&
+          other.lastStreakCelebratedCount == this.lastStreakCelebratedCount);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> id;
   final Value<bool> inspectionEnabled;
+  final Value<String?> lastStreakCelebratedDate;
+  final Value<int> lastStreakCelebratedCount;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.inspectionEnabled = const Value.absent(),
+    this.lastStreakCelebratedDate = const Value.absent(),
+    this.lastStreakCelebratedCount = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
     this.inspectionEnabled = const Value.absent(),
+    this.lastStreakCelebratedDate = const Value.absent(),
+    this.lastStreakCelebratedCount = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<bool>? inspectionEnabled,
+    Expression<String>? lastStreakCelebratedDate,
+    Expression<int>? lastStreakCelebratedCount,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (inspectionEnabled != null) 'inspection_enabled': inspectionEnabled,
+      if (lastStreakCelebratedDate != null)
+        'last_streak_celebrated_date': lastStreakCelebratedDate,
+      if (lastStreakCelebratedCount != null)
+        'last_streak_celebrated_count': lastStreakCelebratedCount,
     });
   }
 
-  SettingsCompanion copyWith({Value<int>? id, Value<bool>? inspectionEnabled}) {
+  SettingsCompanion copyWith({
+    Value<int>? id,
+    Value<bool>? inspectionEnabled,
+    Value<String?>? lastStreakCelebratedDate,
+    Value<int>? lastStreakCelebratedCount,
+  }) {
     return SettingsCompanion(
       id: id ?? this.id,
       inspectionEnabled: inspectionEnabled ?? this.inspectionEnabled,
+      lastStreakCelebratedDate:
+          lastStreakCelebratedDate ?? this.lastStreakCelebratedDate,
+      lastStreakCelebratedCount:
+          lastStreakCelebratedCount ?? this.lastStreakCelebratedCount,
     );
   }
 
@@ -1124,6 +1255,16 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (inspectionEnabled.present) {
       map['inspection_enabled'] = Variable<bool>(inspectionEnabled.value);
     }
+    if (lastStreakCelebratedDate.present) {
+      map['last_streak_celebrated_date'] = Variable<String>(
+        lastStreakCelebratedDate.value,
+      );
+    }
+    if (lastStreakCelebratedCount.present) {
+      map['last_streak_celebrated_count'] = Variable<int>(
+        lastStreakCelebratedCount.value,
+      );
+    }
     return map;
   }
 
@@ -1131,7 +1272,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   String toString() {
     return (StringBuffer('SettingsCompanion(')
           ..write('id: $id, ')
-          ..write('inspectionEnabled: $inspectionEnabled')
+          ..write('inspectionEnabled: $inspectionEnabled, ')
+          ..write('lastStreakCelebratedDate: $lastStreakCelebratedDate, ')
+          ..write('lastStreakCelebratedCount: $lastStreakCelebratedCount')
           ..write(')'))
         .toString();
   }
@@ -1650,9 +1793,19 @@ typedef $$ProfilesTableProcessedTableManager =
       PrefetchHooks Function()
     >;
 typedef $$SettingsTableCreateCompanionBuilder =
-    SettingsCompanion Function({Value<int> id, Value<bool> inspectionEnabled});
+    SettingsCompanion Function({
+      Value<int> id,
+      Value<bool> inspectionEnabled,
+      Value<String?> lastStreakCelebratedDate,
+      Value<int> lastStreakCelebratedCount,
+    });
 typedef $$SettingsTableUpdateCompanionBuilder =
-    SettingsCompanion Function({Value<int> id, Value<bool> inspectionEnabled});
+    SettingsCompanion Function({
+      Value<int> id,
+      Value<bool> inspectionEnabled,
+      Value<String?> lastStreakCelebratedDate,
+      Value<int> lastStreakCelebratedCount,
+    });
 
 class $$SettingsTableFilterComposer
     extends Composer<_$AppDatabase, $SettingsTable> {
@@ -1670,6 +1823,16 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<bool> get inspectionEnabled => $composableBuilder(
     column: $table.inspectionEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastStreakCelebratedDate => $composableBuilder(
+    column: $table.lastStreakCelebratedDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastStreakCelebratedCount => $composableBuilder(
+    column: $table.lastStreakCelebratedCount,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1692,6 +1855,16 @@ class $$SettingsTableOrderingComposer
     column: $table.inspectionEnabled,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get lastStreakCelebratedDate => $composableBuilder(
+    column: $table.lastStreakCelebratedDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastStreakCelebratedCount => $composableBuilder(
+    column: $table.lastStreakCelebratedCount,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -1708,6 +1881,16 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get inspectionEnabled => $composableBuilder(
     column: $table.inspectionEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastStreakCelebratedDate => $composableBuilder(
+    column: $table.lastStreakCelebratedDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastStreakCelebratedCount => $composableBuilder(
+    column: $table.lastStreakCelebratedCount,
     builder: (column) => column,
   );
 }
@@ -1745,17 +1928,25 @@ class $$SettingsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<bool> inspectionEnabled = const Value.absent(),
+                Value<String?> lastStreakCelebratedDate = const Value.absent(),
+                Value<int> lastStreakCelebratedCount = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 inspectionEnabled: inspectionEnabled,
+                lastStreakCelebratedDate: lastStreakCelebratedDate,
+                lastStreakCelebratedCount: lastStreakCelebratedCount,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<bool> inspectionEnabled = const Value.absent(),
+                Value<String?> lastStreakCelebratedDate = const Value.absent(),
+                Value<int> lastStreakCelebratedCount = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 inspectionEnabled: inspectionEnabled,
+                lastStreakCelebratedDate: lastStreakCelebratedDate,
+                lastStreakCelebratedCount: lastStreakCelebratedCount,
               ),
           withReferenceMapper: (p0) => p0
               .map(
