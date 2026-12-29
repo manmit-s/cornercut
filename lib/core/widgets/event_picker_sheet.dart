@@ -13,16 +13,19 @@ import 'package:material_ui/material_ui.dart';
 class EventPickerPill extends ConsumerWidget {
   final VoidCallback? onBeforeOpen;
   final bool compact;
+  final String? prefixLabel;
 
   const EventPickerPill({
     super.key,
     this.onBeforeOpen,
     this.compact = false,
+    this.prefixLabel,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeEventProvider);
+    final prefix = prefixLabel;
     return Semantics(
       button: true,
       label: 'Select puzzle event: ${active.label}',
@@ -42,33 +45,60 @@ class EventPickerPill extends ConsumerWidget {
             emphasized: false,
             diagonalSheen: false,
             height: compact ? 34 : 36,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 11 : 13),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                PuzzleGlyph(
-                  event: active,
-                  size: compact ? 14 : 15,
-                  color: AppTheme.primary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  active.shortLabel,
-                  maxLines: 1,
-                  style: AppTheme.monoDeltaStyle.copyWith(
-                    fontSize: compact ? 11.5 : 12,
-                    height: 1.0,
-                    color: AppTheme.textPrimary,
+            padding: EdgeInsets.symmetric(
+              horizontal: prefix != null ? 14 : (compact ? 11 : 13),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  PuzzleGlyph(
+                    event: active,
+                    size: compact ? 14 : 15,
+                    color: AppTheme.primary,
                   ),
-                ),
-                const SizedBox(width: 4),
-                const CornerCutIcon(
-                  CornerCutIconType.chevronDown,
-                  size: 13,
-                  color: AppTheme.primary,
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  if (prefix != null)
+                    Text.rich(
+                      TextSpan(
+                        style: AppTheme.monoDeltaStyle.copyWith(
+                          fontSize: compact ? 11.5 : 12,
+                          height: 1.0,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: prefix,
+                            style: const TextStyle(color: AppTheme.textMuted),
+                          ),
+                          TextSpan(
+                            text: active.shortLabel,
+                            style:
+                                const TextStyle(color: AppTheme.textPrimary),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                    )
+                  else
+                    Text(
+                      active.shortLabel,
+                      maxLines: 1,
+                      style: AppTheme.monoDeltaStyle.copyWith(
+                        fontSize: compact ? 11.5 : 12,
+                        height: 1.0,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  const CornerCutIcon(
+                    CornerCutIconType.chevronDown,
+                    size: 13,
+                    color: AppTheme.primary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

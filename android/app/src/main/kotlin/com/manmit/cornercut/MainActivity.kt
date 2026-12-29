@@ -1,24 +1,33 @@
 package com.manmit.cornercut
 
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.worldcubeassociation.tnoodle.scrambles.InvalidScrambleException
 import org.worldcubeassociation.tnoodle.scrambles.PuzzleRegistry
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val SCRAMBLE_CHANNEL = "com.manmit.cornercut/scramble"
+        private const val STORAGE_CHANNEL = "com.manmit.cornercut/storage"
         private const val METHOD_NEXT_3X3 = "next3x3"
         private const val METHOD_NEXT_SCRAMBLE = "nextScramble"
         private const val METHOD_DRAW_SCRAMBLE = "validateAndDrawScramble"
+        private const val METHOD_SAVE_TO_BACKUPS = "saveToBackups"
+        private const val BACKUP_SUBDIR = "CornerCut/backups"
     }
 
     private val scrambleExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -79,6 +88,85 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            STORAGE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                METHOD_SAVE_TO_BACKUPS -> {
+                    val fileName = call.argument<String>("fileName")?.trim().orEmpty()
+                    val content = call.argument<String>("content").orEmpty()
+                    val mimeType = call.argument<String>("mimeType") ?: "application/json"
+                    if (fileName.isEmpty()) {
+                        result.error("INVALID_NAME", "Backup file name is empty.", null)
+                        return@setMethodCallHandler
+                    }
+                    saveBackupFile(fileName, content, mimeType, result)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun saveBackupFile(
+        fileName: String,
+        content: String,
+        mimeType: String,
+        result: MethodChannel.Result,
+    ) {
+        ioExecutor.execute {
+            try {
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                val displayPath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/$BACKUP_SUBDIR"
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val resolver = applicationContext.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("Could not create backup file in Downloads.")
+                    try {
+                        resolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(bytes)
+                            stream.flush()
+                        } ?: throw IllegalStateException("Could not open backup output stream.")
+                        values.clear()
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    } catch (t: Throwable) {
+                        resolver.delete(uri, null, null)
+                        throw t
+                    }
+                    "Downloads/$BACKUP_SUBDIR/$fileName"
+                } else {
+                    @Suppress("DEPRECATION")
+                    val downloads = Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS,
+                    )
+                    val backupDir = File(downloads, BACKUP_SUBDIR)
+                    if (!backupDir.exists() && !backupDir.mkdirs()) {
+                        throw IllegalStateException("Could not create $BACKUP_SUBDIR folder.")
+                    }
+                    val target = File(backupDir, fileName)
+                    target.writeBytes(bytes)
+                    "Downloads/$BACKUP_SUBDIR/$fileName"
+                }
+                mainHandler.post { result.success(displayPath) }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    result.error(
+                        "BACKUP_SAVE_ERROR",
+                        t.message ?: "Failed to save backup file.",
+                        null,
+                    )
+                }
+            }
+        }
     }
 
     private fun generateScramble(
@@ -131,6 +219,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         scrambleExecutor.shutdown()
+        ioExecutor.shutdown()
         super.onDestroy()
     }
 }
