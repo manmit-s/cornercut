@@ -6,6 +6,7 @@ import 'package:cornercut/app.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/profile.dart';
@@ -15,10 +16,10 @@ import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
 import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
+import 'package:cornercut/features/launch/launch_splash_overlay.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   late final AnimationController _entranceController;
   int? _pendingStreakSplash;
   bool _splashInFlight = false;
+  bool _splashCallbackQueued = false;
+  String? _sessionCelebratedKey;
 
   @override
   void initState() {
@@ -65,11 +68,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _maybeTriggerStreakSplash(HomeViewData data, AppSettings settings) {
-    if (_splashInFlight || _pendingStreakSplash != null) {
+    if (_splashInFlight ||
+        _splashCallbackQueued ||
+        _pendingStreakSplash != null) {
+      return;
+    }
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    final launchActive = LaunchSplashScope.isActiveOf(context);
+    if (!isCurrentRoute || launchActive) {
       return;
     }
     final now = ref.read(homeNowProvider)();
     final todayKey = localDateKey(now);
+    final attemptKey = '$todayKey#${data.streakDays}';
+    if (_sessionCelebratedKey == attemptKey) {
+      return;
+    }
     final shouldShow = shouldCelebrateStreak(
       streakDays: data.streakDays,
       todaySolves: data.todaySolves,
@@ -80,15 +94,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!shouldShow) {
       return;
     }
-    _splashInFlight = true;
+    _splashCallbackQueued = true;
+    final streakToShow = data.streakDays;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _splashCallbackQueued = false;
       if (!mounted) {
         return;
       }
-      setState(() => _pendingStreakSplash = data.streakDays);
-      ref
-          .read(settingsRepositoryProvider)
-          .markStreakCelebrated(todayKey, data.streakDays);
+      if (!(ModalRoute.of(context)?.isCurrent ?? true) ||
+          LaunchSplashScope.isActiveOf(context, listen: false)) {
+        return;
+      }
+      if (_splashInFlight || _pendingStreakSplash != null) {
+        return;
+      }
+      _splashInFlight = true;
+      _sessionCelebratedKey = attemptKey;
+      setState(() => _pendingStreakSplash = streakToShow);
+      unawaited(
+        ref
+            .read(settingsRepositoryProvider)
+            .markStreakCelebrated(todayKey, streakToShow)
+            .catchError((_) {}),
+      );
     });
   }
 
@@ -158,9 +186,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(homeViewDataProvider);
-    final solvesReady = ref.watch(activeSolvesStreamProvider).hasValue;
+    final solvesReady = ref.watch(allActiveSolvesStreamProvider).hasValue;
     final settingsAsync = ref.watch(settingsStreamProvider);
-    if (solvesReady && settingsAsync.hasValue) {
+    // Subscribing to ModalRoute ensures Home rebuilds immediately when popped back into view.
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    final launchActive = LaunchSplashScope.isActiveOf(context);
+    if (isCurrentRoute && !launchActive && solvesReady && settingsAsync.hasValue) {
       _maybeTriggerStreakSplash(data, settingsAsync.requireValue);
     }
     final now = ref.watch(homeNowProvider)().toLocal();
@@ -168,7 +199,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final hasStreak = data.streakDays > 0;
     final progress = (data.todaySolves / data.dailyGoal).clamp(0.0, 1.0);
     final goalReached = data.todaySolves >= data.dailyGoal;
-    final dateLabel = DateFormat('EEEE, MMM d').format(now);
     final hasBestSingle = !data.summary.bestSingle.isMissing &&
         !data.summary.bestSingle.isDnf;
     final splashStreak = _pendingStreakSplash;
@@ -254,34 +284,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Expanded(
-                                      child: Text.rich(
-                                        TextSpan(
-                                          style: AppTheme.labelStyle.copyWith(
-                                            fontSize: 12.5,
-                                            color: AppTheme.textTertiary,
-                                          ),
-                                          children: [
-                                            TextSpan(
-                                              text: hasBestSingle
-                                                  ? '$dateLabel · Ready to chase '
-                                                  : '$dateLabel · First solve awaits',
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          showEventPickerSheet(
+                                            context,
+                                            title: 'PB TO CHASE',
+                                            selectedEvent: data.focusEvent,
+                                            onSelected: (event) {
+                                              ref
+                                                  .read(
+                                                    settingsRepositoryProvider,
+                                                  )
+                                                  .setFocusEvent(event.id);
+                                            },
+                                          );
+                                        },
+                                        child: Text.rich(
+                                          TextSpan(
+                                            style: AppTheme.labelStyle.copyWith(
+                                              fontSize: 12.5,
+                                              color: AppTheme.textTertiary,
                                             ),
-                                            if (hasBestSingle) ...[
+                                            children: [
                                               TextSpan(
-                                                text: data.summary.bestSingle
-                                                    .format(),
-                                                style: AppTheme.monoDeltaStyle
-                                                    .copyWith(
-                                                  fontSize: 12.5,
-                                                  color: AppTheme.textPrimary,
-                                                ),
+                                                text: hasBestSingle
+                                                    ? 'Ready to chase ${data.focusEvent.shortLabel} · '
+                                                    : '${data.focusEvent.shortLabel} · First solve awaits',
                                               ),
-                                              const TextSpan(text: '?'),
+                                              if (hasBestSingle) ...[
+                                                TextSpan(
+                                                  text: data.summary.bestSingle
+                                                      .format(),
+                                                  style: AppTheme.monoDeltaStyle
+                                                      .copyWith(
+                                                    fontSize: 12.5,
+                                                    color: AppTheme.textPrimary,
+                                                  ),
+                                                ),
+                                                const TextSpan(text: '?'),
+                                              ],
                                             ],
-                                          ],
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     const SizedBox(width: AppTheme.space8),

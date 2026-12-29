@@ -112,10 +112,9 @@ void main() {
     expect(find.text('14.00'), findsOneWidget);
     expect(find.text('13.20+'), findsNothing);
 
-    // Toggle to list view and verify comment text displays inline
-    await tester.tap(find.byTooltip('List view'));
-    await tester.pump();
-    expect(find.text('PLL skip'), findsOneWidget);
+    // Top-right AppBar now hosts the puzzle event selector instead of view/sort/select icons
+    expect(find.byTooltip('List view'), findsNothing);
+    expect(find.bySemanticsLabel('Select puzzle event: 3×3'), findsOneWidget);
 
     // Reset to All and open SolveDetailSheet (verifies 2D net + comment + copy button)
     await tester.tap(find.text('All'));
@@ -273,8 +272,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect((await repo.getActiveSolves()).length, 3);
 
-    // Enter selection via AppBar button and Select all
-    await tester.tap(find.byTooltip('Select solves'));
+    // Enter selection via long-press and Select all
+    await tester.longPress(find.text('11.20').last);
     await tester.pump();
     await tester.tap(find.byTooltip('Select all'));
     await tester.pump();
@@ -288,5 +287,108 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
+  });
+
+  testWidgets('time filter rejects NaN/Infinity without crashing and accepts mm:ss.xx input', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await repo.saveSolve(
+      rawMs: 55000,
+      penalty: SolvePenalty.none,
+      scramble: 'R U',
+      createdAt: now.subtract(const Duration(minutes: 4)),
+    );
+    await repo.saveSolve(
+      rawMs: 72500, // 1:12.50
+      penalty: SolvePenalty.none,
+      scramble: 'L D',
+      createdAt: now.subtract(const Duration(minutes: 2)),
+    );
+
+    try {
+      await _pumpHistory(tester, db);
+
+      await tester.tap(find.text('Time'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      for (final bad in const ['NaN', 'Infinity', '-Infinity', '1:75', '0']) {
+        await tester.enterText(find.byType(TextField).last, bad);
+        await tester.tap(find.text('Apply'));
+        await tester.pump();
+        expect(find.textContaining('Enter a valid time'), findsOneWidget);
+      }
+
+      await tester.enterText(find.byType(TextField).last, '1:05.50');
+      await tester.tap(find.text('Apply'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('< 1:05.50'), findsOneWidget);
+      expect(find.text('55.00'), findsWidgets);
+      expect(find.text('1:12.50'), findsNothing);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
+
+  testWidgets('multi-select prunes hidden solves when filters change so Delete never removes unseen solves', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await repo.saveSolve(
+      rawMs: 10100, // PB
+      penalty: SolvePenalty.none,
+      scramble: 'R U',
+      createdAt: now.subtract(const Duration(minutes: 6)),
+    );
+    await repo.saveSolve(
+      rawMs: 11200,
+      penalty: SolvePenalty.none,
+      scramble: 'L D',
+      createdAt: now.subtract(const Duration(minutes: 4)),
+    );
+    await repo.saveSolve(
+      rawMs: 12300,
+      penalty: SolvePenalty.none,
+      scramble: 'F R',
+      createdAt: now.subtract(const Duration(minutes: 2)),
+    );
+
+    try {
+      await _pumpHistory(tester, db);
+
+      // Select two non-PB solves.
+      await tester.longPress(find.text('11.20').last);
+      await tester.pump();
+      await tester.tap(find.text('12.30'));
+      await tester.pump();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      // Filter down to PB only -> 11.20 and 12.30 are no longer visible.
+      await tester.tap(find.text('PB'));
+      await tester.pump();
+      expect(find.text('0 selected'), findsOneWidget);
+      expect(find.text('0 solves selected'), findsOneWidget);
+
+      // Select visible PB and delete -> only 10.10 must be deleted.
+      await tester.tap(find.text('10.10').last);
+      await tester.pump();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('1 solve deleted'), findsOneWidget);
+
+      final remaining = await repo.getActiveSolves();
+      expect(remaining.length, 2);
+      expect(remaining.map((s) => s.rawMs).toSet(), {11200, 12300});
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
   });
 }

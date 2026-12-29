@@ -1,3 +1,4 @@
+import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
@@ -13,6 +14,7 @@ const int kDailySolveGoal = 25;
 /// Derived snapshot rendered by [HomeScreen].
 class HomeViewData {
   final Profile profile;
+  final WcaEvent focusEvent;
   final StatsSummary summary;
   final int streakDays;
   final List<Solve> recentSolves;
@@ -22,6 +24,7 @@ class HomeViewData {
 
   const HomeViewData({
     required this.profile,
+    this.focusEvent = WcaEvent.three33,
     required this.summary,
     required this.streakDays,
     required this.recentSolves,
@@ -38,30 +41,37 @@ bool _isSameLocalDay(DateTime a, DateTime b) {
 }
 
 final homeViewDataProvider = Provider<HomeViewData>((ref) {
-  final solvesNewestFirst =
-      ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+  final allSolvesNewestFirst =
+      ref.watch(allActiveSolvesStreamProvider).value ?? const <Solve>[];
+  final focusEvent = ref.watch(focusEventProvider);
   final profile = ref.watch(profileStreamProvider).value ??
       const Profile(id: 'default', displayName: 'Cuber');
   final now = ref.watch(homeNowProvider)();
 
-  final chronological = solvesNewestFirst.reversed.toList();
-  final summary = StatsCalculator.computeSummary(
-    chronological.map((s) => s.toStatSolve()).toList(),
-  );
+  // Streak and Daily Focus stay unified across ALL WCA events.
+  final allChronological = allSolvesNewestFirst.reversed.toList();
   final streakDays = StatsCalculator.computeStreakDays(
-    chronological.map((s) => s.toStreakSolve()).toList(),
+    allChronological.map((s) => s.toStreakSolve()).toList(),
     now: now,
   );
-  final todaySolves = solvesNewestFirst
+  final todaySolves = allSolvesNewestFirst
       .where((s) => _isSameLocalDay(s.createdAt, now))
       .length;
 
+  // Featured PB on Home ("Ready to chase …?") is scoped strictly to focusEvent.
+  final focusChronological =
+      allChronological.where((s) => s.event == focusEvent.id).toList();
+  final summary = StatsCalculator.computeSummary(
+    focusChronological.map((s) => s.toStatSolve()).toList(),
+  );
+
   return HomeViewData(
     profile: profile,
+    focusEvent: focusEvent,
     summary: summary,
     streakDays: streakDays,
-    recentSolves: solvesNewestFirst.take(5).toList(),
-    totalSolves: solvesNewestFirst.length,
+    recentSolves: allSolvesNewestFirst.take(5).toList(),
+    totalSolves: allSolvesNewestFirst.length,
     todaySolves: todaySolves,
   );
 });

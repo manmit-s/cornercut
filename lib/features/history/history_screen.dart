@@ -8,15 +8,16 @@ import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/history/history_providers.dart';
+import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Dedicated History screen inspired by compact 3-column solve grids,
@@ -123,8 +124,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     });
   }
 
-  Future<void> _deleteSelected() async {
-    final idsToDelete = _selectedIds.toList();
+  Future<void> _deleteSelected(Set<String> visibleIds) async {
+    final idsToDelete = _selectedIds.where(visibleIds.contains).toList();
     if (idsToDelete.isEmpty) {
       return;
     }
@@ -185,6 +186,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         .length;
 
     final visibleIds = data.filteredSolves.map((s) => s.id).toSet();
+    ref.listen<HistoryViewData>(historyViewDataProvider, (_, next) {
+      if (!_selectionMode) {
+        return;
+      }
+      final nextVisible = next.filteredSolves.map((s) => s.id).toSet();
+      if (_selectedIds.any((id) => !nextVisible.contains(id))) {
+        setState(() => _selectedIds.retainAll(nextVisible));
+      }
+    });
     final activeSelectedCount =
         _selectedIds.where(visibleIds.contains).length;
     final allVisibleSelected =
@@ -217,7 +227,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       onPressed: _exitSelectionMode,
                     ),
                   ),
-                  title: Text('${_selectedIds.length} selected'),
+                  title: Text('$activeSelectedCount selected'),
                   actions: [
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
@@ -256,44 +266,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                   title: const Text('History'),
                   actions: [
-                    if (data.filteredSolves.isNotEmpty)
-                      GlassIconButton(
-                        icon: CornerCutIconType.checklist,
-                        tooltip: 'Select solves',
-                        visualSize: 36,
-                        iconSize: 17,
-                        color: AppTheme.textMuted,
-                        onPressed: _enterSelectionMode,
-                      ),
-                    GlassIconButton(
-                      icon: filterState.sort == HistorySort.newest
-                          ? CornerCutIconType.clock
-                          : CornerCutIconType.speed,
-                      tooltip: filterState.sort == HistorySort.newest
-                          ? 'Sort by fastest'
-                          : 'Sort by newest',
-                      visualSize: 36,
-                      iconSize: 17,
-                      tone: filterState.sort == HistorySort.fastest
-                          ? GlassTone.mint
-                          : GlassTone.neutral,
-                      color: filterState.sort == HistorySort.fastest
-                          ? AppTheme.primary
-                          : AppTheme.textMuted,
-                      onPressed: filterController.toggleSort,
+                    const Center(
+                      child: EventPickerPill(compact: true),
                     ),
-                    GlassIconButton(
-                      icon: filterState.viewMode == HistoryViewMode.grid
-                          ? CornerCutIconType.listView
-                          : CornerCutIconType.gridView,
-                      tooltip: filterState.viewMode == HistoryViewMode.grid
-                          ? 'List view'
-                          : 'Grid view',
-                      visualSize: 36,
-                      iconSize: 17,
-                      color: AppTheme.textMuted,
-                      onPressed: filterController.toggleViewMode,
-                    ),
+                    const SizedBox(width: 6),
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: GlassIconButton(
@@ -342,7 +318,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${_selectedIds.length} ${_selectedIds.length == 1 ? 'solve' : 'solves'} selected',
+                            '$activeSelectedCount ${activeSelectedCount == 1 ? 'solve' : 'solves'} selected',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.bodyStyle.copyWith(fontSize: 14),
@@ -354,8 +330,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           child: ChunkyButton(
                             height: AppTheme.minTouchTarget,
                             variant: ChunkyButtonVariant.danger,
-                            onPressed:
-                                _selectedIds.isEmpty ? null : _deleteSelected,
+                            onPressed: activeSelectedCount == 0
+                                ? null
+                                : () => _deleteSelected(visibleIds),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -1275,13 +1252,11 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
   }
 
   void _apply() {
-    final raw = _controller.text.trim();
-    final seconds = double.tryParse(raw);
-    if (seconds == null || seconds <= 0 || seconds > 3600) {
-      setState(() => _error = 'Enter a valid time in seconds (e.g. 12.5)');
+    final ms = parseTimeFilterMs(_controller.text);
+    if (ms == null) {
+      setState(() => _error = 'Enter a valid time (e.g. 12.5 or 1:05.50)');
       return;
     }
-    final ms = (seconds * 1000).round();
     Navigator.of(context).pop(
       _TimeFilterResult.apply(operator: _operator, thresholdMs: ms),
     );
@@ -1349,8 +1324,7 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
               TextField(
                 controller: _controller,
                 autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: TextInputType.datetime,
                 style: AppTheme.monoBodyStyle.copyWith(fontSize: 18),
                 onChanged: (_) {
                   if (_error != null) {
@@ -1359,14 +1333,10 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                 },
                 onSubmitted: (_) => _apply(),
                 decoration: glassInputDecoration(
-                  hintText: '12.00',
+                  hintText: '12.00 or 1:05.50',
                   hintStyle: AppTheme.monoBodyStyle.copyWith(
                     color: AppTheme.textTertiary,
-                    fontSize: 18,
-                  ),
-                  suffixText: 's',
-                  suffixStyle: AppTheme.monoBodyStyle.copyWith(
-                    color: AppTheme.textMuted,
+                    fontSize: 16,
                   ),
                   errorText: _error,
                 ),
@@ -1876,23 +1846,16 @@ class _EmptyHistoryView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.screenPadding),
-        child: Container(
+        child: GlassPanel(
+          borderRadius: 20,
+          blur: true,
+          mintBottomRim: true,
           padding: const EdgeInsets.all(AppTheme.space24),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-            border: Border.all(color: AppTheme.border, width: 1),
-          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Lottie.asset(
-                AppTheme.emptyStateLottie,
-                width: 84,
-                height: 84,
-                animate: !reduceMotion,
-              ),
-              const SizedBox(height: AppTheme.space12),
+              const LoopingScrambleCube(size: 76),
+              const SizedBox(height: AppTheme.space16),
               Text('No solves yet', style: AppTheme.titleStyle),
               const SizedBox(height: AppTheme.space8),
               Text(
@@ -1901,7 +1864,7 @@ class _EmptyHistoryView extends StatelessWidget {
                 style: AppTheme.labelStyle,
               ),
               const SizedBox(height: AppTheme.space24),
-              ChunkyButton(
+              GlassActionButton(
                 onPressed: onStartSolving,
                 child: const Text('Start solving'),
               ),

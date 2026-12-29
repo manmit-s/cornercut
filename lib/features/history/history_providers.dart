@@ -5,6 +5,46 @@ import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+/// Parses a user-entered time cutoff in seconds (`12.5`) or `m:ss(.xx)`
+/// (`1:05.50`) into positive integer milliseconds up to 1 hour, or `null`
+/// if invalid / non-finite (`NaN`, `Infinity`, negative, zero, `>= 60` s part).
+int? parseTimeFilterMs(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+
+  double totalSeconds;
+  if (trimmed.contains(':')) {
+    final parts = trimmed.split(':');
+    if (parts.length != 2) {
+      return null;
+    }
+    final minutes = int.tryParse(parts[0]);
+    final seconds = double.tryParse(parts[1]);
+    if (minutes == null ||
+        minutes < 0 ||
+        seconds == null ||
+        !seconds.isFinite ||
+        seconds < 0 ||
+        seconds >= 60) {
+      return null;
+    }
+    totalSeconds = minutes * 60 + seconds;
+  } else {
+    final seconds = double.tryParse(trimmed);
+    if (seconds == null || !seconds.isFinite) {
+      return null;
+    }
+    totalSeconds = seconds;
+  }
+
+  if (!totalSeconds.isFinite || totalSeconds <= 0 || totalSeconds > 3600) {
+    return null;
+  }
+  return (totalSeconds * 1000).round();
+}
+
 /// Filter chips available on [HistoryScreen].
 enum HistoryFilter {
   all,

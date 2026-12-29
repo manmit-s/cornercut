@@ -6,6 +6,7 @@ import 'package:cornercut/data/repositories/solve_repository.dart';
 import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
 import 'package:cornercut/features/home/home_screen.dart';
+import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
@@ -170,5 +171,51 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
+  });
+
+  testWidgets('defers streak splash until HomeScreen is visible again after solving on TimerScreen', (
+    tester,
+  ) async {
+    try {
+      await _pumpHome(tester, db: db, now: now);
+
+      // Navigate to TimerScreen covering HomeScreen.
+      await tester.ensureVisible(find.text('Start solving'));
+      await tester.pump();
+      await tester.tap(find.text('Start solving'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(TimerScreen), findsOneWidget);
+
+      // Save a solve today while HomeScreen is covered by TimerScreen.
+      await repo.saveSolve(
+        rawMs: 11500,
+        penalty: SolvePenalty.none,
+        scramble: 'R U',
+        createdAt: now.subtract(const Duration(minutes: 1)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Splash must NOT launch or mark itself celebrated behind TimerScreen.
+      expect(find.byType(StreakSplashOverlay), findsNothing);
+      final settingsWhileCovered = await db.select(db.settings).getSingle();
+      expect(settingsWhileCovered.lastStreakCelebratedDate, isNull);
+
+      // Pop back to HomeScreen -> splash must now play and persist.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(StreakSplashOverlay), findsOneWidget);
+
+      final settingsAfterReturn = await db.select(db.settings).getSingle();
+      expect(settingsAfterReturn.lastStreakCelebratedDate, localDateKey(now));
+      expect(settingsAfterReturn.lastStreakCelebratedCount, 1);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
   });
 }

@@ -17,7 +17,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -41,6 +41,30 @@ class AppDatabase extends _$AppDatabase {
               settings.lastStreakCelebratedCount,
             );
           }
+          if (from < 5) {
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.activeEvent,
+            );
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_solves_event_active_created '
+              'ON solves (event, deleted_at, created_at DESC)',
+            );
+          }
+          if (from < 6) {
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.focusEvent,
+            );
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_solves_event_active_created '
+            'ON solves (event, deleted_at, created_at DESC)',
+          );
         },
       );
 

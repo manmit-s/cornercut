@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/profile/profile_providers.dart';
@@ -288,24 +289,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                         ),
                       ),
                       const SizedBox(width: AppTheme.space8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surface,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.border, width: 1),
-                        ),
-                        child: Text(
-                          '3×3',
-                          style: AppTheme.monoDeltaStyle.copyWith(
-                            fontSize: 10,
-                            color: AppTheme.textTertiary,
-                          ),
-                        ),
-                      ),
+                      const EventPickerPill(compact: true),
                     ],
                   ),
                   const SizedBox(height: AppTheme.space12),
@@ -618,22 +602,100 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                         const SizedBox(height: AppTheme.space8),
                         GlassPanel(
                           borderRadius: 18,
-                          child: SwitchListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: AppTheme.space16,
-                              vertical: AppTheme.space4,
-                            ),
-                            title: Text('Inspection', style: AppTheme.bodyStyle),
-                            subtitle: Text(
-                              '15-second WCA countdown before starting',
-                              style: AppTheme.labelStyle,
-                            ),
-                            value: data.inspectionEnabled,
-                            onChanged: (enabled) {
-                              ref
-                                  .read(settingsRepositoryProvider)
-                                  .setInspectionEnabled(enabled);
-                            },
+                          child: Column(
+                            children: [
+                              SwitchListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: AppTheme.space16,
+                                  vertical: AppTheme.space4,
+                                ),
+                                title: Text(
+                                  'Inspection',
+                                  style: AppTheme.bodyStyle,
+                                ),
+                                subtitle: Text(
+                                  '15-second WCA countdown before starting',
+                                  style: AppTheme.labelStyle,
+                                ),
+                                value: data.inspectionEnabled,
+                                onChanged: (enabled) {
+                                  ref
+                                      .read(settingsRepositoryProvider)
+                                      .setInspectionEnabled(enabled);
+                                },
+                              ),
+                              Container(
+                                height: 1,
+                                color: const Color(0x2E7D8D93),
+                              ),
+                              Builder(
+                                builder: (context) {
+                                  final focusEvent =
+                                      ref.watch(focusEventProvider);
+                                  return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: AppTheme.space16,
+                                      vertical: AppTheme.space4,
+                                    ),
+                                    title: Text(
+                                      'PB to chase',
+                                      style: AppTheme.bodyStyle,
+                                    ),
+                                    subtitle: Text(
+                                      'Shown under your greeting on Home',
+                                      style: AppTheme.labelStyle,
+                                    ),
+                                    trailing: GlassPanel(
+                                      borderRadius: 999,
+                                      tone: GlassTone.mint,
+                                      diagonalSheen: false,
+                                      height: 32,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          PuzzleGlyph(
+                                            event: focusEvent,
+                                            size: 13,
+                                            color: AppTheme.primary,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            focusEvent.shortLabel,
+                                            style: AppTheme.monoDeltaStyle
+                                                .copyWith(
+                                              fontSize: 11.5,
+                                              height: 1.0,
+                                              color: AppTheme.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          const CornerCutIcon(
+                                            CornerCutIconType.chevronDown,
+                                            size: 12,
+                                            color: AppTheme.primary,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    onTap: () {
+                                      showEventPickerSheet(
+                                        context,
+                                        title: 'PB TO CHASE',
+                                        selectedEvent: focusEvent,
+                                        onSelected: (event) {
+                                          ref
+                                              .read(settingsRepositoryProvider)
+                                              .setFocusEvent(event.id);
+                                        },
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                         ),
                       ],

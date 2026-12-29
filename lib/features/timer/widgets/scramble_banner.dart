@@ -1,10 +1,12 @@
+import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
-import 'package:cornercut/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,11 +56,20 @@ bool doesScrambleOverflow({
   return painter.didExceedMaxLines;
 }
 
-/// Shows an animated centered overlay dialog enlarging the 2D scramble net.
-Future<void> showEnlargedScrambleNet(BuildContext context, String scramble) {
+/// Shows an animated centered overlay dialog enlarging the puzzle scramble net.
+Future<void> showEnlargedScrambleNet(
+  BuildContext context,
+  String scramble, {
+  WcaEvent event = WcaEvent.three33,
+  String? svg,
+}) {
   return _showScaledCenterDialog(
     context,
-    child: _EnlargedScrambleNetDialog(scramble: scramble),
+    child: _EnlargedScrambleNetDialog(
+      event: event,
+      scramble: scramble,
+      svg: svg,
+    ),
   );
 }
 
@@ -137,6 +148,8 @@ class ScrambleBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scrambleAsync = ref.watch(scrambleControllerProvider);
+    final event = ref.watch(activeEventProvider);
+    final svg = ref.watch(activeScrambleSvgProvider);
 
     return scrambleAsync.when(
       loading: () => Padding(
@@ -183,11 +196,29 @@ class ScrambleBanner extends ConsumerWidget {
         ),
       ),
       data: (scramble) {
+        final formatted = formatScrambleForEvent(event, scramble);
         final normalizedMoves = scramble
             .trim()
             .split(RegExp(r'\s+'))
             .where((m) => m.isNotEmpty)
             .toList();
+        final reduceMotion = MediaQuery.disableAnimationsOf(context);
+        final textScaler = MediaQuery.textScalerOf(context);
+
+        if (event.layoutTier != ScrambleLayoutTier.compact) {
+          return _LargeScrambleBanner(
+            event: event,
+            scramble: scramble,
+            displayText: formatted,
+            svg: svg,
+            interactive: interactive,
+            reduceMotion: reduceMotion,
+            textScaler: textScaler,
+            onEdit: onEdit,
+            onRefresh: onRefresh,
+          );
+        }
+
         // Keep short/10-move scrambles cleanly split into 1–2 lines; let
         // full 3×3 (18–25 move) scrambles wrap naturally across up to 4 lines
         // beside the larger 2D net so they never overflow on 360 dp phones.
@@ -199,8 +230,6 @@ class ScrambleBanner extends ConsumerWidget {
           height: 1.38,
           letterSpacing: -0.2,
         );
-        final textScaler = MediaQuery.textScalerOf(context);
-        final reduceMotion = MediaQuery.disableAnimationsOf(context);
         const int maxLines = 4;
 
         return GlassPanel(
@@ -225,11 +254,18 @@ class ScrambleBanner extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(AppTheme.chipRadius),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-                      onTap: () => showEnlargedScrambleNet(context, scramble),
+                      onTap: () => showEnlargedScrambleNet(
+                        context,
+                        scramble,
+                        event: event,
+                        svg: svg,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(2),
-                        child: ScrambleNet(
+                        child: ScrambleNetView(
+                          event: event,
                           scramble: scramble,
+                          svg: svg,
                           height: 82,
                         ),
                       ),
@@ -240,8 +276,10 @@ class ScrambleBanner extends ConsumerWidget {
                 IgnorePointer(
                   child: Padding(
                     padding: const EdgeInsets.all(2),
-                    child: ScrambleNet(
+                    child: ScrambleNetView(
+                      event: event,
                       scramble: scramble,
+                      svg: svg,
                       height: 82,
                     ),
                   ),
@@ -388,66 +426,281 @@ class ScrambleBanner extends ConsumerWidget {
   }
 }
 
-class _EnlargedScrambleNetDialog extends StatelessWidget {
+class _LargeScrambleBanner extends StatelessWidget {
+  final WcaEvent event;
   final String scramble;
+  final String displayText;
+  final String? svg;
+  final bool interactive;
+  final bool reduceMotion;
+  final TextScaler textScaler;
+  final VoidCallback? onEdit;
+  final VoidCallback? onRefresh;
 
-  const _EnlargedScrambleNetDialog({required this.scramble});
+  const _LargeScrambleBanner({
+    required this.event,
+    required this.scramble,
+    required this.displayText,
+    required this.svg,
+    required this.interactive,
+    required this.reduceMotion,
+    required this.textScaler,
+    required this.onEdit,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isExtraLong = event.layoutTier == ScrambleLayoutTier.extraLong;
+    final fontSize = isExtraLong ? 11.2 : 12.2;
+    final maxLines = event == WcaEvent.minx ? 7 : (isExtraLong ? 5 : 4);
+    final textStyle = AppTheme.scrambleStyle.copyWith(
+      fontSize: fontSize,
+      height: event == WcaEvent.minx ? 1.32 : 1.36,
+      letterSpacing: -0.25,
+    );
+
+    return GlassPanel(
+      borderRadius: 18,
+      mintBottomRim: true,
+      blur: true,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final overflows = doesScrambleOverflow(
+                text: displayText,
+                style: textStyle,
+                maxWidth: constraints.maxWidth,
+                textScaler: textScaler,
+                maxLines: maxLines,
+              );
+              final textWidget = overflows
+                  ? Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.space12,
+                        vertical: AppTheme.space8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceRaised,
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.chipRadius),
+                        border: Border.all(
+                          color: AppTheme.borderStrong,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const CornerCutIcon(
+                            CornerCutIconType.expand,
+                            size: 14,
+                            color: AppTheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Tap to see full ${event.shortLabel} scramble',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.labelStyle.copyWith(
+                                fontSize: 12,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : AnimatedSwitcher(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      child: Text(
+                        displayText,
+                        key: ValueKey('large_${event.id}_$scramble'),
+                        maxLines: maxLines,
+                        textAlign: event == WcaEvent.minx
+                            ? TextAlign.center
+                            : TextAlign.left,
+                        style: textStyle,
+                      ),
+                    );
+
+              if (!interactive || !overflows) {
+                return textWidget;
+              }
+              return InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+                onTap: () => showEnlargedScrambleText(context, displayText),
+                child: textWidget,
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              // Compact tappable diagram preview chip
+              if (interactive)
+                Semantics(
+                  button: true,
+                  label: 'Enlarge scramble net',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => showEnlargedScrambleNet(
+                        context,
+                        scramble,
+                        event: event,
+                        svg: svg,
+                      ),
+                      child: GlassPanel(
+                        borderRadius: 10,
+                        diagonalSheen: false,
+                        height: 34,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const CornerCutIcon(
+                              CornerCutIconType.expand,
+                              size: 13,
+                              color: AppTheme.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Net',
+                              style: AppTheme.monoDeltaStyle.copyWith(
+                                fontSize: 11.5,
+                                height: 1.0,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              if (onEdit != null)
+                _BannerActionButton(
+                  icon: CornerCutIconType.edit,
+                  semanticsLabel: 'Edit scramble',
+                  onTap: onEdit!,
+                ),
+              if (onEdit != null && onRefresh != null)
+                const SizedBox(width: 6),
+              if (onRefresh != null)
+                _BannerActionButton(
+                  icon: CornerCutIconType.refresh,
+                  semanticsLabel: 'Refresh scramble',
+                  spinOnTap: true,
+                  onTap: onRefresh!,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EnlargedScrambleNetDialog extends StatelessWidget {
+  final WcaEvent event;
+  final String scramble;
+  final String? svg;
+
+  const _EnlargedScrambleNetDialog({
+    required this.event,
+    required this.scramble,
+    required this.svg,
+  });
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final netHeight = ((screenWidth - 96) / 1.4).clamp(150.0, 240.0);
+    final ratio = ScrambleNetView.aspectRatioFor(event);
+    final availableW = (screenWidth - 76).clamp(240.0, 380.0);
+    final netHeight = (availableW / ratio).clamp(150.0, 260.0);
+    final orientationHint = switch (event) {
+      WcaEvent.minx => 'White top · Green front · Pinch to zoom',
+      WcaEvent.clock => 'Front / Back dials · Pinch to zoom',
+      WcaEvent.sq1 => 'Top / Bottom layers · Pinch to zoom',
+      WcaEvent.pyram => 'Standard WCA orientation',
+      _ => 'White top · Green front',
+    };
 
     return GlassPanel(
       borderRadius: AppTheme.sheetRadius,
       blur: true,
       mintBottomRim: true,
-      constraints: const BoxConstraints(maxWidth: 420),
+      constraints: const BoxConstraints(maxWidth: 440),
       padding: const EdgeInsets.all(AppTheme.screenPadding),
       child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('SCRAMBLE NET', style: AppTheme.sectionLabelStyle),
-                GlassIconButton(
-                  icon: CornerCutIconType.close,
-                  tooltip: 'Close',
-                  visualSize: 36,
-                  iconSize: 16,
-                  color: AppTheme.textMuted,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTheme.space8),
-            GlassPanel(
-              borderRadius: 16,
-              diagonalSheen: false,
-              padding: const EdgeInsets.all(AppTheme.space16),
-              child: Center(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                event == WcaEvent.three33
+                    ? 'SCRAMBLE NET'
+                    : '${event.label.toUpperCase()} NET',
+                style: AppTheme.sectionLabelStyle,
+              ),
+              GlassIconButton(
+                icon: CornerCutIconType.close,
+                tooltip: 'Close',
+                visualSize: 36,
+                iconSize: 16,
+                color: AppTheme.textMuted,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTheme.space8),
+          GlassPanel(
+            borderRadius: 16,
+            diagonalSheen: false,
+            padding: const EdgeInsets.all(AppTheme.space12),
+            child: Center(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 3.5,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: ScrambleNet(
+                  child: ScrambleNetView(
+                    event: event,
                     scramble: scramble,
+                    svg: svg,
                     height: netHeight,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: AppTheme.space12),
-            Text(
-              'White top · Green front',
-              textAlign: TextAlign.center,
-              style: AppTheme.monoDeltaStyle.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.textTertiary,
-              ),
+          ),
+          const SizedBox(height: AppTheme.space12),
+          Text(
+            orientationHint,
+            textAlign: TextAlign.center,
+            style: AppTheme.monoDeltaStyle.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textTertiary,
             ),
-          ],
+          ),
+        ],
       ),
     );
   }

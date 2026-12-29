@@ -33,6 +33,22 @@ class SettingsRepository {
         .write(SettingsCompanion(inspectionEnabled: Value(enabled)));
   }
 
+  /// Persists the currently active WCA event ID (e.g. `'333'`, `'444'`, `'minx'`).
+  Future<void> setActiveEvent(String eventId) async {
+    await _ensureSettingsRow();
+    await (_db.update(_db.settings)
+          ..where((t) => t.id.equals(_settingsRowId)))
+        .write(SettingsCompanion(activeEvent: Value(eventId)));
+  }
+
+  /// Persists which puzzle's PB is highlighted on the Home screen.
+  Future<void> setFocusEvent(String eventId) async {
+    await _ensureSettingsRow();
+    await (_db.update(_db.settings)
+          ..where((t) => t.id.equals(_settingsRowId)))
+        .write(SettingsCompanion(focusEvent: Value(eventId)));
+  }
+
   /// Records that the daily streak ignition splash was shown for [localDate]
   /// (`YYYY-MM-DD`) at [streakCount].
   Future<void> markStreakCelebrated(String localDate, int streakCount) async {
@@ -71,6 +87,8 @@ class SettingsRepository {
       inspectionEnabled: row.inspectionEnabled,
       lastStreakCelebratedDate: row.lastStreakCelebratedDate,
       lastStreakCelebratedCount: row.lastStreakCelebratedCount,
+      activeEvent: row.activeEvent,
+      focusEvent: row.focusEvent,
     );
   }
 }

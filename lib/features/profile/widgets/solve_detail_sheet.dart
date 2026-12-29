@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
@@ -9,8 +10,9 @@ import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:cornercut/features/timer/widgets/scramble_banner.dart';
-import 'package:cornercut/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -306,73 +308,93 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
             Container(height: 1, color: AppTheme.border),
             const SizedBox(height: AppTheme.space16),
 
-            // 2. Scramble text + copy action + 2D cube net
-            GlassPanel(
-              borderRadius: 16,
-              diagonalSheen: false,
-              padding: const EdgeInsets.all(AppTheme.space12 + 2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            // 2. Scramble text + copy action + event-aware 2D net
+            Builder(
+              builder: (context) {
+                final solveEvent = WcaEvent.fromId(solve.event);
+                final formattedScramble =
+                    formatScrambleForEvent(solveEvent, solve.scramble);
+                final isLarge =
+                    solveEvent.layoutTier != ScrambleLayoutTier.compact;
+                return GlassPanel(
+                  borderRadius: 16,
+                  diagonalSheen: false,
+                  padding: const EdgeInsets.all(AppTheme.space12 + 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            formatScrambleInTwoLines(solve.scramble),
-                            maxLines: 2,
-                            style: AppTheme.monoDeltaStyle.copyWith(
-                              fontSize: 13,
-                              height: 1.5,
-                              color: AppTheme.textPrimary,
-                              fontWeight: FontWeight.w500,
-                            ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: isLarge
+                                ? Text(
+                                    formattedScramble,
+                                    style: AppTheme.monoDeltaStyle.copyWith(
+                                      fontSize:
+                                          solveEvent == WcaEvent.minx ? 11 : 12,
+                                      height: 1.4,
+                                      color: AppTheme.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  )
+                                : FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      formatScrambleInTwoLines(solve.scramble),
+                                      maxLines: 2,
+                                      style: AppTheme.monoDeltaStyle.copyWith(
+                                        fontSize: 13,
+                                        height: 1.5,
+                                        color: AppTheme.textPrimary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: AppTheme.space8),
-                      Semantics(
-                        button: true,
-                        label: 'Copy scramble',
-                        child: Material(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          child: InkWell(
-                            onTap: () => _copyScramble(solve.scramble),
-                            borderRadius: BorderRadius.circular(10),
-                            child: const GlassPanel(
-                              borderRadius: 10,
-                              diagonalSheen: false,
-                              width: 36,
-                              height: 36,
-                              child: Center(
-                                child: CornerCutIcon(
-                                  CornerCutIconType.copy,
-                                  size: 16,
-                                  color: AppTheme.textPrimary,
+                          const SizedBox(width: AppTheme.space8),
+                          Semantics(
+                            button: true,
+                            label: 'Copy scramble',
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              child: InkWell(
+                                onTap: () => _copyScramble(solve.scramble),
+                                borderRadius: BorderRadius.circular(10),
+                                child: const GlassPanel(
+                                  borderRadius: 10,
+                                  diagonalSheen: false,
+                                  width: 36,
+                                  height: 36,
+                                  child: Center(
+                                    child: CornerCutIcon(
+                                      CornerCutIconType.copy,
+                                      size: 16,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.space16),
+                      Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _SolveDetailNet(
+                            event: solveEvent,
+                            scramble: solve.scramble,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppTheme.space16),
-                  Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ScrambleNet(
-                        scramble: solve.scramble,
-                        height: 108,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
             const SizedBox(height: AppTheme.space12),
 
@@ -590,6 +612,73 @@ class _EditSolveCommentDialogState extends State<_EditSolveCommentDialog> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Renders the saved solve's 2D scramble diagram — pure-Dart for 3×3-family,
+/// official TNoodle SVG XML fetched off-thread for all other WCA events.
+class _SolveDetailNet extends ConsumerStatefulWidget {
+  final WcaEvent event;
+  final String scramble;
+
+  const _SolveDetailNet({
+    required this.event,
+    required this.scramble,
+  });
+
+  @override
+  ConsumerState<_SolveDetailNet> createState() => _SolveDetailNetState();
+}
+
+class _SolveDetailNetState extends ConsumerState<_SolveDetailNet> {
+  String? _svg;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSvg();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SolveDetailNet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.event != widget.event ||
+        oldWidget.scramble != widget.scramble) {
+      _svg = null;
+      _loadSvg();
+    }
+  }
+
+  Future<void> _loadSvg() async {
+    if (widget.event.uses3x3Net) {
+      return;
+    }
+    try {
+      final rendered = await ref
+          .read(scrambleServiceProvider)
+          .validateAndDraw(widget.event, widget.scramble);
+      if (mounted && rendered != null) {
+        setState(() => _svg = rendered);
+      }
+    } catch (_) {
+      // Fallback badge remains visible cleanly.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenW = MediaQuery.sizeOf(context).width;
+    final ratio = ScrambleNetView.aspectRatioFor(widget.event);
+    final maxW = (screenW - 88).clamp(200.0, 320.0);
+    final height = widget.event.uses3x3Net
+        ? 108.0
+        : (maxW / ratio).clamp(96.0, 148.0);
+    return ScrambleNetView(
+      event: widget.event,
+      scramble: widget.scramble,
+      svg: _svg,
+      height: height,
     );
   }
 }

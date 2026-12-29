@@ -181,6 +181,7 @@ class GlassPanel extends StatelessWidget {
         ),
       ),
       child: Stack(
+        alignment: Alignment.center,
         children: [
           // Soft top internal glass frost reflection
           Positioned(
@@ -788,6 +789,96 @@ class AvatarHaloRing extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+/// Frosted, beveled glass CTA button with a crisp tactile micro-press dip.
+class GlassActionButton extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onPressed;
+  final GlassTone tone;
+  final double height;
+  final double borderRadius;
+  final bool expand;
+
+  const GlassActionButton({
+    super.key,
+    required this.child,
+    required this.onPressed,
+    this.tone = GlassTone.mint,
+    this.height = 50,
+    this.borderRadius = 14,
+    this.expand = true,
+  });
+
+  @override
+  State<GlassActionButton> createState() => _GlassActionButtonState();
+}
+
+class _GlassActionButtonState extends State<GlassActionButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final inkColor = switch (widget.tone) {
+      GlassTone.mint => enabled ? AppTheme.primary : AppTheme.textMuted,
+      GlassTone.coral => enabled ? AppTheme.duel : AppTheme.textMuted,
+      GlassTone.amber => enabled ? AppTheme.streak : AppTheme.textMuted,
+      GlassTone.neutral => enabled ? AppTheme.textPrimary : AppTheme.textMuted,
+    };
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: AnimatedScale(
+        scale: reduceMotion ? 1.0 : (_pressed && enabled ? 0.96 : 1.0),
+        duration: Duration(milliseconds: _pressed ? 65 : 130),
+        curve: AppTheme.motionSnap,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          child: InkWell(
+            onTap: widget.onPressed,
+            onTapDown: enabled ? (_) => _setPressed(true) : null,
+            onTapUp: enabled ? (_) => _setPressed(false) : null,
+            onTapCancel: enabled ? () => _setPressed(false) : null,
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+            child: GlassPanel(
+              borderRadius: widget.borderRadius,
+              tone: enabled ? widget.tone : GlassTone.neutral,
+              emphasized: enabled,
+              topBottomGlow: enabled && widget.tone == GlassTone.mint,
+              blur: true,
+              height: widget.height,
+              width: widget.expand ? double.infinity : null,
+              padding: const EdgeInsets.symmetric(horizontal: AppTheme.space16),
+              child: DefaultTextStyle.merge(
+                style: AppTheme.bodyStyle.copyWith(
+                  color: inkColor,
+                  fontSize: 15,
+                  letterSpacing: 0.2,
+                  height: 1.0,
+                ),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

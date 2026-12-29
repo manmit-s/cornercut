@@ -73,6 +73,39 @@ const List<CubeMove> kHeroCubeSolveMoves = [
   CubeMove(axis: CubeAxis.x, layer: 0, direction: 1),
 ];
 
+/// The iconic 4-move cubing trigger: `R U R' U'` ("Sexy Move").
+///
+/// Right-handed coordinates (`+Y` up, `+X` right, `+Z` front):
+/// - `R` (`+X`, `-90°`): lifts front edge up to top
+/// - `U` (`+Y`, `-90°`): sweeps top front edge to the left
+/// - `R'` (`+X`, `+90°`): returns right layer downward
+/// - `U'` (`+Y`, `+90°`): returns top layer rightward
+const List<CubeMove> kSexyMoves = [
+  CubeMove(axis: CubeAxis.x, layer: 1, direction: -1),
+  CubeMove(axis: CubeAxis.y, layer: 1, direction: -1),
+  CubeMove(axis: CubeAxis.x, layer: 1, direction: 1),
+  CubeMove(axis: CubeAxis.y, layer: 1, direction: 1),
+];
+
+/// Speedcube magnetic quarter-turn curve:
+/// - `0.00..0.10`: subtle `-4°` anticipation dip loading finger tension
+/// - `0.10..0.60`: fast cubic-out snap overshooting past `90°` to `~99°`
+/// - `0.60..1.00`: damped cosine settle locking cleanly onto exact `90°`
+double magneticQuarterTurnCurve(double t) {
+  final x = t.clamp(0.0, 1.0);
+  if (x < 0.10) {
+    final u = x / 0.10;
+    return -0.045 * math.sin(u * math.pi * 0.5);
+  }
+  if (x < 0.60) {
+    final u = (x - 0.10) / 0.50;
+    final eased = 1.0 - math.pow(1.0 - u, 3).toDouble();
+    return -0.045 + (1.10 + 0.045) * eased;
+  }
+  final u = (x - 0.60) / 0.40;
+  return 1.0 + 0.10 * math.cos(u * math.pi * 1.5) * (1.0 - u) * (1.0 - u);
+}
+
 /// Returns the reverse sequence of inverse moves that restores the original state.
 List<CubeMove> invertMoves(List<CubeMove> moves) {
   return moves.reversed.map((m) => m.inverse).toList(growable: false);
@@ -253,7 +286,52 @@ class SelfSolvingCubeMark extends StatelessWidget {
       size: Size.square(size),
       painter: _SelfSolvingCubePainter(
         progress: effectiveProgress,
+        moves: kHeroCubeSolveMoves,
         stepStates: _stepStates,
+      ),
+    );
+  }
+}
+
+/// Isometric 3D cube performing `R U R' U'` ("Sexy Move") with damped magnetic
+/// overshoot physics, starting 4 moves away so the final `U'` locks solved.
+class SexyMoveCubeMark extends StatelessWidget {
+  final double size;
+  final double progress;
+  final bool reduceMotion;
+
+  const SexyMoveCubeMark({
+    super.key,
+    required this.size,
+    required this.progress,
+    this.reduceMotion = false,
+  });
+
+  static final List<CubeSticker3D> _solved = buildCornerCutSolvedStickers();
+  static final List<List<CubeSticker3D>> _stepStates = _precomputeStepStates();
+
+  static List<List<CubeSticker3D>> _precomputeStepStates() {
+    var current = applyMoves(_solved, invertMoves(kSexyMoves));
+    final states = <List<CubeSticker3D>>[current];
+    for (final move in kSexyMoves) {
+      current = applyMoves(current, [move]);
+      states.add(current);
+    }
+    return states;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveProgress = reduceMotion ? 1.0 : progress.clamp(0.0, 1.0);
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _SelfSolvingCubePainter(
+        progress: effectiveProgress,
+        moves: kSexyMoves,
+        stepStates: _stepStates,
+        holdStart: 0.0,
+        turnFraction: 0.88,
+        turnEase: magneticQuarterTurnCurve,
       ),
     );
   }
@@ -275,11 +353,19 @@ class _ProjectedQuad {
 
 class _SelfSolvingCubePainter extends CustomPainter {
   final double progress;
+  final List<CubeMove> moves;
   final List<List<CubeSticker3D>> stepStates;
+  final double holdStart;
+  final double turnFraction;
+  final double Function(double t)? turnEase;
 
   const _SelfSolvingCubePainter({
     required this.progress,
+    required this.moves,
     required this.stepStates,
+    this.holdStart = 0.10,
+    this.turnFraction = 0.80,
+    this.turnEase,
   });
 
   static const double _cos30 = 0.8660254037844386;
@@ -301,13 +387,11 @@ class _SelfSolvingCubePainter extends CustomPainter {
     // Matches the visual footprint of the original 80 px isometric hero cube.
     final unit = size.width * 0.153;
 
-    final totalMoves = kHeroCubeSolveMoves.length;
+    final totalMoves = moves.length;
     List<CubeSticker3D> stickers;
     CubeMove? activeMove;
     double activeAngle = 0.0;
 
-    // Hold clearly on the scrambled pose (0..0.10, ~540 ms) before solving.
-    const double holdStart = 0.10;
     if (progress <= holdStart) {
       stickers = stepStates.first;
     } else if (progress >= 1.0) {
@@ -316,11 +400,11 @@ class _SelfSolvingCubePainter extends CustomPainter {
       final scaled = ((progress - holdStart) / (1.0 - holdStart)) * totalMoves;
       final moveIndex = scaled.floor().clamp(0, totalMoves - 1);
       final slotT = (scaled - moveIndex).clamp(0.0, 1.0);
-      // 80% smooth mechanical turn (~486 ms), 20% crisp lock dwell (~121 ms).
-      final turnT = (slotT / 0.80).clamp(0.0, 1.0);
+      final turnT = (slotT / turnFraction).clamp(0.0, 1.0);
       stickers = stepStates[moveIndex];
-      activeMove = kHeroCubeSolveMoves[moveIndex];
-      final eased = Curves.easeInOutCubic.transform(turnT);
+      activeMove = moves[moveIndex];
+      final easeFn = turnEase ?? Curves.easeInOutCubic.transform;
+      final eased = easeFn(turnT);
       activeAngle = activeMove.direction * (math.pi / 2) * eased;
     }
 
@@ -445,7 +529,9 @@ class _SelfSolvingCubePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SelfSolvingCubePainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress ||
+      oldDelegate.moves != moves ||
+      oldDelegate.turnEase != turnEase;
 }
 
 /// Momentary diagonal brushed-metallic light ribbon that sweeps across a card
@@ -534,4 +620,65 @@ class _MetallicSheenPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MetallicSheenPainter oldDelegate) =>
       oldDelegate.progress != progress;
+}
+
+/// Continuously scrambling and solving 3D isometric Rubik's cube for empty
+/// states. Uses a ping-pong (`reverse: true`) loop for seamless zero-jump
+/// motion and renders statically under reduced motion.
+class LoopingScrambleCube extends StatefulWidget {
+  final double size;
+
+  const LoopingScrambleCube({
+    super.key,
+    this.size = 76,
+  });
+
+  @override
+  State<LoopingScrambleCube> createState() => _LoopingScrambleCubeState();
+}
+
+class _LoopingScrambleCubeState extends State<LoopingScrambleCube>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 1.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => SelfSolvingCubeMark(
+          size: widget.size,
+          progress: reduceMotion ? 1.0 : _controller.value,
+          reduceMotion: reduceMotion,
+        ),
+      ),
+    );
+  }
 }
