@@ -6,6 +6,7 @@ import 'package:cornercut/app.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/profile.dart';
@@ -18,7 +19,6 @@ import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -168,7 +168,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final hasStreak = data.streakDays > 0;
     final progress = (data.todaySolves / data.dailyGoal).clamp(0.0, 1.0);
     final goalReached = data.todaySolves >= data.dailyGoal;
-    final dateLabel = DateFormat('EEEE, MMM d').format(now);
     final hasBestSingle = !data.summary.bestSingle.isMissing &&
         !data.summary.bestSingle.isDnf;
     final splashStreak = _pendingStreakSplash;
@@ -254,34 +253,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Expanded(
-                                      child: Text.rich(
-                                        TextSpan(
-                                          style: AppTheme.labelStyle.copyWith(
-                                            fontSize: 12.5,
-                                            color: AppTheme.textTertiary,
-                                          ),
-                                          children: [
-                                            TextSpan(
-                                              text: hasBestSingle
-                                                  ? '$dateLabel · Ready to chase '
-                                                  : '$dateLabel · First solve awaits',
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          showEventPickerSheet(
+                                            context,
+                                            title: 'PB TO CHASE',
+                                            selectedEvent: data.focusEvent,
+                                            onSelected: (event) {
+                                              ref
+                                                  .read(
+                                                    settingsRepositoryProvider,
+                                                  )
+                                                  .setFocusEvent(event.id);
+                                            },
+                                          );
+                                        },
+                                        child: Text.rich(
+                                          TextSpan(
+                                            style: AppTheme.labelStyle.copyWith(
+                                              fontSize: 12.5,
+                                              color: AppTheme.textTertiary,
                                             ),
-                                            if (hasBestSingle) ...[
+                                            children: [
                                               TextSpan(
-                                                text: data.summary.bestSingle
-                                                    .format(),
-                                                style: AppTheme.monoDeltaStyle
-                                                    .copyWith(
-                                                  fontSize: 12.5,
-                                                  color: AppTheme.textPrimary,
-                                                ),
+                                                text: hasBestSingle
+                                                    ? 'Ready to chase ${data.focusEvent.shortLabel} · '
+                                                    : '${data.focusEvent.shortLabel} · First solve awaits',
                                               ),
-                                              const TextSpan(text: '?'),
+                                              if (hasBestSingle) ...[
+                                                TextSpan(
+                                                  text: data.summary.bestSingle
+                                                      .format(),
+                                                  style: AppTheme.monoDeltaStyle
+                                                      .copyWith(
+                                                    fontSize: 12.5,
+                                                    color: AppTheme.textPrimary,
+                                                  ),
+                                                ),
+                                                const TextSpan(text: '?'),
+                                              ],
                                             ],
-                                          ],
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     const SizedBox(width: AppTheme.space8),

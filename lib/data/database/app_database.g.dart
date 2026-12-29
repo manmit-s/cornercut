@@ -1000,6 +1000,18 @@ class $SettingsTable extends Settings
     requiredDuringInsert: false,
     defaultValue: const Constant('333'),
   );
+  static const VerificationMeta _focusEventMeta = const VerificationMeta(
+    'focusEvent',
+  );
+  @override
+  late final GeneratedColumn<String> focusEvent = GeneratedColumn<String>(
+    'focus_event',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('333'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1007,6 +1019,7 @@ class $SettingsTable extends Settings
     lastStreakCelebratedDate,
     lastStreakCelebratedCount,
     activeEvent,
+    focusEvent,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1059,6 +1072,12 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('focus_event')) {
+      context.handle(
+        _focusEventMeta,
+        focusEvent.isAcceptableOrUnknown(data['focus_event']!, _focusEventMeta),
+      );
+    }
     return context;
   }
 
@@ -1088,6 +1107,10 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}active_event'],
       )!,
+      focusEvent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}focus_event'],
+      )!,
     );
   }
 
@@ -1103,12 +1126,14 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final String? lastStreakCelebratedDate;
   final int lastStreakCelebratedCount;
   final String activeEvent;
+  final String focusEvent;
   const SettingsRow({
     required this.id,
     required this.inspectionEnabled,
     this.lastStreakCelebratedDate,
     required this.lastStreakCelebratedCount,
     required this.activeEvent,
+    required this.focusEvent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1124,6 +1149,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       lastStreakCelebratedCount,
     );
     map['active_event'] = Variable<String>(activeEvent);
+    map['focus_event'] = Variable<String>(focusEvent);
     return map;
   }
 
@@ -1136,6 +1162,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           : Value(lastStreakCelebratedDate),
       lastStreakCelebratedCount: Value(lastStreakCelebratedCount),
       activeEvent: Value(activeEvent),
+      focusEvent: Value(focusEvent),
     );
   }
 
@@ -1154,6 +1181,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
         json['lastStreakCelebratedCount'],
       ),
       activeEvent: serializer.fromJson<String>(json['activeEvent']),
+      focusEvent: serializer.fromJson<String>(json['focusEvent']),
     );
   }
   @override
@@ -1169,6 +1197,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
         lastStreakCelebratedCount,
       ),
       'activeEvent': serializer.toJson<String>(activeEvent),
+      'focusEvent': serializer.toJson<String>(focusEvent),
     };
   }
 
@@ -1178,6 +1207,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<String?> lastStreakCelebratedDate = const Value.absent(),
     int? lastStreakCelebratedCount,
     String? activeEvent,
+    String? focusEvent,
   }) => SettingsRow(
     id: id ?? this.id,
     inspectionEnabled: inspectionEnabled ?? this.inspectionEnabled,
@@ -1187,6 +1217,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     lastStreakCelebratedCount:
         lastStreakCelebratedCount ?? this.lastStreakCelebratedCount,
     activeEvent: activeEvent ?? this.activeEvent,
+    focusEvent: focusEvent ?? this.focusEvent,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -1203,6 +1234,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       activeEvent: data.activeEvent.present
           ? data.activeEvent.value
           : this.activeEvent,
+      focusEvent: data.focusEvent.present
+          ? data.focusEvent.value
+          : this.focusEvent,
     );
   }
 
@@ -1213,7 +1247,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('inspectionEnabled: $inspectionEnabled, ')
           ..write('lastStreakCelebratedDate: $lastStreakCelebratedDate, ')
           ..write('lastStreakCelebratedCount: $lastStreakCelebratedCount, ')
-          ..write('activeEvent: $activeEvent')
+          ..write('activeEvent: $activeEvent, ')
+          ..write('focusEvent: $focusEvent')
           ..write(')'))
         .toString();
   }
@@ -1225,6 +1260,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     lastStreakCelebratedDate,
     lastStreakCelebratedCount,
     activeEvent,
+    focusEvent,
   );
   @override
   bool operator ==(Object other) =>
@@ -1234,7 +1270,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.inspectionEnabled == this.inspectionEnabled &&
           other.lastStreakCelebratedDate == this.lastStreakCelebratedDate &&
           other.lastStreakCelebratedCount == this.lastStreakCelebratedCount &&
-          other.activeEvent == this.activeEvent);
+          other.activeEvent == this.activeEvent &&
+          other.focusEvent == this.focusEvent);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -1243,12 +1280,14 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<String?> lastStreakCelebratedDate;
   final Value<int> lastStreakCelebratedCount;
   final Value<String> activeEvent;
+  final Value<String> focusEvent;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.inspectionEnabled = const Value.absent(),
     this.lastStreakCelebratedDate = const Value.absent(),
     this.lastStreakCelebratedCount = const Value.absent(),
     this.activeEvent = const Value.absent(),
+    this.focusEvent = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -1256,6 +1295,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.lastStreakCelebratedDate = const Value.absent(),
     this.lastStreakCelebratedCount = const Value.absent(),
     this.activeEvent = const Value.absent(),
+    this.focusEvent = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -1263,6 +1303,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<String>? lastStreakCelebratedDate,
     Expression<int>? lastStreakCelebratedCount,
     Expression<String>? activeEvent,
+    Expression<String>? focusEvent,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1272,6 +1313,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (lastStreakCelebratedCount != null)
         'last_streak_celebrated_count': lastStreakCelebratedCount,
       if (activeEvent != null) 'active_event': activeEvent,
+      if (focusEvent != null) 'focus_event': focusEvent,
     });
   }
 
@@ -1281,6 +1323,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<String?>? lastStreakCelebratedDate,
     Value<int>? lastStreakCelebratedCount,
     Value<String>? activeEvent,
+    Value<String>? focusEvent,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -1290,6 +1333,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       lastStreakCelebratedCount:
           lastStreakCelebratedCount ?? this.lastStreakCelebratedCount,
       activeEvent: activeEvent ?? this.activeEvent,
+      focusEvent: focusEvent ?? this.focusEvent,
     );
   }
 
@@ -1315,6 +1359,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (activeEvent.present) {
       map['active_event'] = Variable<String>(activeEvent.value);
     }
+    if (focusEvent.present) {
+      map['focus_event'] = Variable<String>(focusEvent.value);
+    }
     return map;
   }
 
@@ -1325,7 +1372,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('inspectionEnabled: $inspectionEnabled, ')
           ..write('lastStreakCelebratedDate: $lastStreakCelebratedDate, ')
           ..write('lastStreakCelebratedCount: $lastStreakCelebratedCount, ')
-          ..write('activeEvent: $activeEvent')
+          ..write('activeEvent: $activeEvent, ')
+          ..write('focusEvent: $focusEvent')
           ..write(')'))
         .toString();
   }
@@ -1850,6 +1898,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<String?> lastStreakCelebratedDate,
       Value<int> lastStreakCelebratedCount,
       Value<String> activeEvent,
+      Value<String> focusEvent,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -1858,6 +1907,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<String?> lastStreakCelebratedDate,
       Value<int> lastStreakCelebratedCount,
       Value<String> activeEvent,
+      Value<String> focusEvent,
     });
 
 class $$SettingsTableFilterComposer
@@ -1891,6 +1941,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get activeEvent => $composableBuilder(
     column: $table.activeEvent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get focusEvent => $composableBuilder(
+    column: $table.focusEvent,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1928,6 +1983,11 @@ class $$SettingsTableOrderingComposer
     column: $table.activeEvent,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get focusEvent => $composableBuilder(
+    column: $table.focusEvent,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -1959,6 +2019,11 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<String> get activeEvent => $composableBuilder(
     column: $table.activeEvent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get focusEvent => $composableBuilder(
+    column: $table.focusEvent,
     builder: (column) => column,
   );
 }
@@ -1999,12 +2064,14 @@ class $$SettingsTableTableManager
                 Value<String?> lastStreakCelebratedDate = const Value.absent(),
                 Value<int> lastStreakCelebratedCount = const Value.absent(),
                 Value<String> activeEvent = const Value.absent(),
+                Value<String> focusEvent = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 inspectionEnabled: inspectionEnabled,
                 lastStreakCelebratedDate: lastStreakCelebratedDate,
                 lastStreakCelebratedCount: lastStreakCelebratedCount,
                 activeEvent: activeEvent,
+                focusEvent: focusEvent,
               ),
           createCompanionCallback:
               ({
@@ -2013,12 +2080,14 @@ class $$SettingsTableTableManager
                 Value<String?> lastStreakCelebratedDate = const Value.absent(),
                 Value<int> lastStreakCelebratedCount = const Value.absent(),
                 Value<String> activeEvent = const Value.absent(),
+                Value<String> focusEvent = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 inspectionEnabled: inspectionEnabled,
                 lastStreakCelebratedDate: lastStreakCelebratedDate,
                 lastStreakCelebratedCount: lastStreakCelebratedCount,
                 activeEvent: activeEvent,
+                focusEvent: focusEvent,
               ),
           withReferenceMapper: (p0) => p0
               .map(

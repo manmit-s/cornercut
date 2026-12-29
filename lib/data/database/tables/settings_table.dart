@@ -10,6 +10,7 @@ class Settings extends Table {
   IntColumn get lastStreakCelebratedCount =>
       integer().withDefault(const Constant(0))();
   TextColumn get activeEvent => text().withDefault(const Constant('333'))();
+  TextColumn get focusEvent => text().withDefault(const Constant('333'))();
 
   @override
   Set<Column> get primaryKey => {id};

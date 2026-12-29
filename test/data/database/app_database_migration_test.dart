@@ -77,10 +77,11 @@ void main() {
       );
       expect((await solveRepo.getActiveSolves()).length, 2);
 
-      // Schema version must now be bumped to 5.
+      // Schema version must now be bumped to 6.
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 5);
+      expect(versionRows.single.read<int>('user_version'), 6);
       expect(settings.activeEvent, '333');
+      expect(settings.focusEvent, '333');
     });
 
     test('upgrades cleanly when user_version is 3 and settings columns are missing', () async {
@@ -139,7 +140,7 @@ void main() {
       expect(updated.lastStreakCelebratedCount, 4);
 
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 5);
+      expect(versionRows.single.read<int>('user_version'), 6);
     });
 
     test('upgrades cleanly from v4 to v5 adding active_event and solves index', () async {
@@ -214,7 +215,10 @@ void main() {
       expect((await solveRepo.getAllActiveSolves()).length, 2);
 
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 5);
+      expect(versionRows.single.read<int>('user_version'), 6);
+
+      await settingsRepo.setFocusEvent('444');
+      expect((await settingsRepo.getSettings()).focusEvent, '444');
 
       final idxRows = await db
           .customSelect(

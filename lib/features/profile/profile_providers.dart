@@ -111,6 +111,8 @@ class ProfileViewData {
 final profileViewDataProvider = Provider<ProfileViewData>((ref) {
   final solvesNewestFirst =
       ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+  final allSolvesNewestFirst =
+      ref.watch(allActiveSolvesStreamProvider).value ?? const <Solve>[];
   final profile = ref.watch(profileStreamProvider).value ??
       const Profile(id: 'default', displayName: 'Cuber', username: 'cuber');
   final inspectionEnabled =
@@ -121,8 +123,9 @@ final profileViewDataProvider = Provider<ProfileViewData>((ref) {
   final summary = StatsCalculator.computeSummary(
     chronological.map((s) => s.toStatSolve()).toList(),
   );
+  // Streak is unified across all WCA events (any solve keeps it alive).
   final streakDays = StatsCalculator.computeStreakDays(
-    chronological.map((s) => s.toStreakSolve()).toList(),
+    allSolvesNewestFirst.reversed.map((s) => s.toStreakSolve()).toList(),
     now: now,
   );
   final historyGroups = groupSolvesByLocalDay(solvesNewestFirst, now);

@@ -37,6 +37,12 @@ final activeEventProvider = Provider<WcaEvent>((ref) {
   return WcaEvent.fromId(settings?.activeEvent);
 });
 
+/// Puzzle event whose PB is featured on Home ("Ready to chase …?").
+final focusEventProvider = Provider<WcaEvent>((ref) {
+  final settings = ref.watch(settingsStreamProvider).value;
+  return WcaEvent.fromId(settings?.focusEvent);
+});
+
 /// Active (non-deleted) solves scoped strictly to [activeEventProvider].
 final activeSolvesStreamProvider = StreamProvider<List<Solve>>((ref) {
   final event = ref.watch(activeEventProvider);

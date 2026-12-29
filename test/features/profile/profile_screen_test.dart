@@ -231,4 +231,49 @@ void main() {
     await tester.pump(Duration.zero);
     tempDir.deleteSync(recursive: true);
   });
+
+  testWidgets('streak stays unified across all WCA events on Profile', (
+    tester,
+  ) async {
+    final repo = SolveRepository(db);
+    // Yesterday: 3x3 solve; Today: 4x4 solve. Active event: 2x2 (0 solves).
+    await repo.saveSolve(
+      event: '333',
+      rawMs: 12000,
+      penalty: SolvePenalty.none,
+      scramble: 'R U',
+      createdAt: now.subtract(const Duration(days: 1)),
+    );
+    await repo.saveSolve(
+      event: '444',
+      rawMs: 48000,
+      penalty: SolvePenalty.none,
+      scramble: 'Rw U',
+      createdAt: now,
+    );
+    await SettingsRepository(db).setActiveEvent('222');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          homeNowProvider.overrideWithValue(() => now),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: const ProfileScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.pump(const Duration(milliseconds: 80));
+
+    expect(find.bySemanticsLabel(RegExp('Streak 2 days')), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // Unified streak across 3x3 + 4x4
+    expect(find.text('0'), findsOneWidget); // 0 solves in selected 2x2 event
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  });
 }

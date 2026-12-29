@@ -78,18 +78,37 @@ class EventPickerPill extends ConsumerWidget {
 }
 
 /// Opens the unified frosted-glass WCA event picker bottom sheet.
-Future<void> showEventPickerSheet(BuildContext context) {
+///
+/// When [onSelected] is omitted, updates [Settings.activeEvent].
+Future<void> showEventPickerSheet(
+  BuildContext context, {
+  String title = 'SELECT EVENT',
+  WcaEvent? selectedEvent,
+  ValueChanged<WcaEvent>? onSelected,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0xBA06080A),
     isScrollControlled: true,
-    builder: (_) => const _EventPickerSheet(),
+    builder: (_) => _EventPickerSheet(
+      title: title,
+      selectedEvent: selectedEvent,
+      onSelected: onSelected,
+    ),
   );
 }
 
 class _EventPickerSheet extends ConsumerStatefulWidget {
-  const _EventPickerSheet();
+  final String title;
+  final WcaEvent? selectedEvent;
+  final ValueChanged<WcaEvent>? onSelected;
+
+  const _EventPickerSheet({
+    required this.title,
+    this.selectedEvent,
+    this.onSelected,
+  });
 
   @override
   ConsumerState<_EventPickerSheet> createState() => _EventPickerSheetState();
@@ -101,15 +120,21 @@ class _EventPickerSheetState extends ConsumerState<_EventPickerSheet> {
   @override
   void initState() {
     super.initState();
-    // Auto-expand if the active event lives inside the extra blind/FMC section.
-    final active = ref.read(activeEventProvider);
+    // Auto-expand if the selected event lives inside the extra blind/FMC section.
+    final WcaEvent active =
+        widget.selectedEvent ?? ref.read(activeEventProvider);
     if (!active.isPrimary) {
       _showMore = true;
     }
   }
 
   Future<void> _select(WcaEvent event) async {
-    await ref.read(settingsRepositoryProvider).setActiveEvent(event.id);
+    final callback = widget.onSelected;
+    if (callback != null) {
+      callback(event);
+    } else {
+      await ref.read(settingsRepositoryProvider).setActiveEvent(event.id);
+    }
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -117,7 +142,8 @@ class _EventPickerSheetState extends ConsumerState<_EventPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final active = ref.watch(activeEventProvider);
+    final WcaEvent active =
+        widget.selectedEvent ?? ref.watch(activeEventProvider);
     final counts =
         ref.watch(eventCountsStreamProvider).value ?? const <String, int>{};
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -165,7 +191,7 @@ class _EventPickerSheetState extends ConsumerState<_EventPickerSheet> {
                       children: [
                         Expanded(
                           child: Text(
-                            'SELECT EVENT',
+                            widget.title,
                             style: AppTheme.sectionLabelStyle.copyWith(
                               fontSize: 12.5,
                               letterSpacing: 1.2,
