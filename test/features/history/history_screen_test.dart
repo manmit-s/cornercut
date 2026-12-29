@@ -288,4 +288,107 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
+
+  testWidgets('time filter rejects NaN/Infinity without crashing and accepts mm:ss.xx input', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await repo.saveSolve(
+      rawMs: 55000,
+      penalty: SolvePenalty.none,
+      scramble: 'R U',
+      createdAt: now.subtract(const Duration(minutes: 4)),
+    );
+    await repo.saveSolve(
+      rawMs: 72500, // 1:12.50
+      penalty: SolvePenalty.none,
+      scramble: 'L D',
+      createdAt: now.subtract(const Duration(minutes: 2)),
+    );
+
+    try {
+      await _pumpHistory(tester, db);
+
+      await tester.tap(find.text('Time'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      for (final bad in const ['NaN', 'Infinity', '-Infinity', '1:75', '0']) {
+        await tester.enterText(find.byType(TextField).last, bad);
+        await tester.tap(find.text('Apply'));
+        await tester.pump();
+        expect(find.textContaining('Enter a valid time'), findsOneWidget);
+      }
+
+      await tester.enterText(find.byType(TextField).last, '1:05.50');
+      await tester.tap(find.text('Apply'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('< 1:05.50'), findsOneWidget);
+      expect(find.text('55.00'), findsWidgets);
+      expect(find.text('1:12.50'), findsNothing);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
+
+  testWidgets('multi-select prunes hidden solves when filters change so Delete never removes unseen solves', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await repo.saveSolve(
+      rawMs: 10100, // PB
+      penalty: SolvePenalty.none,
+      scramble: 'R U',
+      createdAt: now.subtract(const Duration(minutes: 6)),
+    );
+    await repo.saveSolve(
+      rawMs: 11200,
+      penalty: SolvePenalty.none,
+      scramble: 'L D',
+      createdAt: now.subtract(const Duration(minutes: 4)),
+    );
+    await repo.saveSolve(
+      rawMs: 12300,
+      penalty: SolvePenalty.none,
+      scramble: 'F R',
+      createdAt: now.subtract(const Duration(minutes: 2)),
+    );
+
+    try {
+      await _pumpHistory(tester, db);
+
+      // Select two non-PB solves.
+      await tester.longPress(find.text('11.20').last);
+      await tester.pump();
+      await tester.tap(find.text('12.30'));
+      await tester.pump();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      // Filter down to PB only -> 11.20 and 12.30 are no longer visible.
+      await tester.tap(find.text('PB'));
+      await tester.pump();
+      expect(find.text('0 selected'), findsOneWidget);
+      expect(find.text('0 solves selected'), findsOneWidget);
+
+      // Select visible PB and delete -> only 10.10 must be deleted.
+      await tester.tap(find.text('10.10').last);
+      await tester.pump();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('1 solve deleted'), findsOneWidget);
+
+      final remaining = await repo.getActiveSolves();
+      expect(remaining.length, 2);
+      expect(remaining.map((s) => s.rawMs).toSet(), {11200, 12300});
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
 }

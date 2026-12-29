@@ -124,8 +124,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     });
   }
 
-  Future<void> _deleteSelected() async {
-    final idsToDelete = _selectedIds.toList();
+  Future<void> _deleteSelected(Set<String> visibleIds) async {
+    final idsToDelete = _selectedIds.where(visibleIds.contains).toList();
     if (idsToDelete.isEmpty) {
       return;
     }
@@ -186,6 +186,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         .length;
 
     final visibleIds = data.filteredSolves.map((s) => s.id).toSet();
+    ref.listen<HistoryViewData>(historyViewDataProvider, (_, next) {
+      if (!_selectionMode) {
+        return;
+      }
+      final nextVisible = next.filteredSolves.map((s) => s.id).toSet();
+      if (_selectedIds.any((id) => !nextVisible.contains(id))) {
+        setState(() => _selectedIds.retainAll(nextVisible));
+      }
+    });
     final activeSelectedCount =
         _selectedIds.where(visibleIds.contains).length;
     final allVisibleSelected =
@@ -218,7 +227,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       onPressed: _exitSelectionMode,
                     ),
                   ),
-                  title: Text('${_selectedIds.length} selected'),
+                  title: Text('$activeSelectedCount selected'),
                   actions: [
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
@@ -309,7 +318,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${_selectedIds.length} ${_selectedIds.length == 1 ? 'solve' : 'solves'} selected',
+                            '$activeSelectedCount ${activeSelectedCount == 1 ? 'solve' : 'solves'} selected',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.bodyStyle.copyWith(fontSize: 14),
@@ -321,8 +330,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           child: ChunkyButton(
                             height: AppTheme.minTouchTarget,
                             variant: ChunkyButtonVariant.danger,
-                            onPressed:
-                                _selectedIds.isEmpty ? null : _deleteSelected,
+                            onPressed: activeSelectedCount == 0
+                                ? null
+                                : () => _deleteSelected(visibleIds),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -1242,13 +1252,11 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
   }
 
   void _apply() {
-    final raw = _controller.text.trim();
-    final seconds = double.tryParse(raw);
-    if (seconds == null || seconds <= 0 || seconds > 3600) {
-      setState(() => _error = 'Enter a valid time in seconds (e.g. 12.5)');
+    final ms = parseTimeFilterMs(_controller.text);
+    if (ms == null) {
+      setState(() => _error = 'Enter a valid time (e.g. 12.5 or 1:05.50)');
       return;
     }
-    final ms = (seconds * 1000).round();
     Navigator.of(context).pop(
       _TimeFilterResult.apply(operator: _operator, thresholdMs: ms),
     );
@@ -1316,8 +1324,7 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
               TextField(
                 controller: _controller,
                 autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: TextInputType.datetime,
                 style: AppTheme.monoBodyStyle.copyWith(fontSize: 18),
                 onChanged: (_) {
                   if (_error != null) {
@@ -1326,14 +1333,10 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                 },
                 onSubmitted: (_) => _apply(),
                 decoration: glassInputDecoration(
-                  hintText: '12.00',
+                  hintText: '12.00 or 1:05.50',
                   hintStyle: AppTheme.monoBodyStyle.copyWith(
                     color: AppTheme.textTertiary,
-                    fontSize: 18,
-                  ),
-                  suffixText: 's',
-                  suffixStyle: AppTheme.monoBodyStyle.copyWith(
-                    color: AppTheme.textMuted,
+                    fontSize: 16,
                   ),
                   errorText: _error,
                 ),
