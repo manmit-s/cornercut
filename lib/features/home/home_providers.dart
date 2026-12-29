@@ -39,7 +39,7 @@ bool _isSameLocalDay(DateTime a, DateTime b) {
 
 final homeViewDataProvider = Provider<HomeViewData>((ref) {
   final solvesNewestFirst =
-      ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+      ref.watch(allActiveSolvesStreamProvider).value ?? const <Solve>[];
   final profile = ref.watch(profileStreamProvider).value ??
       const Profile(id: 'default', displayName: 'Cuber');
   final now = ref.watch(homeNowProvider)();

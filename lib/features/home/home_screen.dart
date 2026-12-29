@@ -158,7 +158,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(homeViewDataProvider);
-    final solvesReady = ref.watch(activeSolvesStreamProvider).hasValue;
+    final solvesReady = ref.watch(allActiveSolvesStreamProvider).hasValue;
     final settingsAsync = ref.watch(settingsStreamProvider);
     if (solvesReady && settingsAsync.hasValue) {
       _maybeTriggerStreakSplash(data, settingsAsync.requireValue);

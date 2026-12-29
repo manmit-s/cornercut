@@ -112,10 +112,9 @@ void main() {
     expect(find.text('14.00'), findsOneWidget);
     expect(find.text('13.20+'), findsNothing);
 
-    // Toggle to list view and verify comment text displays inline
-    await tester.tap(find.byTooltip('List view'));
-    await tester.pump();
-    expect(find.text('PLL skip'), findsOneWidget);
+    // Top-right AppBar now hosts the puzzle event selector instead of view/sort/select icons
+    expect(find.byTooltip('List view'), findsNothing);
+    expect(find.bySemanticsLabel('Select puzzle event: 3×3'), findsOneWidget);
 
     // Reset to All and open SolveDetailSheet (verifies 2D net + comment + copy button)
     await tester.tap(find.text('All'));
@@ -273,8 +272,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect((await repo.getActiveSolves()).length, 3);
 
-    // Enter selection via AppBar button and Select all
-    await tester.tap(find.byTooltip('Select solves'));
+    // Enter selection via long-press and Select all
+    await tester.longPress(find.text('11.20').last);
     await tester.pump();
     await tester.tap(find.byTooltip('Select all'));
     await tester.pump();

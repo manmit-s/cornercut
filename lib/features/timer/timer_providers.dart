@@ -198,6 +198,14 @@ class TimerController extends Notifier<TimerViewState> {
       }
     });
 
+    ref.listen(activeEventProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        if (_machine.phase == TimerPhase.idle) {
+          state = state.copyWith(clearLastSolve: true);
+        }
+      }
+    });
+
     ref.listen(scrambleControllerProvider, (_, next) {
       _activeScramble = next.value;
       final ready = next.hasValue && (_activeScramble?.isNotEmpty ?? false);
@@ -279,11 +287,13 @@ class TimerController extends Notifier<TimerViewState> {
   }
 
   /// Applies a validated user-provided scramble when not actively running a solve.
-  void setCustomScramble(String scramble) {
+  void setCustomScramble(String scramble, {String? svg}) {
     if (_machine.phase == TimerPhase.running) {
       return;
     }
-    ref.read(scrambleControllerProvider.notifier).setCustomScramble(scramble);
+    ref
+        .read(scrambleControllerProvider.notifier)
+        .setCustomScramble(scramble, svg: svg);
   }
 
   /// Toggles `+2` or `DNF` on the inline last solve (tapping the active penalty clears to `none`).
@@ -355,6 +365,7 @@ class TimerController extends Notifier<TimerViewState> {
     }
     try {
       final saved = await ref.read(solveRepositoryProvider).saveSolve(
+            event: ref.read(activeEventProvider).id,
             rawMs: current.rawMs,
             penalty: current.penalty,
             scramble: current.scramble,
@@ -515,6 +526,7 @@ class TimerController extends Notifier<TimerViewState> {
     Object? saveError;
     try {
       saved = await ref.read(solveRepositoryProvider).saveSolve(
+            event: ref.read(activeEventProvider).id,
             rawMs: payload.rawMs,
             penalty: payload.penalty,
             scramble: payload.scramble,

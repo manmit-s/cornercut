@@ -8,15 +8,16 @@ import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/history/history_providers.dart';
+import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Dedicated History screen inspired by compact 3-column solve grids,
@@ -256,44 +257,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                   title: const Text('History'),
                   actions: [
-                    if (data.filteredSolves.isNotEmpty)
-                      GlassIconButton(
-                        icon: CornerCutIconType.checklist,
-                        tooltip: 'Select solves',
-                        visualSize: 36,
-                        iconSize: 17,
-                        color: AppTheme.textMuted,
-                        onPressed: _enterSelectionMode,
-                      ),
-                    GlassIconButton(
-                      icon: filterState.sort == HistorySort.newest
-                          ? CornerCutIconType.clock
-                          : CornerCutIconType.speed,
-                      tooltip: filterState.sort == HistorySort.newest
-                          ? 'Sort by fastest'
-                          : 'Sort by newest',
-                      visualSize: 36,
-                      iconSize: 17,
-                      tone: filterState.sort == HistorySort.fastest
-                          ? GlassTone.mint
-                          : GlassTone.neutral,
-                      color: filterState.sort == HistorySort.fastest
-                          ? AppTheme.primary
-                          : AppTheme.textMuted,
-                      onPressed: filterController.toggleSort,
+                    const Center(
+                      child: EventPickerPill(compact: true),
                     ),
-                    GlassIconButton(
-                      icon: filterState.viewMode == HistoryViewMode.grid
-                          ? CornerCutIconType.listView
-                          : CornerCutIconType.gridView,
-                      tooltip: filterState.viewMode == HistoryViewMode.grid
-                          ? 'List view'
-                          : 'Grid view',
-                      visualSize: 36,
-                      iconSize: 17,
-                      color: AppTheme.textMuted,
-                      onPressed: filterController.toggleViewMode,
-                    ),
+                    const SizedBox(width: 6),
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: GlassIconButton(
@@ -1876,23 +1843,16 @@ class _EmptyHistoryView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.screenPadding),
-        child: Container(
+        child: GlassPanel(
+          borderRadius: 20,
+          blur: true,
+          mintBottomRim: true,
           padding: const EdgeInsets.all(AppTheme.space24),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-            border: Border.all(color: AppTheme.border, width: 1),
-          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Lottie.asset(
-                AppTheme.emptyStateLottie,
-                width: 84,
-                height: 84,
-                animate: !reduceMotion,
-              ),
-              const SizedBox(height: AppTheme.space12),
+              const LoopingScrambleCube(size: 76),
+              const SizedBox(height: AppTheme.space16),
               Text('No solves yet', style: AppTheme.titleStyle),
               const SizedBox(height: AppTheme.space8),
               Text(
@@ -1901,7 +1861,7 @@ class _EmptyHistoryView extends StatelessWidget {
                 style: AppTheme.labelStyle,
               ),
               const SizedBox(height: AppTheme.space24),
-              ChunkyButton(
+              GlassActionButton(
                 onPressed: onStartSolving,
                 child: const Text('Start solving'),
               ),

@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
@@ -17,7 +19,7 @@ import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:cornercut/features/timer/timer_providers.dart';
 import 'package:cornercut/features/timer/widgets/pb_celebration_overlay.dart';
 import 'package:cornercut/features/timer/widgets/scramble_banner.dart';
-import 'package:cornercut/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net_view.dart';
 import 'package:cornercut/features/timer/widgets/timer_readout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -207,16 +209,25 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     }
   }
 
-  Future<void> _openEditScrambleDialog(String initialScramble) async {
-    final result = await showDialog<String?>(
+  Future<void> _openEditScrambleDialog(
+    WcaEvent event,
+    String initialScramble,
+  ) async {
+    final result = await showDialog<({String scramble, String? svg})?>(
       context: context,
       barrierColor: const Color(0xB30B0C0F),
-      builder: (_) => _CustomScrambleDialog(initialScramble: initialScramble),
+      builder: (_) => _CustomScrambleDialog(
+        event: event,
+        initialScramble: initialScramble,
+      ),
     );
     if (!mounted || result == null) {
       return;
     }
-    ref.read(timerControllerProvider.notifier).setCustomScramble(result);
+    ref.read(timerControllerProvider.notifier).setCustomScramble(
+          result.scramble,
+          svg: result.svg,
+        );
     CornerCutToast.show(
       context,
       message: 'Custom scramble loaded',
@@ -286,6 +297,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     });
 
     final viewState = ref.watch(timerControllerProvider);
+    final activeEvent = ref.watch(activeEventProvider);
     final scrambleAsync = ref.watch(scrambleControllerProvider);
     final activeNewestFirst =
         ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
@@ -457,16 +469,35 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                           duration: chromeDuration,
                           slideOffset: const Offset(0, -0.06),
                           ignorePointer: isRunning || !isIdle,
-                          child: ScrambleBanner(
-                            interactive: isIdle,
-                            onRefresh: isIdle
-                                ? () => controller.refreshScramble()
-                                : null,
-                            onEdit: isIdle &&
-                                    scrambleText != null &&
-                                    scrambleText.isNotEmpty
-                                ? () => _openEditScrambleDialog(scrambleText)
-                                : null,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Center(
+                                  child: EventPickerPill(
+                                    compact: true,
+                                    onBeforeOpen: isIdle
+                                        ? null
+                                        : () => controller.onBackPressed(),
+                                  ),
+                                ),
+                              ),
+                              ScrambleBanner(
+                                interactive: isIdle,
+                                onRefresh: isIdle
+                                    ? () => controller.refreshScramble()
+                                    : null,
+                                onEdit: isIdle &&
+                                        scrambleText != null &&
+                                        scrambleText.isNotEmpty
+                                    ? () => _openEditScrambleDialog(
+                                          activeEvent,
+                                          scrambleText,
+                                        )
+                                    : null,
+                              ),
+                            ],
                           ),
                         ),
                         Expanded(
@@ -754,25 +785,37 @@ class _FadingChromeSlotState extends State<_FadingChromeSlot> {
   }
 }
 
-class _CustomScrambleDialog extends StatefulWidget {
+class _CustomScrambleDialog extends ConsumerStatefulWidget {
+  final WcaEvent event;
   final String initialScramble;
 
-  const _CustomScrambleDialog({required this.initialScramble});
+  const _CustomScrambleDialog({
+    required this.event,
+    required this.initialScramble,
+  });
 
   @override
-  State<_CustomScrambleDialog> createState() => _CustomScrambleDialogState();
+  ConsumerState<_CustomScrambleDialog> createState() =>
+      _CustomScrambleDialogState();
 }
 
-class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
+class _CustomScrambleDialogState extends ConsumerState<_CustomScrambleDialog> {
   late final TextEditingController _controller;
   late ScrambleValidationResult _validation;
+  String? _previewSvg;
+  bool _validating = false;
   String? _shownError;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialScramble);
-    _validation = validateAndNormalizeScramble(widget.initialScramble);
+    _validation = widget.event.uses3x3Net
+        ? validateAndNormalizeScramble(widget.initialScramble)
+        : ScrambleValidationResult.valid(widget.initialScramble.trim());
+    if (!widget.event.uses3x3Net) {
+      unawaited(_refreshRemotePreview(widget.initialScramble));
+    }
   }
 
   @override
@@ -781,31 +824,92 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
     super.dispose();
   }
 
-  void _onChanged(String value) {
-    final result = validateAndNormalizeScramble(value);
-    setState(() {
-      _validation = result;
-      if (_shownError != null) {
-        _shownError = result.error;
+  Future<void> _refreshRemotePreview(String raw) async {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      if (mounted) {
+        setState(() => _previewSvg = null);
       }
-    });
-  }
-
-  void _apply() {
-    final result = validateAndNormalizeScramble(_controller.text);
-    if (!result.isValid) {
-      setState(() {
-        _validation = result;
-        _shownError = result.error;
-      });
       return;
     }
-    Navigator.of(context).pop(result.normalized);
+    try {
+      final svg = await ref
+          .read(scrambleServiceProvider)
+          .validateAndDraw(widget.event, trimmed);
+      if (mounted) {
+        setState(() => _previewSvg = svg);
+      }
+    } catch (_) {
+      // Final validation error is surfaced on Apply.
+    }
+  }
+
+  void _onChanged(String value) {
+    if (widget.event.uses3x3Net) {
+      final result = validateAndNormalizeScramble(value);
+      setState(() {
+        _validation = result;
+        if (_shownError != null) {
+          _shownError = result.error;
+        }
+      });
+    } else {
+      setState(() {
+        _shownError = null;
+      });
+    }
+  }
+
+  Future<void> _apply() async {
+    final raw = _controller.text.trim();
+    if (widget.event.uses3x3Net) {
+      final result = validateAndNormalizeScramble(raw);
+      if (!result.isValid) {
+        setState(() {
+          _validation = result;
+          _shownError = result.error;
+        });
+        return;
+      }
+      Navigator.of(context).pop((scramble: result.normalized!, svg: null));
+      return;
+    }
+
+    if (raw.isEmpty) {
+      setState(() => _shownError = 'Enter a scramble first.');
+      return;
+    }
+
+    setState(() {
+      _validating = true;
+      _shownError = null;
+    });
+    try {
+      final svg = await ref
+          .read(scrambleServiceProvider)
+          .validateAndDraw(widget.event, raw);
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop((scramble: raw, svg: svg));
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _validating = false;
+        _shownError = error.toString().replaceFirst('ScrambleException: ', '');
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final previewScramble = _validation.normalized;
+    final previewScramble =
+        widget.event.uses3x3Net ? _validation.normalized : _controller.text.trim();
+    final helperText = widget.event.uses3x3Net
+        ? "Enter a 3×3 scramble using U, D, L, R, F, B with ' or 2."
+        : 'Enter a valid official ${widget.event.label} scramble.';
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -825,21 +929,32 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit scramble', style: AppTheme.titleStyle),
-              const SizedBox(height: AppTheme.space4),
               Text(
-                "Enter a 3×3 scramble using U, D, L, R, F, B with ' or 2.",
-                style: AppTheme.labelStyle,
+                widget.event == WcaEvent.three33
+                    ? 'Edit scramble'
+                    : 'Edit ${widget.event.shortLabel} scramble',
+                style: AppTheme.titleStyle,
               ),
+              const SizedBox(height: AppTheme.space4),
+              Text(helperText, style: AppTheme.labelStyle),
               const SizedBox(height: AppTheme.space16),
               GlassPanel(
                 borderRadius: 16,
                 diagonalSheen: false,
-                height: 108,
+                height: 112,
                 padding: const EdgeInsets.all(AppTheme.space12),
                 child: Center(
-                  child: previewScramble != null
-                      ? ScrambleNet(scramble: previewScramble, height: 82)
+                  child: (previewScramble != null &&
+                          previewScramble.isNotEmpty)
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ScrambleNetView(
+                            event: widget.event,
+                            scramble: previewScramble,
+                            svg: _previewSvg,
+                            height: 84,
+                          ),
+                        )
                       : Text(
                           'Enter a valid scramble to preview',
                           textAlign: TextAlign.center,
@@ -856,14 +971,18 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
                 autofocus: true,
                 autocorrect: false,
                 enableSuggestions: false,
-                maxLines: 3,
+                maxLines: widget.event.layoutTier == ScrambleLayoutTier.extraLong
+                    ? 5
+                    : 3,
                 style: AppTheme.monoBodyStyle.copyWith(
-                  fontSize: 14,
+                  fontSize: 13.5,
                   height: 1.45,
                 ),
                 onChanged: _onChanged,
                 decoration: glassInputDecoration(
-                  hintText: "R U2 F' L D B2 R' U F2 D'",
+                  hintText: widget.event.uses3x3Net
+                      ? "R U2 F' L D B2 R' U F2 D'"
+                      : 'Paste ${widget.event.label} scramble…',
                   hintStyle: AppTheme.monoDeltaStyle.copyWith(
                     color: AppTheme.textTertiary,
                   ),
@@ -896,7 +1015,7 @@ class _CustomScrambleDialogState extends State<_CustomScrambleDialog> {
                     width: 96,
                     child: ChunkyButton(
                       height: AppTheme.minTouchTarget,
-                      onPressed: _apply,
+                      onPressed: _validating ? null : _apply,
                       child: const Text('Apply'),
                     ),
                   ),

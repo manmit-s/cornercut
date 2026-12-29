@@ -1,17 +1,18 @@
 import 'package:cornercut/app.dart';
+import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/bests/bests_providers.dart';
 import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Dedicated Records / Bests screen showcasing personal record ladder,
@@ -168,6 +169,8 @@ class BestsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(bestsViewDataProvider);
+    final activeEvent = ref.watch(activeEventProvider);
+    final isMo3Event = activeEvent.rankFormat == WcaRankFormat.mo3;
     final report = data.report;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final dateFmt = DateFormat('MMM d, yyyy');
@@ -192,25 +195,11 @@ class BestsScreen extends ConsumerWidget {
             ),
           ),
           title: const Text('Bests'),
-          actions: [
+          actions: const [
             Padding(
-              padding: const EdgeInsets.only(right: AppTheme.space16),
+              padding: EdgeInsets.only(right: AppTheme.space16),
               child: Center(
-                child: GlassPanel(
-                  borderRadius: 999,
-                  diagonalSheen: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space8 + 2,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    '3×3',
-                    style: AppTheme.monoDeltaStyle.copyWith(
-                      fontSize: 11,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                ),
+                child: EventPickerPill(compact: true),
               ),
             ),
           ],
@@ -258,17 +247,32 @@ class BestsScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppTheme.space12),
                       _BestAo5Card(
-                        record: report.bestAo5,
-                        dateLabel: report.bestAo5.achievedAt == null
+                        title: isMo3Event ? 'BEST MO3' : 'BEST AO5',
+                        record: isMo3Event ? report.bestMo3 : report.bestAo5,
+                        dateLabel: (isMo3Event
+                                    ? report.bestMo3.achievedAt
+                                    : report.bestAo5.achievedAt) ==
+                                null
                             ? null
-                            : dateFmt
-                                .format(report.bestAo5.achievedAt!.toLocal()),
-                        onTap: report.bestAo5.window.isEmpty
+                            : dateFmt.format(
+                                (isMo3Event
+                                        ? report.bestMo3.achievedAt!
+                                        : report.bestAo5.achievedAt!)
+                                    .toLocal(),
+                              ),
+                        onTap: (isMo3Event
+                                    ? report.bestMo3.window
+                                    : report.bestAo5.window)
+                                .isEmpty
                             ? null
                             : () => _showAverageWindowDialog(
                                   context,
-                                  title: 'BEST AO5 WINDOW',
-                                  record: report.bestAo5,
+                                  title: isMo3Event
+                                      ? 'BEST MO3 WINDOW'
+                                      : 'BEST AO5 WINDOW',
+                                  record: isMo3Event
+                                      ? report.bestMo3
+                                      : report.bestAo5,
                                 ),
                       ),
                       const SizedBox(height: AppTheme.space12),
@@ -276,14 +280,22 @@ class BestsScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: _RecordMiniCard(
-                              label: 'BEST MO3',
-                              record: report.bestMo3,
-                              onTap: report.bestMo3.window.isEmpty
+                              label: isMo3Event ? 'BEST AO5' : 'BEST MO3',
+                              record:
+                                  isMo3Event ? report.bestAo5 : report.bestMo3,
+                              onTap: (isMo3Event
+                                          ? report.bestAo5.window
+                                          : report.bestMo3.window)
+                                      .isEmpty
                                   ? null
                                   : () => _showAverageWindowDialog(
                                         context,
-                                        title: 'BEST MO3 WINDOW',
-                                        record: report.bestMo3,
+                                        title: isMo3Event
+                                            ? 'BEST AO5 WINDOW'
+                                            : 'BEST MO3 WINDOW',
+                                        record: isMo3Event
+                                            ? report.bestAo5
+                                            : report.bestMo3,
                                       ),
                             ),
                           ),
@@ -639,11 +651,13 @@ class _BestSingleHeroCard extends StatelessWidget {
 }
 
 class _BestAo5Card extends StatelessWidget {
+  final String title;
   final BestRecord record;
   final String? dateLabel;
   final VoidCallback? onTap;
 
   const _BestAo5Card({
+    this.title = 'BEST AO5',
     required this.record,
     required this.dateLabel,
     required this.onTap,
@@ -667,7 +681,7 @@ class _BestAo5Card extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'BEST AO5',
+                    title,
                     style: AppTheme.sectionLabelStyle.copyWith(
                       fontSize: 10.5,
                       color: AppTheme.textTertiary,
@@ -1203,32 +1217,33 @@ class _EmptyBestsView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.screenPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Lottie.asset(
-              AppTheme.emptyStateLottie,
-              width: 84,
-              height: 84,
-              animate: !reduceMotion,
-            ),
-            const SizedBox(height: AppTheme.space16),
-            Text('No records yet', style: AppTheme.titleStyle),
-            const SizedBox(height: AppTheme.space4),
-            Text(
-              'Time your first solve to unlock personal bests and progression.',
-              textAlign: TextAlign.center,
-              style: AppTheme.labelStyle,
-            ),
-            const SizedBox(height: AppTheme.space24),
-            SizedBox(
-              width: 190,
-              child: ChunkyButton(
-                onPressed: onStartSolving,
-                child: const Text('Start solving'),
+        child: GlassPanel(
+          borderRadius: 20,
+          blur: true,
+          mintBottomRim: true,
+          padding: const EdgeInsets.all(AppTheme.space24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LoopingScrambleCube(size: 76),
+              const SizedBox(height: AppTheme.space16),
+              Text('No records yet', style: AppTheme.titleStyle),
+              const SizedBox(height: AppTheme.space4),
+              Text(
+                'Time your first solve to unlock personal bests and progression.',
+                textAlign: TextAlign.center,
+                style: AppTheme.labelStyle,
               ),
-            ),
-          ],
+              const SizedBox(height: AppTheme.space24),
+              SizedBox(
+                width: 196,
+                child: GlassActionButton(
+                  onPressed: onStartSolving,
+                  child: const Text('Start solving'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/profile/profile_providers.dart';
@@ -288,24 +289,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                         ),
                       ),
                       const SizedBox(width: AppTheme.space8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surface,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.border, width: 1),
-                        ),
-                        child: Text(
-                          '3×3',
-                          style: AppTheme.monoDeltaStyle.copyWith(
-                            fontSize: 10,
-                            color: AppTheme.textTertiary,
-                          ),
-                        ),
-                      ),
+                      const EventPickerPill(compact: true),
                     ],
                   ),
                   const SizedBox(height: AppTheme.space12),
