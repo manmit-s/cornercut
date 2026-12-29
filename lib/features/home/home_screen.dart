@@ -16,6 +16,7 @@ import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
 import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
+import 'package:cornercut/features/launch/launch_splash_overlay.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +74,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
-    if (!isCurrentRoute) {
+    final launchActive = LaunchSplashScope.isActiveOf(context);
+    if (!isCurrentRoute || launchActive) {
       return;
     }
     final now = ref.read(homeNowProvider)();
@@ -99,7 +101,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (!mounted) {
         return;
       }
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+      if (!(ModalRoute.of(context)?.isCurrent ?? true) ||
+          LaunchSplashScope.isActiveOf(context, listen: false)) {
         return;
       }
       if (_splashInFlight || _pendingStreakSplash != null) {
@@ -187,7 +190,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final settingsAsync = ref.watch(settingsStreamProvider);
     // Subscribing to ModalRoute ensures Home rebuilds immediately when popped back into view.
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
-    if (isCurrentRoute && solvesReady && settingsAsync.hasValue) {
+    final launchActive = LaunchSplashScope.isActiveOf(context);
+    if (isCurrentRoute && !launchActive && solvesReady && settingsAsync.hasValue) {
       _maybeTriggerStreakSplash(data, settingsAsync.requireValue);
     }
     final now = ref.watch(homeNowProvider)().toLocal();
