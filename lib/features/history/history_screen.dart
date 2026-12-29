@@ -311,56 +311,73 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     ),
                   ],
                 ),
-        bottomNavigationBar: _selectionMode
-            ? SafeArea(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.screenPadding,
-                    vertical: AppTheme.space12,
-                  ),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.surfaceRaised,
-                    border: Border(
-                      top: BorderSide(color: AppTheme.borderStrong, width: 1),
+        bottomNavigationBar: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
+          switchInCurve: AppTheme.motionEaseOut,
+          switchOutCurve: AppTheme.motionRelaxed,
+          transitionBuilder: (child, anim) => SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.15),
+              end: Offset.zero,
+            ).animate(anim),
+            child: FadeTransition(opacity: anim, child: child),
+          ),
+          child: _selectionMode
+              ? SafeArea(
+                  key: const ValueKey('history_selection_bar'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.screenPadding,
+                      vertical: AppTheme.space12,
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${_selectedIds.length} ${_selectedIds.length == 1 ? 'solve' : 'solves'} selected',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.bodyStyle.copyWith(fontSize: 14),
-                        ),
+                    decoration: const BoxDecoration(
+                      color: AppTheme.surfaceRaised,
+                      border: Border(
+                        top: BorderSide(color: AppTheme.borderStrong, width: 1),
                       ),
-                      const SizedBox(width: AppTheme.space12),
-                      SizedBox(
-                        width: 118,
-                        child: ChunkyButton(
-                          height: AppTheme.minTouchTarget,
-                          variant: ChunkyButtonVariant.danger,
-                          onPressed:
-                              _selectedIds.isEmpty ? null : _deleteSelected,
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CornerCutIcon(
-                                CornerCutIconType.delete,
-                                size: 17,
-                                color: AppTheme.onSemantic,
-                              ),
-                              SizedBox(width: 6),
-                              Text('Delete'),
-                            ],
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${_selectedIds.length} ${_selectedIds.length == 1 ? 'solve' : 'solves'} selected',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.bodyStyle.copyWith(fontSize: 14),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppTheme.space12),
+                        SizedBox(
+                          width: 118,
+                          child: ChunkyButton(
+                            height: AppTheme.minTouchTarget,
+                            variant: ChunkyButtonVariant.danger,
+                            onPressed:
+                                _selectedIds.isEmpty ? null : _deleteSelected,
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CornerCutIcon(
+                                  CornerCutIconType.delete,
+                                  size: 17,
+                                  color: AppTheme.onSemantic,
+                                ),
+                                SizedBox(width: 6),
+                                Text('Delete'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                )
+              : const SizedBox.shrink(
+                  key: ValueKey('history_selection_bar_empty'),
                 ),
-              )
-            : null,
+        ),
         body: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onHorizontalDragStart: widget.openedFromTimer && !_selectionMode
@@ -635,95 +652,106 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     required int? bestSingleCs,
     required HistoryViewMode viewMode,
   }) {
-    if (viewMode == HistoryViewMode.grid) {
-      return [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.screenPadding,
-          ),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: AppTheme.space8,
-              crossAxisSpacing: AppTheme.space8,
-              childAspectRatio: 1.55,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final Widget sliver = viewMode == HistoryViewMode.grid
+        ? SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.screenPadding,
             ),
-            delegate: SliverChildBuilderDelegate(
-              (context, i) {
-                final solve = solves[i];
-                final isPb = bestSingleCs != null &&
-                    effectiveCentiseconds(solve.rawMs, solve.penalty) ==
-                        bestSingleCs;
-                return _SolveGridTile(
-                  solve: solve,
-                  isPb: isPb,
-                  selectionMode: _selectionMode,
-                  isSelected: _selectedIds.contains(solve.id),
-                  onTap: () {
-                    if (_selectionMode) {
-                      _toggleSelection(solve.id);
-                    } else {
-                      showSolveDetailSheet(context, solve.id);
-                    }
-                  },
-                  onLongPress: () {
-                    if (!_selectionMode) {
-                      _enterSelectionMode(solve.id);
-                    } else {
-                      _toggleSelection(solve.id);
-                    }
-                  },
-                );
-              },
-              childCount: solves.length,
-            ),
-          ),
-        ),
-      ];
-    }
-
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.screenPadding,
-        ),
-        sliver: SliverToBoxAdapter(
-          child: GlassPanel(
-            borderRadius: 16,
-            child: Column(
-              children: [
-                for (int i = 0; i < solves.length; i++) ...[
-                  if (i > 0) Container(height: 1, color: AppTheme.border),
-                  _SolveListRow(
-                    solve: solves[i],
-                    isPb: bestSingleCs != null &&
-                        effectiveCentiseconds(
-                              solves[i].rawMs,
-                              solves[i].penalty,
-                            ) ==
-                            bestSingleCs,
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: AppTheme.space8,
+                crossAxisSpacing: AppTheme.space8,
+                childAspectRatio: 1.55,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, i) {
+                  final solve = solves[i];
+                  final isPb = bestSingleCs != null &&
+                      effectiveCentiseconds(solve.rawMs, solve.penalty) ==
+                          bestSingleCs;
+                  return _SolveGridTile(
+                    solve: solve,
+                    isPb: isPb,
                     selectionMode: _selectionMode,
-                    isSelected: _selectedIds.contains(solves[i].id),
+                    isSelected: _selectedIds.contains(solve.id),
                     onTap: () {
                       if (_selectionMode) {
-                        _toggleSelection(solves[i].id);
+                        _toggleSelection(solve.id);
                       } else {
-                        showSolveDetailSheet(context, solves[i].id);
+                        showSolveDetailSheet(context, solve.id);
                       }
                     },
                     onLongPress: () {
                       if (!_selectionMode) {
-                        _enterSelectionMode(solves[i].id);
+                        _enterSelectionMode(solve.id);
                       } else {
-                        _toggleSelection(solves[i].id);
+                        _toggleSelection(solve.id);
                       }
                     },
-                  ),
-                ],
-              ],
+                  );
+                },
+                childCount: solves.length,
+              ),
             ),
-          ),
+          )
+        : SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.screenPadding,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: GlassPanel(
+                borderRadius: 16,
+                child: Column(
+                  children: [
+                    for (int i = 0; i < solves.length; i++) ...[
+                      if (i > 0) Container(height: 1, color: AppTheme.border),
+                      _SolveListRow(
+                        solve: solves[i],
+                        isPb: bestSingleCs != null &&
+                            effectiveCentiseconds(
+                                  solves[i].rawMs,
+                                  solves[i].penalty,
+                                ) ==
+                                bestSingleCs,
+                        selectionMode: _selectionMode,
+                        isSelected: _selectedIds.contains(solves[i].id),
+                        onTap: () {
+                          if (_selectionMode) {
+                            _toggleSelection(solves[i].id);
+                          } else {
+                            showSolveDetailSheet(context, solves[i].id);
+                          }
+                        },
+                        onLongPress: () {
+                          if (!_selectionMode) {
+                            _enterSelectionMode(solves[i].id);
+                          } else {
+                            _toggleSelection(solves[i].id);
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+
+    return [
+      TweenAnimationBuilder<double>(
+        key: ValueKey('mode_${viewMode.name}_${solves.firstOrNull?.id ?? ''}'),
+        tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        curve: AppTheme.motionEaseOut,
+        builder: (context, opacity, child) => SliverOpacity(
+          opacity: opacity.clamp(0.0, 1.0),
+          sliver: child,
         ),
+        child: sliver,
       ),
     ];
   }
@@ -947,8 +975,22 @@ class _TrendSparklineCard extends StatelessWidget {
           const SizedBox(height: AppTheme.space8),
           SizedBox(
             height: 62,
-            child: CustomPaint(
-              painter: _SparklinePainter(solves: solves, bestCs: bestCs),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(
+                begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : 0.0,
+                end: 1.0,
+              ),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 820),
+              curve: AppTheme.motionEaseOut,
+              builder: (context, reveal, _) => CustomPaint(
+                painter: _SparklinePainter(
+                  solves: solves,
+                  bestCs: bestCs,
+                  reveal: reveal,
+                ),
+              ),
             ),
           ),
         ],
@@ -960,10 +1002,12 @@ class _TrendSparklineCard extends StatelessWidget {
 class _SparklinePainter extends CustomPainter {
   final List<Solve> solves;
   final int? bestCs;
+  final double reveal;
 
   const _SparklinePainter({
     required this.solves,
     required this.bestCs,
+    this.reveal = 1.0,
   });
 
   @override
@@ -974,6 +1018,13 @@ class _SparklinePainter extends CustomPainter {
     final numeric = values.whereType<int>().toList();
     if (numeric.length < 2) {
       return;
+    }
+
+    canvas.save();
+    if (reveal < 1.0) {
+      canvas.clipRect(
+        Rect.fromLTWH(0, -10, size.width * reveal.clamp(0.0, 1.0), size.height + 20),
+      );
     }
 
     int minVal = numeric.reduce((a, b) => a < b ? a : b);
@@ -1087,11 +1138,14 @@ class _SparklinePainter extends CustomPainter {
     for (final dx in dnfXs) {
       canvas.drawCircle(Offset(dx, 4), 2.5, Paint()..color = AppTheme.duel);
     }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _SparklinePainter oldDelegate) {
-    return oldDelegate.solves != solves || oldDelegate.bestCs != bestCs;
+    return oldDelegate.solves != solves ||
+        oldDelegate.bestCs != bestCs ||
+        oldDelegate.reveal != reveal;
   }
 }
 
@@ -1652,7 +1706,12 @@ class _SelectionDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    return AnimatedContainer(
+      duration: duration,
+      curve: AppTheme.motionEaseOut,
       width: 16,
       height: 16,
       decoration: BoxDecoration(
@@ -1663,15 +1722,18 @@ class _SelectionDot extends StatelessWidget {
           width: 1.5,
         ),
       ),
-      child: isSelected
-          ? const Center(
-              child: CornerCutIcon(
-                CornerCutIconType.check,
-                size: 11,
-                color: AppTheme.onSemantic,
-              ),
-            )
-          : null,
+      child: AnimatedScale(
+        scale: isSelected ? 1.0 : 0.0,
+        duration: duration,
+        curve: Curves.easeOutBack,
+        child: const Center(
+          child: CornerCutIcon(
+            CornerCutIconType.check,
+            size: 11,
+            color: AppTheme.onSemantic,
+          ),
+        ),
+      ),
     );
   }
 }
