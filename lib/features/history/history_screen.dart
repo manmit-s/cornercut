@@ -8,6 +8,7 @@ import 'package:chronospin/core/utils/time_formatter.dart';
 import 'package:chronospin/core/widgets/chunky_button.dart';
 import 'package:chronospin/core/widgets/cornercut_icons.dart';
 import 'package:chronospin/core/widgets/cornercut_toast.dart';
+import 'package:chronospin/core/widgets/glass_panel.dart';
 import 'package:chronospin/data/models/solve.dart';
 import 'package:chronospin/data/repositories/database_providers.dart';
 import 'package:chronospin/features/history/history_providers.dart';
@@ -196,9 +197,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           _exitSelectionMode();
         }
       },
-      child: Scaffold(
-        appBar: _selectionMode
-            ? AppBar(
+      child: AmbientBackdrop(
+        topLeftMist: true,
+        topRightMist: true,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: _selectionMode
+              ? AppBar(
+                  backgroundColor: Colors.transparent,
                 leading: IconButton(
                   tooltip: 'Cancel selection',
                   onPressed: _exitSelectionMode,
@@ -225,8 +231,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ],
               )
-            : AppBar(
-                title: const Text('History'),
+              : AppBar(
+                  backgroundColor: Colors.transparent,
+                  title: const Text('History'),
                 actions: [
                   if (data.filteredSolves.isNotEmpty)
                     IconButton(
@@ -272,10 +279,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       Navigator.of(context)
                           .push(buildAppRoute(const TimerScreen()));
                     },
-                    icon: const CornerCutIcon(
-                      CornerCutIconType.timer,
-                      size: 21,
-                      color: AppTheme.primary,
+                    icon: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.primary.withValues(alpha: 0.28),
+                            blurRadius: 14,
+                          ),
+                        ],
+                      ),
+                      child: const CornerCutIcon(
+                        CornerCutIconType.timer,
+                        size: 21,
+                        color: AppTheme.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -423,25 +442,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   )
                                 : null,
                             filled: true,
-                            fillColor: AppTheme.surface,
+                            fillColor: const Color(0xFF171C1F),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: AppTheme.space12,
                               vertical: AppTheme.space12,
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.buttonRadius),
+                              borderRadius: BorderRadius.circular(14),
                               borderSide: const BorderSide(
-                                color: AppTheme.border,
+                                color: Color(0x667D8D93),
                                 width: 1,
                               ),
                             ),
                             focusedBorder: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.buttonRadius),
+                              borderRadius: BorderRadius.circular(14),
                               borderSide: const BorderSide(
                                 color: AppTheme.primary,
-                                width: 1.5,
+                                width: 1.4,
                               ),
                             ),
                           ),
@@ -595,6 +612,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -658,13 +676,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           horizontal: AppTheme.screenPadding,
         ),
         sliver: SliverToBoxAdapter(
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-              border: Border.all(color: AppTheme.border, width: 1),
-            ),
-            clipBehavior: Clip.antiAlias,
+          child: GlassPanel(
+            borderRadius: 16,
             child: Column(
               children: [
                 for (int i = 0; i < solves.length; i++) ...[
@@ -721,12 +734,9 @@ class _TelemetryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        border: Border.all(color: AppTheme.borderStrong, width: 1),
-      ),
+    return GlassPanel(
+      borderRadius: 18,
+      mintBottomRim: !best.isMissing && !best.isDnf,
       child: Column(
         children: [
           Row(
@@ -738,7 +748,11 @@ class _TelemetryStrip extends StatelessWidget {
                   isDnf: ao5.isDnf,
                 ),
               ),
-              Container(width: 1, height: 42, color: AppTheme.border),
+              Container(
+                width: 1,
+                height: 44,
+                color: const Color(0x2E7D8D93),
+              ),
               Expanded(
                 child: _StripMetric(
                   label: 'AO12',
@@ -748,7 +762,7 @@ class _TelemetryStrip extends StatelessWidget {
               ),
             ],
           ),
-          Container(height: 1, color: AppTheme.border),
+          Container(height: 1, color: const Color(0x2E7D8D93)),
           Row(
             children: [
               Expanded(
@@ -759,7 +773,11 @@ class _TelemetryStrip extends StatelessWidget {
                   accent: !best.isMissing && !best.isDnf,
                 ),
               ),
-              Container(width: 1, height: 42, color: AppTheme.border),
+              Container(
+                width: 1,
+                height: 44,
+                color: const Color(0x2E7D8D93),
+              ),
               Expanded(
                 child: _StripMetric(
                   label: 'MEAN',
@@ -767,7 +785,11 @@ class _TelemetryStrip extends StatelessWidget {
                   isDnf: mean.isDnf,
                 ),
               ),
-              Container(width: 1, height: 42, color: AppTheme.border),
+              Container(
+                width: 1,
+                height: 44,
+                color: const Color(0x2E7D8D93),
+              ),
               Expanded(
                 child: _StripMetric(
                   label: 'SOLVES',
@@ -820,11 +842,19 @@ class _StripMetric extends StatelessWidget {
             child: Text(
               value,
               style: AppTheme.monoBodyStyle.copyWith(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: isDnf
                     ? AppTheme.duel
                     : (accent ? AppTheme.primary : AppTheme.textPrimary),
+                shadows: accent
+                    ? [
+                        Shadow(
+                          color: AppTheme.primary.withValues(alpha: 0.38),
+                          blurRadius: 12,
+                        ),
+                      ]
+                    : null,
               ),
             ),
           ),
@@ -860,13 +890,9 @@ class _TrendSparklineCard extends StatelessWidget {
       trendDelta = (secondAvg - firstAvg).round();
     }
 
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.space12),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.cornerRadius),
-        border: Border.all(color: AppTheme.border, width: 1),
-      ),
+    return GlassPanel(
+      borderRadius: 18,
+      padding: const EdgeInsets.all(AppTheme.space12 + 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1003,10 +1029,22 @@ class _SparklinePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              AppTheme.primary.withValues(alpha: 0.22),
-              AppTheme.primary.withValues(alpha: 0.0),
+              AppTheme.primary.withValues(alpha: 0.28),
+              AppTheme.primary.withValues(alpha: 0.02),
             ],
           ).createShader(Offset.zero & size),
+      );
+
+      // Soft ambient emerald halo behind the sparkline
+      canvas.drawPath(
+        linePath,
+        Paint()
+          ..color = AppTheme.primary.withValues(alpha: 0.30)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6.0
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
 
       canvas.drawPath(
@@ -1014,20 +1052,23 @@ class _SparklinePainter extends CustomPainter {
         Paint()
           ..color = AppTheme.primary
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0
+          ..strokeWidth = 2.2
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round,
       );
     }
 
-    // PB markers
+    // Glowing PB markers (outer halo + mint ring + warm white pinpoint)
     for (final p in pbPoints) {
       canvas.drawCircle(
         p,
-        5.5,
-        Paint()..color = AppTheme.primary.withValues(alpha: 0.24),
+        8.5,
+        Paint()
+          ..color = AppTheme.primary.withValues(alpha: 0.34)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
-      canvas.drawCircle(p, 3.0, Paint()..color = AppTheme.primary);
+      canvas.drawCircle(p, 3.8, Paint()..color = AppTheme.primary);
+      canvas.drawCircle(p, 1.8, Paint()..color = AppTheme.textPrimary);
     }
 
     // DNF ticks along the top edge
@@ -1073,27 +1114,21 @@ class _TimeFilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = label != null;
     return Material(
-      color: active ? AppTheme.mintWash : AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-        child: Container(
+        borderRadius: BorderRadius.circular(10),
+        child: GlassPanel(
+          borderRadius: 10,
+          tone: active ? GlassTone.mint : GlassTone.neutral,
+          emphasized: active,
           constraints: const BoxConstraints(minHeight: 36),
           padding: EdgeInsets.only(
             left: AppTheme.space12,
             right: onClear != null ? 6 : AppTheme.space12,
             top: 6,
             bottom: 6,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-            border: Border.all(
-              color: active
-                  ? AppTheme.primary.withValues(alpha: 0.55)
-                  : AppTheme.border,
-              width: 1,
-            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1189,16 +1224,16 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: AppTheme.screenPadding,
         vertical: AppTheme.space24,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
-        side: const BorderSide(color: AppTheme.borderStrong, width: 1),
-      ),
-      child: ConstrainedBox(
+      child: GlassPanel(
+        borderRadius: AppTheme.sheetRadius,
+        blur: true,
+        mintBottomRim: true,
         constraints: const BoxConstraints(maxWidth: 400),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppTheme.screenPadding),
@@ -1257,7 +1292,7 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                   }
                 },
                 onSubmitted: (_) => _apply(),
-                decoration: InputDecoration(
+                decoration: glassInputDecoration(
                   hintText: '12.00',
                   hintStyle: AppTheme.monoBodyStyle.copyWith(
                     color: AppTheme.textTertiary,
@@ -1268,18 +1303,6 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                     color: AppTheme.textMuted,
                   ),
                   errorText: _error,
-                  filled: true,
-                  fillColor: AppTheme.bg,
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    borderSide:
-                        const BorderSide(color: AppTheme.border, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                    borderSide:
-                        const BorderSide(color: AppTheme.primary, width: 1.5),
-                  ),
                 ),
               ),
               const SizedBox(height: AppTheme.space12),
@@ -1289,27 +1312,20 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                 children: [
                   for (final s in _presetSeconds)
                     Material(
-                      color: AppTheme.surfaceRaised,
-                      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
                       child: InkWell(
-                        borderRadius:
-                            BorderRadius.circular(AppTheme.chipRadius),
+                        borderRadius: BorderRadius.circular(10),
                         onTap: () {
                           _controller.text = '$s';
                           setState(() => _error = null);
                         },
-                        child: Container(
+                        child: GlassPanel(
+                          borderRadius: 10,
+                          diagonalSheen: false,
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppTheme.space12,
                             vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.chipRadius),
-                            border: Border.all(
-                              color: AppTheme.borderStrong,
-                              width: 1,
-                            ),
                           ),
                           child: Text(
                             '${s}s',
@@ -1379,24 +1395,28 @@ class _FilterChipPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final GlassTone tone = !selected
+        ? GlassTone.neutral
+        : (accent == AppTheme.duel
+            ? GlassTone.coral
+            : (accent == AppTheme.inspection
+                ? GlassTone.amber
+                : GlassTone.mint));
+
     return Material(
-      color: selected ? wash : AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-        child: Container(
+        borderRadius: BorderRadius.circular(10),
+        child: GlassPanel(
+          borderRadius: 10,
+          tone: tone,
+          emphasized: selected,
           constraints: const BoxConstraints(minHeight: 36),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.space12,
+            horizontal: AppTheme.space12 + 1,
             vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.chipRadius),
-            border: Border.all(
-              color: selected ? accent.withValues(alpha: 0.55) : AppTheme.border,
-              width: 1,
-            ),
           ),
           child: Center(
             child: Text(
@@ -1482,40 +1502,34 @@ class _SolveGridTile extends StatelessWidget {
     final hasComment =
         solve.comment != null && solve.comment!.trim().isNotEmpty;
 
-    final Color bgColor;
-    final Color borderColor;
-    double borderWidth = 1;
+    final GlassTone tileTone;
+    bool emphasized = false;
     if (isSelected) {
-      bgColor = AppTheme.coralWash;
-      borderColor = AppTheme.duel;
-      borderWidth = 1.5;
+      tileTone = GlassTone.coral;
+      emphasized = true;
     } else if (isDnf) {
-      bgColor = AppTheme.coralWash;
-      borderColor = AppTheme.duel.withValues(alpha: 0.42);
+      tileTone = GlassTone.coral;
     } else if (isPb) {
-      bgColor = AppTheme.mintWash;
-      borderColor = AppTheme.primary.withValues(alpha: 0.55);
+      tileTone = GlassTone.mint;
+      emphasized = true;
     } else if (isPlus2) {
-      bgColor = AppTheme.surface;
-      borderColor = AppTheme.inspection.withValues(alpha: 0.42);
+      tileTone = GlassTone.amber;
     } else {
-      bgColor = AppTheme.surface;
-      borderColor = AppTheme.border;
+      tileTone = GlassTone.neutral;
     }
 
     return Material(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-            border: Border.all(color: borderColor, width: borderWidth),
-          ),
+        borderRadius: BorderRadius.circular(14),
+        child: GlassPanel(
+          borderRadius: 14,
+          tone: tileTone,
+          emphasized: emphasized,
+          padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
