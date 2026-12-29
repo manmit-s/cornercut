@@ -6,6 +6,8 @@ import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/data_transfer/widgets/export_solves_dialog.dart';
+import 'package:cornercut/features/data_transfer/widgets/import_solves_dialog.dart';
 import 'package:cornercut/features/profile/profile_providers.dart';
 import 'package:cornercut/features/profile/widgets/edit_profile_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -694,6 +696,65 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                                     },
                                   );
                                 },
+                              ),
+                              Container(
+                                height: 1,
+                                color: const Color(0x2E7D8D93),
+                              ),
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: AppTheme.space16,
+                                  vertical: AppTheme.space4,
+                                ),
+                                leading: const CornerCutIcon(
+                                  CornerCutIconType.importData,
+                                  size: 20,
+                                  color: AppTheme.primary,
+                                ),
+                                title: Text(
+                                  'Import solves',
+                                  style: AppTheme.bodyStyle,
+                                ),
+                                subtitle: Text(
+                                  'csTimer, CubeDesk, Twisty, or CornerCut',
+                                  style: AppTheme.labelStyle,
+                                ),
+                                trailing: const CornerCutIcon(
+                                  CornerCutIconType.chevronDown,
+                                  size: 14,
+                                  color: AppTheme.textTertiary,
+                                ),
+                                onTap: () =>
+                                    startImportSolvesFlow(context, ref),
+                              ),
+                              Container(
+                                height: 1,
+                                color: const Color(0x2E7D8D93),
+                              ),
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: AppTheme.space16,
+                                  vertical: AppTheme.space4,
+                                ),
+                                leading: const CornerCutIcon(
+                                  CornerCutIconType.exportData,
+                                  size: 20,
+                                  color: AppTheme.textPrimary,
+                                ),
+                                title: Text(
+                                  'Export solves',
+                                  style: AppTheme.bodyStyle,
+                                ),
+                                subtitle: Text(
+                                  'Back up all or selected puzzles',
+                                  style: AppTheme.labelStyle,
+                                ),
+                                trailing: const CornerCutIcon(
+                                  CornerCutIconType.chevronDown,
+                                  size: 14,
+                                  color: AppTheme.textTertiary,
+                                ),
+                                onTap: () => showExportSolvesDialog(context),
                               ),
                             ],
                           ),
