@@ -1,8 +1,8 @@
-import 'package:chronospin/core/utils/stats_calculator.dart';
-import 'package:chronospin/data/models/profile.dart';
-import 'package:chronospin/data/models/solve.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/home/home_providers.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
+import 'package:cornercut/data/models/profile.dart';
+import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/home/home_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';

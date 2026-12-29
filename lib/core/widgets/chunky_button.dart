@@ -1,4 +1,4 @@
-import 'package:chronospin/core/theme/app_theme.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Semantic variants for [ChunkyButton] aligned with CornerCut's color temperatures.

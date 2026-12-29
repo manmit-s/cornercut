@@ -1,6 +1,6 @@
-import 'package:chronospin/app.dart';
-import 'package:chronospin/data/database/app_database.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
+import 'package:cornercut/app.dart';
+import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

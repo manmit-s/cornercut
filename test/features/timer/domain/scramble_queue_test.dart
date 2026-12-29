@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chronospin/features/timer/domain/scramble_service.dart';
+import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ControlledFakeScrambleService implements ScrambleService {

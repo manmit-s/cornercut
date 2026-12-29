@@ -1,5 +1,5 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/features/home/home_screen.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/features/home/home_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Builds a 150 ms fade page route that respects the system's reduced-motion setting.

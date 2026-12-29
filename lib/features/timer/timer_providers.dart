@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:chronospin/core/utils/feedback_service.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/data/models/solve.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/timer/domain/timer_state.dart';
-import 'package:chronospin/features/timer/domain/timer_state_machine.dart';
-import 'package:chronospin/features/timer/scramble_providers.dart';
+import 'package:cornercut/core/utils/feedback_service.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/timer/domain/timer_state.dart';
+import 'package:cornercut/features/timer/domain/timer_state_machine.dart';
+import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 

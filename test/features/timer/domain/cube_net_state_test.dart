@@ -1,4 +1,4 @@
-import 'package:chronospin/features/timer/domain/cube_net_state.dart';
+import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

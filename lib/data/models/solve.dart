@@ -1,5 +1,5 @@
-import 'package:chronospin/core/utils/stats_calculator.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
 
 /// Domain model for a single speedcubing solve.
 class Solve {

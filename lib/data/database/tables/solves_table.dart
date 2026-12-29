@@ -1,4 +1,4 @@
-import 'package:chronospin/core/utils/time_formatter.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:drift/drift.dart';
 
 /// Stores [DateTime] values as UTC milliseconds since epoch for exact sorting and UTC round-trips.

@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/core/widgets/glass_panel.dart';
-import 'package:chronospin/data/models/profile.dart';
-import 'package:chronospin/data/repositories/database_providers.dart';
-import 'package:chronospin/features/profile/profile_providers.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/profile.dart';
+import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/profile/profile_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 

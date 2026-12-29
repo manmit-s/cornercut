@@ -1,6 +1,6 @@
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/data/database/app_database.dart';
-import 'package:chronospin/data/models/solve.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/models/solve.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 

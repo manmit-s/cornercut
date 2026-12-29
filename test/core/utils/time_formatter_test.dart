@@ -1,4 +1,4 @@
-import 'package:chronospin/core/utils/time_formatter.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

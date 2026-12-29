@@ -1,7 +1,7 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
-import 'package:chronospin/features/timer/domain/timer_state.dart';
-import 'package:chronospin/features/timer/timer_providers.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/features/timer/domain/timer_state.dart';
+import 'package:cornercut/features/timer/timer_providers.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 

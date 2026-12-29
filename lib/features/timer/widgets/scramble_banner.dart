@@ -1,10 +1,10 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/chunky_button.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/cornercut_toast.dart';
-import 'package:chronospin/core/widgets/glass_panel.dart';
-import 'package:chronospin/features/timer/scramble_providers.dart';
-import 'package:chronospin/features/timer/widgets/scramble_net.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/chunky_button.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/features/timer/scramble_providers.dart';
+import 'package:cornercut/features/timer/widgets/scramble_net.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,5 +1,5 @@
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/features/timer/widgets/pb_celebration_overlay.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/features/timer/widgets/pb_celebration_overlay.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

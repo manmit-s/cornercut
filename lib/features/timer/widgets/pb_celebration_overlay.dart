@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:chronospin/core/theme/app_theme.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Tier of personal best celebration, ordered from highest to lowest intensity.

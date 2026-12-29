@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:chronospin/core/theme/app_theme.dart';
-import 'package:chronospin/core/widgets/cornercut_icons.dart';
-import 'package:chronospin/core/widgets/glass_panel.dart';
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Semantic color tone for [CornerCutToast].
