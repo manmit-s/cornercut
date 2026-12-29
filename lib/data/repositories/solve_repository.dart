@@ -1,6 +1,7 @@
 import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/features/data_transfer/domain/transfer_models.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -167,19 +168,25 @@ class SolveRepository {
     );
   }
 
-  /// Soft-deletes multiple solves in a single update query.
+  /// Soft-deletes multiple solves in chunked updates (safe on older SQLite bind limits).
   Future<void> softDeleteSolves(Iterable<String> ids) async {
     final idList = ids.toList();
     if (idList.isEmpty) {
       return;
     }
     final nowUtc = DateTime.now().toUtc();
-    await (_db.update(_db.solves)..where((t) => t.id.isIn(idList))).write(
-      SolvesCompanion(
-        deletedAt: Value(nowUtc),
-        updatedAt: Value(nowUtc),
-      ),
-    );
+    await _db.transaction(() async {
+      for (int i = 0; i < idList.length; i += 500) {
+        final end = (i + 500) < idList.length ? i + 500 : idList.length;
+        final chunk = idList.sublist(i, end);
+        await (_db.update(_db.solves)..where((t) => t.id.isIn(chunk))).write(
+          SolvesCompanion(
+            deletedAt: Value(nowUtc),
+            updatedAt: Value(nowUtc),
+          ),
+        );
+      }
+    });
   }
 
   /// Restores a previously soft-deleted solve for Undo support.
@@ -193,19 +200,100 @@ class SolveRepository {
     );
   }
 
-  /// Restores multiple previously soft-deleted solves in a single update query.
+  /// Restores multiple previously soft-deleted solves in chunked updates.
   Future<void> restoreSolves(Iterable<String> ids) async {
     final idList = ids.toList();
     if (idList.isEmpty) {
       return;
     }
     final nowUtc = DateTime.now().toUtc();
-    await (_db.update(_db.solves)..where((t) => t.id.isIn(idList))).write(
-      SolvesCompanion(
-        deletedAt: const Value(null),
-        updatedAt: Value(nowUtc),
-      ),
-    );
+    await _db.transaction(() async {
+      for (int i = 0; i < idList.length; i += 500) {
+        final end = (i + 500) < idList.length ? i + 500 : idList.length;
+        final chunk = idList.sublist(i, end);
+        await (_db.update(_db.solves)..where((t) => t.id.isIn(chunk))).write(
+          SolvesCompanion(
+            deletedAt: const Value(null),
+            updatedAt: Value(nowUtc),
+          ),
+        );
+      }
+    });
+  }
+
+  /// Returns cross-event deduplication fingerprints and exact IDs for active solves
+  /// across **all** WCA events (uses zero SQL bind parameters for 50k+ scalability).
+  Future<({Set<String> ids, Set<String> fingerprints})>
+      getExistingImportKeys() async {
+    final rows = await (_db.select(_db.solves)
+          ..where((t) => t.deletedAt.isNull()))
+        .get();
+    final ids = <String>{};
+    final fingerprints = <String>{};
+    for (final row in rows) {
+      ids.add(row.id);
+      fingerprints.add(
+        solveFingerprint(
+          event: row.event,
+          rawMs: row.rawMs,
+          penalty: row.penalty,
+          scramble: row.scramble,
+          createdAt: row.createdAt,
+        ),
+      );
+    }
+    return (ids: ids, fingerprints: fingerprints);
+  }
+
+  /// Atomically batch-inserts [solves] inside a single SQLite transaction using
+  /// `insertOrIgnore`, returning the exact IDs of newly inserted rows for Undo.
+  Future<List<String>> importSolves(List<Solve> solves) async {
+    if (solves.isEmpty) {
+      return const [];
+    }
+    return _db.transaction(() async {
+      final existingRows = await (_db.selectOnly(_db.solves)
+            ..addColumns([_db.solves.id]))
+          .get();
+      final existingIds = {
+        for (final row in existingRows) row.read(_db.solves.id)!,
+      };
+
+      final insertedIds = <String>[];
+      final seenInBatch = <String>{};
+      final companions = <SolvesCompanion>[];
+
+      for (final s in solves) {
+        if (existingIds.contains(s.id) || !seenInBatch.add(s.id)) {
+          continue;
+        }
+        insertedIds.add(s.id);
+        companions.add(
+          SolvesCompanion.insert(
+            id: s.id,
+            event: Value(s.event),
+            rawMs: s.rawMs,
+            penalty: s.penalty,
+            scramble: s.scramble,
+            comment: Value(s.comment),
+            createdAt: s.createdAt.toUtc(),
+            updatedAt: s.updatedAt.toUtc(),
+            deletedAt: const Value(null),
+          ),
+        );
+      }
+
+      if (companions.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.solves,
+            companions,
+            mode: InsertMode.insertOrIgnore,
+          );
+        });
+      }
+      return insertedIds;
+    });
   }
 
   static String? _normalizeComment(String? value) {

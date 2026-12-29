@@ -37,6 +37,9 @@ enum CornerCutIconType {
   search,
   check,
   chevronDown,
+  importData,
+  exportData,
+  fileCode,
 }
 
 /// Renders a crisp, resolution-independent [CornerCutIconType] glyph.
@@ -166,6 +169,12 @@ class _CornerCutIconPainter extends CustomPainter {
         _paintCheck(canvas);
       case CornerCutIconType.chevronDown:
         _paintChevronDown(canvas);
+      case CornerCutIconType.importData:
+        _paintImportData(canvas);
+      case CornerCutIconType.exportData:
+        _paintExportData(canvas);
+      case CornerCutIconType.fileCode:
+        _paintFileCode(canvas);
     }
 
     canvas.restore();
@@ -871,6 +880,79 @@ class _CornerCutIconPainter extends CustomPainter {
       ..lineTo(9.8, 17.4)
       ..lineTo(19.0, 7.2);
     canvas.drawPath(tick, _stroke(width: 2.2));
+  }
+
+  void _paintImportData(Canvas canvas) {
+    final tray = Path()
+      ..moveTo(4.0, 14.5)
+      ..lineTo(4.0, 17.8)
+      ..quadraticBezierTo(4.0, 20.2, 6.4, 20.2)
+      ..lineTo(17.6, 20.2)
+      ..quadraticBezierTo(20.0, 20.2, 20.0, 17.8)
+      ..lineTo(20.0, 14.5);
+    canvas.drawPath(
+      Path.from(tray)..lineTo(4.0, 14.5)..close(),
+      _fill(alpha: 0.1),
+    );
+    canvas.drawPath(tray, _stroke(width: 1.65));
+    canvas.drawLine(const Offset(12.0, 3.8), const Offset(12.0, 14.2), _stroke(width: 1.8));
+    final head = Path()
+      ..moveTo(7.8, 10.2)
+      ..lineTo(12.0, 14.6)
+      ..lineTo(16.2, 10.2);
+    canvas.drawPath(head, _stroke(width: 1.8));
+  }
+
+  void _paintExportData(Canvas canvas) {
+    final tray = Path()
+      ..moveTo(4.0, 14.5)
+      ..lineTo(4.0, 17.8)
+      ..quadraticBezierTo(4.0, 20.2, 6.4, 20.2)
+      ..lineTo(17.6, 20.2)
+      ..quadraticBezierTo(20.0, 20.2, 20.0, 17.8)
+      ..lineTo(20.0, 14.5);
+    canvas.drawPath(
+      Path.from(tray)..lineTo(4.0, 14.5)..close(),
+      _fill(alpha: 0.1),
+    );
+    canvas.drawPath(tray, _stroke(width: 1.65));
+    canvas.drawLine(const Offset(12.0, 14.4), const Offset(12.0, 4.0), _stroke(width: 1.8));
+    final head = Path()
+      ..moveTo(7.8, 8.0)
+      ..lineTo(12.0, 3.6)
+      ..lineTo(16.2, 8.0);
+    canvas.drawPath(head, _stroke(width: 1.8));
+  }
+
+  void _paintFileCode(Canvas canvas) {
+    final page = Path()
+      ..moveTo(6.0, 3.2)
+      ..lineTo(14.0, 3.2)
+      ..lineTo(18.6, 7.8)
+      ..lineTo(18.6, 18.8)
+      ..quadraticBezierTo(18.6, 20.8, 16.6, 20.8)
+      ..lineTo(6.0, 20.8)
+      ..quadraticBezierTo(4.2, 20.8, 4.2, 18.8)
+      ..lineTo(4.2, 5.2)
+      ..quadraticBezierTo(4.2, 3.2, 6.0, 3.2)
+      ..close();
+    canvas.drawPath(page, _fill(alpha: 0.1));
+    canvas.drawPath(page, _stroke(width: 1.6));
+    final fold = Path()
+      ..moveTo(13.8, 3.2)
+      ..lineTo(13.8, 7.8)
+      ..lineTo(18.6, 7.8);
+    canvas.drawPath(fold, _stroke(width: 1.4, alpha: 0.6));
+    final leftAngle = Path()
+      ..moveTo(9.8, 11.4)
+      ..lineTo(7.6, 13.8)
+      ..lineTo(9.8, 16.2);
+    final rightAngle = Path()
+      ..moveTo(13.0, 11.4)
+      ..lineTo(15.2, 13.8)
+      ..lineTo(13.0, 16.2);
+    canvas.drawPath(leftAngle, _stroke(width: 1.6));
+    canvas.drawPath(rightAngle, _stroke(width: 1.6));
   }
 
   @override

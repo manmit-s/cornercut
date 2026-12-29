@@ -1,101 +1,89 @@
-# CornerCut — Solve Import & Export Implementation Plan
+# CornerCut — Multi-Event Solve Import & Export Plan
 
 ## Goal Description
 
-Allow cubers migrating from **csTimer**, **CubeDesk**, or **Twisty Timer** to import their full solve history offline into CornerCut with accurate times, penalties (`OK` / `+2` / `DNF`), scrambles, comments, and UTC timestamps—and establish a clean, self-describing **standard CornerCut export format** (alongside interoperable csTimer JSON and CSV exports) for backups and switching devices.
+Allow cubers migrating from **csTimer**, **CubeDesk**, or **Twisty Timer** to import their full multi-event solve history offline into CornerCut with accurate puzzle mapping (`3×3`, `2×2`, `4×4`–`7×7`, `3×3 OH`, `Pyraminx`, `Skewb`, `Megaminx`, `Square-1`, `Clock`, `3BLD`–`5BLD`, `FMC`), times, penalties (`OK` / `+2` / `DNF`), scrambles, comments, and UTC timestamps—and establish a clean, lossless **CornerCut standard export format** (alongside multi-event csTimer JSON and CSV exports) for backups and switching devices.
 
 > [!NOTE]
-> CornerCut's existing Drift schema (`schemaVersion = 3`) already stores every required column (`id`, `event`, `rawMs`, `penalty`, `scramble`, `comment`, `createdAt`, `updatedAt`, `deletedAt`). **No database migration is required.**
+> CornerCut's current Drift schema (`schemaVersion = 6`) already stores every required column (`id`, `event`, `rawMs`, `penalty`, `scramble`, `comment`, `createdAt`, `updatedAt`, `deletedAt`) plus composite index `idx_solves_event_active_created`. **No database migration is required.**
 
 ---
 
-## Verified External Format Research
+## Verified External Format & Multi-Event Mapping
+
+All 16 official WCA events in `WcaEvent` are supported. Unknown/non-WCA types (e.g. `333mbf`, `fto`, `relay`, `magic`) are **never** silently merged into `3×3`: they appear unchecked in the import preview so the user can either assign a supported event manually or skip them.
+
+### Canonical Event Mapping Table
+
+| CornerCut `WcaEvent.id` | csTimer `opt.scrType` | CubeDesk `cube_type` | Twisty Timer `(Puzzle, Category)` |
+| --- | --- | --- | --- |
+| `333` | `333`, `333o` *(or omitted on default)* | `333` | `("333", *)` except OH/BLD/FMC |
+| `222` | `222so`, `222o` | `222` | `("222", *)` |
+| `444` | `444wca`, `444` | `444` | `("444", *)` except BLD |
+| `555` | `555wca`, `555` | `555` | `("555", *)` except BLD |
+| `666` | `666wca`, `666si` | `666` | `("666", *)` |
+| `777` | `777wca`, `777si` | `777` | `("777", *)` |
+| `333oh` | `333oh` | `333oh` | `("333", "OH")`, `("333oh", *)` |
+| `pyram` | `pyrso`, `pyro` | `pyram`, `pyra` | `("pyra" \| "pyram", *)` |
+| `skewb` | `skbso`, `skbo` | `skewb` | `("skewb", *)` |
+| `minx` | `mgmp`, `mgmo` | `minx`, `mega` | `("mega" \| "minx", *)` |
+| `sq1` | `sqrs`, `sq1` | `sq1` | `("sq1", *)` |
+| `clock` | `clkwca`, `clko` | `clock` | `("clock", *)` |
+| `333bf` | `333ni` | `333bf` | `("333", "BLD")`, `("333bf" \| "333bld", *)` |
+| `444bf` | `444bld` | `444bf` | `("444", "BLD")`, `("444bf" \| "444bld", *)` |
+| `555bf` | `555bld` | `555bf` | `("555", "BLD")`, `("555bf" \| "555bld", *)` |
+| `333fm` | `333fm` | `333fm` | `("333", "FMC")`, `("333fm", *)` |
+
+*(String matching is case-insensitive and trimmed. For csTimer CSV exports without `sessionData`, prompt the user in the preview dialog to pick the target `WcaEvent` — defaulting to the active event.)*
 
 ### 1. csTimer
-**A. Full JSON backup (`Export -> Export to file`)**
-```json
-{
-  "session1": [
-    [[0, 12450], "R U R' U' ...", "smooth cross", 1735390000],
-    [[2000, 14120], "F2 L2 ...", "", 1735390060],
-    [[-1, 9830], "D' B2 ...", "corner twist", 1735390120]
-  ],
-  "properties": {
-    "sessionData": "{\"1\":{\"name\":\"3x3\",\"opt\":{\"scrType\":\"333\"},\"rank\":1}}"
-  }
-}
-```
-- **Session keys:** `session1`, `session2`, ... (arrays of solve tuples).
-- **Solve tuple:** `[[penalty, rawMs], scramble, comment, unixEpochSeconds]`
-  - `penalty`: `0` = OK, `2000` = `+2`, `-1` = `DNF`.
-  - `rawMs`: raw recorded milliseconds (even when `penalty == 2000`). *(Note: some older exports include a 3rd phase element inside `[0]` — read index `0` and `1` only.)*
+- **Full JSON backup (`Export -> Export to file`)**
+  - Session keys: `session1`, `session2`, ...
+  - Solve tuple: `[[penalty, rawMs], scramble, comment, unixEpochSeconds]`
+  - `penalty`: `0` = OK, `2000` = `+2`, `-1` = `DNF`. Read indices `0` and `1` only (older phase-split exports may include extra elements).
   - `timestamp`: Unix epoch **seconds** -> multiply by `1000` for UTC ms.
-- **Gotcha:** `properties.sessionData` is a **stringified JSON object**, not a nested map. `opt.scrType` may be omitted on default 3x3 sessions (treat omitted `scrType` as `"333"` when scrambles look like 3x3 moves, or let user toggle session inclusion during preview).
-
-**B. Single-session CSV (`No.;Time;Comment;Scramble;Date;P.1`)**
-- `;`-delimited header row starting with `No.;Time;...`.
-- `Time`: formatted string (`12.34`, `1:02.45`, `14.56+`, `DNF` or `DNF(12.34)`).
-  - If suffix is `+`, parse duration and **subtract `2000 ms`** to recover `rawMs`.
-  - If `DNF(...)`, extract inner duration if present (else `0`) and set `SolvePenalty.dnf`.
-- `Date`: `YYYY-MM-DD HH:MM:SS` (parsed as UTC if no timezone) or epoch.
+  - **Gotcha:** `properties.sessionData` is a **stringified JSON object**, not a nested map.
+- **Single-session CSV (`No.;Time;Comment;Scramble;Date;P.1`)**
+  - `;`-delimited header row. Subtract `2000 ms` from `+` suffixed times to recover `rawMs`; extract inner duration from `DNF(...)` when present (else `0`).
+  - Parse `YYYY-MM-DD HH:MM:SS` as UTC when no timezone is present.
 
 ### 2. CubeDesk (JSON export)
-CubeDesk stores sessions and solves with boolean penalties and **second-based floats**:
-```json
-{
-  "sessions": [
-    { "id": "sess_1", "name": "Main 3x3", "order": 0, "created_at": 1700000000000 }
-  ],
-  "solves": [
-    {
-      "id": "sol_1",
-      "session_id": "sess_1",
-      "cube_type": "333",
-      "raw_time": 12.23,
-      "time": 14.23,
-      "dnf": false,
-      "plus_two": true,
-      "scramble": "R' U' F2 ...",
-      "created_at": 1700000012340,
-      "ended_at": 1700000012340
-    }
-  ]
-}
-```
-- Also support nested variant (`sessions[].solves[]`).
-- **Time unit:** `raw_time` is in **seconds** (float) -> `(raw_time * 1000).round()`. If `raw_time` is absent, fall back to `time` and subtract `2000 ms` when `plus_two == true`.
-- **Penalty:** `dnf == true` takes precedence over `plus_two == true` (`SolvePenalty.dnf` > `SolvePenalty.plus2` > `SolvePenalty.none`).
-- **Timestamps:** Prefer `ended_at` -> `created_at` -> `started_at`. Accept either Unix epoch **ms** (int) or ISO-8601 string.
-- **Event filter:** Map `cube_type == "333"` directly; keep other cube types listed as skipped (non-3x3) in the preview.
-- **Comment:** Support optional `comment` or `notes` string if present.
+- Flat (`sessions[]`, `solves[]`) and nested (`sessions[].solves[]`) variants.
+- `raw_time` is float **seconds** -> `(raw_time * 1000).round()`. Fall back to `time` (subtracting `2000 ms` if `plus_two == true`).
+- Precedence: `dnf == true` > `plus_two == true` > `none`.
+- Timestamps: prefer `ended_at` -> `created_at` -> `started_at` (epoch ms int or ISO-8601).
+- Notes: support optional `comment` or `notes` string.
 
 ### 3. Twisty Timer (TXT / CSV backup)
-Semicolon-delimited, double-quoted rows (sometimes with no header row):
-```text
-"333";"Normal";"12217";"1609701323544";"L2 R2 F2 L2 F' L2 D2 ...";"0";"good lookahead"
-```
-- **Columns:** `Puzzle;Category;Time(millis);Date(millis);Scramble;Penalty;Comment`
-- **`Time(millis)`:** **Raw** solve duration in milliseconds (penalty NOT pre-added).
-- **`Date(millis)`:** Unix epoch **milliseconds**.
-- **`Penalty`:** `"0"` = OK, `"1"` = `+2`, `"2"` = `DNF`.
-- **Edge cases:** Handle optional header line, escaped `""` inside quoted comments, trailing blank lines, and Windows `\r\n` endings.
+- `;`-delimited, double-quoted rows: `Puzzle;Category;Time(millis);Date(millis);Scramble;Penalty;Comment`
+- `Time(millis)` is **raw** ms (penalty NOT pre-added).
+- `Date(millis)` is Unix epoch **ms**.
+- `Penalty`: `"0"` = OK, `"1"` = `+2`, `"2"` = `DNF`.
+- Handle optional header line, escaped `""` inside quoted comments, blank lines, and `\r\n` endings.
+- Map `(Puzzle, Category)` case-insensitively so e.g. `("333", "OH")` -> `333oh` and `("333", "BLD")` -> `333bf`.
 
 ---
 
 ## CornerCut Standard Export Format (`cornercut.solves` v1)
 
-A clean, self-describing, lossless JSON format built for reliable round-trips, future multi-event support, and easy parsing by other tools:
+Lossless, self-describing UTF-8 JSON for backups and cross-device migration:
 
 ```json
 {
   "schema": "cornercut.solves",
   "version": 1,
   "app": "CornerCut",
-  "exportedAt": "2026-12-28T14:30:00.000Z",
-  "events": ["333"],
+  "exportedAt": "2026-12-29T15:30:00.000Z",
+  "events": ["333", "222", "444", "minx"],
   "stats": {
     "totalSolves": 412,
-    "activeSolves": 412
+    "activeSolves": 412,
+    "byEvent": {
+      "333": 260,
+      "222": 92,
+      "444": 40,
+      "minx": 20
+    }
   },
   "solves": [
     {
@@ -112,104 +100,84 @@ A clean, self-describing, lossless JSON format built for reliable round-trips, f
   ]
 }
 ```
-- **`penalty` string enum:** `"ok"`, `"plus2"`, `"dnf"` (human-readable, unambiguous).
-- **Exact timestamps:** Both ISO-8601 UTC (`createdAt`) for readability and integer `createdAtMs` for exact lossless round-tripping.
-- **Additional interoperable exports (same Export sheet):**
-  - **csTimer JSON** (`.txt` / `.json`): Imports directly into csTimer, CubeDesk, and most web timers.
-  - **CSV** (`.csv`): Clean UTF-8 spreadsheet export (`No.,Event,DisplayTime,RawMs,Penalty,Scramble,Comment,CreatedAtUtc`).
+- **Export scope toggle:** **All events** (default) or **Current event only** (e.g. `4×4` only).
+- Only **active (`deletedAt == null`)** solves are exported so soft-deleted solves never resurrect on restore.
+- **`penalty` enum:** `"ok"`, `"plus2"`, `"dnf"`.
+- **Additional interoperable exports (same Export dialog):**
+  - **csTimer JSON** (`.txt` / `.json`): automatically splits solves into `session1`, `session2`, ... by `WcaEvent` with valid `properties.sessionData` (`opt.scrType`) so `cstimer.net` preserves every puzzle separately.
+  - **CSV** (`.csv`): UTF-8 spreadsheet export (`No.,Event,DisplayTime,RawMs,Penalty,Scramble,Comment,CreatedAtUtc`).
 
 ---
 
-## Architecture & Flow
+## Architecture & Safety Guarantees
 
 ```mermaid
 flowchart LR
-  File["Picked file (.json / .txt / .csv)"] --> Isolate["Isolate.run: Auto-Detect & Parse"]
-  Isolate --> Parser{"Detected Source"}
-  Parser -->|CornerCut JSON v1| Norm["Normalized ImportSolve[]"]
-  Parser -->|csTimer JSON / CSV| Norm
-  Parser -->|CubeDesk JSON| Norm
-  Parser -->|Twisty Timer TXT/CSV| Norm
-  Norm --> Preview["Import Preview Dialog<br/>(source, sessions, dupes, skipped)"]
-  Preview -->|User confirms| Dedup["Deduplicate (ID + fingerprint)"]
-  Dedup --> Batch["Drift Batch Insert (tx)"]
-  Batch --> Done["CornerCutToast summary"]
+  File["Picked file (.json / .txt / .csv)"] --> Guard["Size (<=50 MB) & BOM strip"]
+  Guard --> Isolate["Isolate.run: Auto-Detect & Parse"]
+  Isolate --> Map["Map external types -> WcaEvent?"]
+  Map --> Preview["Glass Import Preview Dialog<br/>(sessions, event pills, dupes, unmapped)"]
+  Preview -->|User confirms| Dedup["Cross-event dedup<br/>(id + event fingerprint)"]
+  Dedup --> Tx["Drift transaction + batch<br/>(insertOrIgnore, all-or-nothing)"]
+  Tx --> Toast["CornerCutToast + Undo"]
 ```
 
----
-
-## User Review Required
-
-- **Two new lightweight packages needed in `pubspec.yaml`** (no Android storage permissions required — uses Android Scoped Storage / Storage Access Framework):
-  - `file_picker: ^13.0.0` (pick `.json`, `.txt`, `.csv` via SAF; optionally save export directly to a user-chosen folder).
-  - `share_plus: ^13.3.1` (export via native Android share sheet using `SharePlus.instance.share(ShareParams(files: [XFile(path)]))` from temp cache).
-- **Non-3x3 solves:** Because CornerCut currently supports **3x3 (`"333"`)** only, solves from other puzzles (`222`, `444`, `pyram`, `skewb`, etc.) will be counted as skipped in the preview and not mixed into 3x3 averages.
-
----
-
-## Open Questions
-
-1. **Where should Import / Export live?** Recommended: a new **`DATA`** section in `ProfileScreen` (under `SETTINGS`) with `Import solves` and `Export solves` rows. *(Optional: add a subtle icon button in `HistoryScreen` too?)*
-2. **Multi-session imports (csTimer / CubeDesk / Twisty Timer):** Let users pick which detected 3x3 sessions/categories to merge (defaulting all 3x3 sessions checked, non-3x3 disabled & shown as skipped)?
-3. **Duplicate handling default:** Default to **Skip duplicates** (matching exact `id` for CornerCut JSON, or `(event, rawMs, penalty, normalizedScramble, createdAtSec)` fingerprint for external formats) with a toast reporting *"Imported X solves · Y duplicates skipped"*—or also offer a replace mode?
-4. **Export delivery:** Support both **Save to device** (SAF save dialog) and **Share file** (Android share sheet), or start with **Share file** only?
-5. **Export formats:** Ship all three (`CornerCut JSON`, `csTimer JSON`, `CSV`) with `CornerCut JSON` marked as Recommended?
+### Key Safety Rules
+1. **Off-main-thread parsing:** Run file parsing inside `Isolate.run(...)` with UTF-8 BOM stripping and a `50 MB` file size guard.
+2. **Strict numeric & timestamp validation:** Reject rows with non-finite, negative, or absurdly large durations (`> 86,400,000 ms` / 24 h) and report exact invalid counts in the preview before writing anything.
+3. **Never pollute `3×3` stats:** Unknown external event types default to **unchecked / skipped** until the user explicitly picks a target `WcaEvent` using `EventPickerSheet`.
+4. **Cross-event deduplication:** `getExistingFingerprints()` queries **all** active events keyed by `(event, rawMs, penalty, normalizedScramble, createdAtSec)`. Identical scrambles/times across different events (e.g. `333` vs `333oh`) never collide; re-importing the same file skips 100% of duplicates. For CornerCut JSON v1, match exact `id` first via `InsertMode.insertOrIgnore`.
+5. **All-or-nothing persistence + Undo:** Insert via `_db.batch(...)` inside a single `_db.transaction(...)`. If anything fails, SQLite rolls back completely (zero partial imports). Track newly inserted IDs and expose a `CornerCutToast` **`Undo`** action (`softDeleteSolves(insertedIds)`).
+6. **Zero storage permission prompts:** Use Android Storage Access Framework (`file_picker`) and share cache (`share_plus`).
+7. **Consistent UI:** Build dialogs with CornerCut's frosted `GlassPanel`, `GlassActionButton`, and `PuzzleGlyph` icons — no flat legacy cards.
 
 ---
 
-## Proposed Changes
+## Dependencies
 
-### 1. Dependencies & Icons
-#### [MODIFY] `pubspec.yaml`
-- Add `file_picker: ^13.0.0` and `share_plus: ^13.3.1`.
+Add to `pubspec.yaml`:
+- `file_picker: ^13.0.0` — SAF open/save dialogs (`.json`, `.txt`, `.csv`).
+- `share_plus: ^13.3.1` — native Android share sheet export from temp cache.
 
-#### [MODIFY] `lib/core/widgets/cornercut_icons.dart`
-- Add 3 bespoke duotone icons matching the existing 24x24 CornerCut icon set:
-  - `CornerCutIconType.importData`
-  - `CornerCutIconType.exportData`
-  - `CornerCutIconType.fileCode`
-
-### 2. Pure-Dart Import/Export Engine (`lib/features/data_transfer/domain/`)
-#### [NEW] `lib/features/data_transfer/domain/transfer_models.dart`
-- `TransferSource`, `ExportFormat`, `ParsedSolveCandidate`, `ParsedSessionSummary`, `ImportParseResult`, and `solveFingerprint(...)`.
-
-#### [NEW] `lib/features/data_transfer/domain/solve_importers.dart`
-- `parseSolveImport(String content, {String? fileName})` auto-detecting CornerCut JSON v1, csTimer JSON (including stringified `properties.sessionData`), csTimer CSV, CubeDesk JSON (flat & nested), and Twisty Timer TXT/CSV.
-
-#### [NEW] `lib/features/data_transfer/domain/solve_exporters.dart`
-- `exportSolves(List<Solve> solves, ExportFormat format, {DateTime? exportedAt})` and `buildExportFileName(...)`.
-
-### 3. Batch Persistence & Platform IO
-#### [MODIFY] `lib/data/repositories/solve_repository.dart`
-- Add atomic `importSolves(List<Solve> solves)` using `_db.batch(...)` inside `_db.transaction(...)` with `InsertMode.insertOrIgnore`.
-- Add `getExistingFingerprints({String event = '333'})`.
-
-#### [NEW] `lib/features/data_transfer/data/transfer_file_service.dart`
-- Abstract interface + default implementation wrapping `file_picker`, `share_plus`, and `path_provider` (BOM stripping, max file size guard e.g. `50 MB`).
-
-### 4. UI (`lib/features/data_transfer/widgets/`)
-#### [NEW] `lib/features/data_transfer/widgets/import_solves_dialog.dart`
-- Geometric parse pulse, detected source badge, selectable 3x3 sessions, non-3x3/invalid counts, duplicate skip count, primary mint `Import N solves` button, toast summary, inline coral error handling.
-
-#### [NEW] `lib/features/data_transfer/widgets/export_solves_dialog.dart`
-- Format cards (`CornerCut JSON` Recommended, `csTimer JSON`, `CSV`), active solve count, zero-solve guard, Share / Save actions.
-
-#### [MODIFY] `lib/features/profile/profile_screen.dart`
-- Add `DATA` section below `SETTINGS` with `Import solves` and `Export solves`.
+*(Verify exact latest compatible major versions with `flutter pub add` when implementing.)*
 
 ---
 
-## Verification Plan
+## Proposed File Changes
 
-### Automated Tests
-1. Unit tests (`test/features/data_transfer/solve_transfer_test.dart`): csTimer JSON/CSV, CubeDesk JSON (flat & nested), Twisty Timer TXT/CSV, CornerCut JSON v1 round-trip, interoperable exports, malformed input & BOM handling.
-2. Repository tests (`test/data/repositories/solve_repository_test.dart`): batch `importSolves` atomicity, `insertOrIgnore`, fingerprint matching.
-3. Widget tests (`test/features/data_transfer/transfer_dialogs_test.dart`): import preview, session toggles, duplicate skipping, export format switching & fake IO.
-4. `flutter analyze` and `flutter test`.
+1. **Dependencies & icons**
+   - `[MODIFY]` `pubspec.yaml` — add `file_picker` and `share_plus`.
+   - `[MODIFY]` `lib/core/widgets/cornercut_icons.dart` — add `importData`, `exportData`, `fileCode`.
+2. **Pure-Dart engine (`lib/features/data_transfer/domain/`)**
+   - `[NEW]` `transfer_models.dart` — `TransferSource`, `ExportFormat`, `ExportScope`, `ParsedSolveCandidate`, `ParsedSessionSummary`, `ImportParseResult`, `solveFingerprint(...)`.
+   - `[NEW]` `event_mapper.dart` — bidirectional mapping helpers between `WcaEvent` and csTimer / CubeDesk / Twisty Timer identifiers (including Twisty `(puzzle, category)` rules).
+   - `[NEW]` `solve_importers.dart` — auto-detecting parsers for CornerCut JSON v1, csTimer JSON/CSV, CubeDesk JSON (flat & nested), and Twisty Timer TXT/CSV with row validation.
+   - `[NEW]` `solve_exporters.dart` — multi-event exporters for CornerCut JSON v1, grouped csTimer JSON (with `sessionData`), and CSV, plus `buildExportFileName(...)`.
+3. **Repository & platform IO**
+   - `[MODIFY]` `lib/data/repositories/solve_repository.dart` — add atomic `importSolves(List<Solve>)` (returns newly inserted IDs) and `getExistingFingerprints()` across all active events.
+   - `[NEW]` `lib/features/data_transfer/data/transfer_file_service.dart` — abstract interface + device implementation wrapping `file_picker`, `share_plus`, `path_provider`, BOM stripping, and 50 MB guard.
+4. **Frosted Glass UI (`lib/features/data_transfer/widgets/`)**
+   - `[NEW]` `import_solves_dialog.dart` — source badge, per-session checkboxes with `PuzzleGlyph` + editable `EventPickerSheet` override for unmapped/CSV sessions, duplicate/invalid counts, mint `Import N solves` action, Undo toast.
+   - `[NEW]` `export_solves_dialog.dart` — scope toggle (`All events` / `Current event`), format cards (`CornerCut JSON` Recommended, `csTimer JSON`, `CSV`), per-event summary count, `Share` and `Save to device` actions.
+   - `[MODIFY]` `lib/features/profile/profile_screen.dart` — add `DATA` section below `SETTINGS` with `Import solves` and `Export solves`.
 
-### Manual Verification (Real Android Phone)
-- Import real exports from csTimer, CubeDesk, and Twisty Timer via SAF (confirm no permission prompt).
-- Verify times, `+2`, `DNF`, comments, dates, Ao5/Ao12, and History sparkline match source apps.
-- Round-trip CornerCut JSON export -> wipe/reinstall -> re-import (and re-import duplicate skipping).
-- Import CornerCut's csTimer JSON export into `cstimer.net`.
-- Check share sheet targets and responsiveness on 5,000+ solves.
+---
+
+## Execution Order (1 task at a time, tests first)
+
+1. **Dependencies + pure-Dart `event_mapper.dart` & `transfer_models.dart`** (+ unit tests for all 16 events and aliases).
+2. **Importers (`solve_importers.dart`)** (+ unit tests for csTimer JSON/CSV, CubeDesk flat/nested, Twisty TXT/CSV, CornerCut v1, BOM, malformed rows, unknown events).
+3. **Exporters (`solve_exporters.dart`)** (+ round-trip tests and multi-session csTimer `sessionData` output test).
+4. **Repository batch import & cross-event fingerprints** (+ transaction rollback, `insertOrIgnore`, and cross-event dedup tests).
+5. **Platform file service + frosted glass Import/Export dialogs + Profile `DATA` section** (+ widget tests with fake IO).
+6. **`flutter analyze`, full `flutter test`, and real Android phone verification** (actual csTimer/CubeDesk/Twisty exports, `cstimer.net` re-import check, 5,000+ solve performance).
+
+---
+
+## Open Decisions (defaults shown)
+
+- **Location:** `DATA` section in `ProfileScreen` (below `SETTINGS`).
+- **Default export scope:** `All events`, with one-tap toggle to `Current event only`.
+- **Duplicate handling:** Skip duplicates by default with toast summary + **`Undo`** for newly inserted solves.
+- **Export delivery:** Both **Share file** and **Save to device** (SAF).
+- **Unknown puzzles:** Default unchecked/skipped in preview with optional manual mapping via `EventPickerSheet`.
