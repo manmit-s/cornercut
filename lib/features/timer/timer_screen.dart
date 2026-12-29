@@ -477,6 +477,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                                 child: Center(
                                   child: EventPickerPill(
                                     compact: true,
+                                    prefixLabel: 'Event Type - ',
                                     onBeforeOpen: isIdle
                                         ? null
                                         : () => controller.onBackPressed(),
