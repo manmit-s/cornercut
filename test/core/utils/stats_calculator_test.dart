@@ -1,5 +1,5 @@
-import 'package:chronospin/core/utils/stats_calculator.dart';
-import 'package:chronospin/core/utils/time_formatter.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StatSolve _sec(double seconds, [SolvePenalty penalty = SolvePenalty.none]) {
@@ -310,6 +310,86 @@ void main() {
         const StatSolve(rawMs: 9000, penalty: SolvePenalty.dnf),
       ]);
       expect(mean.format(), '11.00');
+    });
+  });
+
+  group('StatsCalculator — computeBestsReport', () {
+    DateTime utc(int day, [int hour = 12]) => DateTime.utc(2026, 12, day, hour);
+
+    test('returns empty/missing defaults when no solves exist', () {
+      final report = StatsCalculator.computeBestsReport(const []);
+      expect(report.bestSingle.stat.isMissing, isTrue);
+      expect(report.bestMo3.stat.isMissing, isTrue);
+      expect(report.bestAo5.stat.isMissing, isTrue);
+      expect(report.bestAo12.stat.isMissing, isTrue);
+      expect(report.bestAo50.stat.isMissing, isTrue);
+      expect(report.bestAo100.stat.isMissing, isTrue);
+      expect(report.pbProgressionNewestFirst, isEmpty);
+      expect(report.distribution, isEmpty);
+      expect(report.consistency.longestStreakDays, 0);
+      expect(report.consistency.totalSolvingMs, 0);
+      expect(report.consistency.stdDevCs, isNull);
+    });
+
+    test('computes best single, Mo3, Ao5 window breakdown, PB progression, barriers, and consistency', () {
+      final solves = [
+        BestsSolveInput(id: 's1', rawMs: 22000, penalty: SolvePenalty.none, createdAt: utc(1, 10)),
+        BestsSolveInput(id: 's2', rawMs: 18500, penalty: SolvePenalty.none, createdAt: utc(1, 11)),
+        BestsSolveInput(id: 's3', rawMs: 19000, penalty: SolvePenalty.none, createdAt: utc(2, 10)),
+        // 15.20 -> +2 = 17.20 (breaks 18.50 PB!)
+        BestsSolveInput(id: 's4', rawMs: 15200, penalty: SolvePenalty.plus2, createdAt: utc(2, 11)),
+        BestsSolveInput(id: 's5', rawMs: 14000, penalty: SolvePenalty.none, createdAt: utc(2, 12)),
+        // DNF should never count as PB single
+        BestsSolveInput(id: 's6', rawMs: 8000, penalty: SolvePenalty.dnf, createdAt: utc(4, 10)),
+        BestsSolveInput(id: 's7', rawMs: 11800, penalty: SolvePenalty.none, createdAt: utc(4, 11)),
+      ];
+
+      final report = StatsCalculator.computeBestsReport(solves);
+
+      expect(report.bestSingle.stat.format(), '11.80');
+      expect(report.bestSingle.solveId, 's7');
+
+      // Best Mo3 among valid 3-solve windows: [s3=19.00, s4=17.20+, s5=14.00] -> avg = 16.73
+      expect(report.bestMo3.stat.format(), '16.73');
+      expect(report.bestMo3.window.length, 3);
+
+      // Best Ao5: [s3=19.00, s4=17.20+, s5=14.00, s6=DNF, s7=11.80] -> drop 11.80 & DNF -> avg(19.00,17.20,14.00) = 16.73
+      expect(report.bestAo5.stat.format(), '16.73');
+      expect(report.bestAo5.window.length, 5);
+      expect(report.bestAo5.window.where((w) => w.isDropped).length, 2);
+
+      // PB progression newest first: 11.80 (-2.20), 14.00 (-3.20), 17.20+ (-1.30), 18.50 (-3.50), 22.00 (null)
+      expect(report.pbProgressionNewestFirst.length, 5);
+      expect(report.pbProgressionNewestFirst.first.solveId, 's7');
+      expect(report.pbProgressionNewestFirst.first.deltaCs, -220);
+      expect(report.pbProgressionNewestFirst[1].solveId, 's5');
+      expect(report.pbProgressionNewestFirst[1].deltaCs, -320);
+      expect(report.pbProgressionNewestFirst[2].solveId, 's4');
+      expect(report.pbProgressionNewestFirst[2].penalty, SolvePenalty.plus2);
+      expect(report.pbProgressionNewestFirst.last.solveId, 's1');
+      expect(report.pbProgressionNewestFirst.last.deltaCs, isNull);
+
+      // Sub barriers: best single 11.80 breaks Sub-30, Sub-25, Sub-20, Sub-15, Sub-12 (not Sub-10)
+      final sub12 = report.subBarriers.firstWhere((b) => b.label == 'Sub-12');
+      final sub10 = report.subBarriers.firstWhere((b) => b.label == 'Sub-10');
+      final sub20 = report.subBarriers.firstWhere((b) => b.label == 'Sub-20');
+      expect(sub12.singleBroken, isTrue);
+      expect(sub12.ao5Broken, isFalse);
+      expect(sub20.ao5Broken, isTrue);
+      expect(sub10.singleBroken, isFalse);
+
+      // Consistency & volume
+      expect(report.consistency.okCount, 5);
+      expect(report.consistency.plus2Count, 1);
+      expect(report.consistency.dnfCount, 1);
+      expect(report.consistency.longestStreakDays, 2); // Dec 1 & Dec 2
+      expect(report.consistency.mostSolvesInDay, 3); // Dec 2
+      expect(report.consistency.stdDevCs, isNotNull);
+      expect(report.distribution, isNotEmpty);
+      expect(
+        report.distribution.fold<int>(0, (sum, b) => sum + b.count),
+        6, // excludes DNF
+      );
     });
   });
 }

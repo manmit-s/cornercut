@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'time_formatter.dart';
 
 /// Minimal pure-Dart solve input required for statistics calculation.
@@ -112,6 +114,150 @@ class StatsSummary {
     required this.currentAo12,
     required this.bestAo5,
     required this.bestAo12,
+  });
+}
+
+/// Input record with identity and timestamp for computing full [BestsReport].
+class BestsSolveInput {
+  final String id;
+  final int rawMs;
+  final SolvePenalty penalty;
+  final DateTime createdAt;
+
+  const BestsSolveInput({
+    required this.id,
+    required this.rawMs,
+    this.penalty = SolvePenalty.none,
+    required this.createdAt,
+  });
+}
+
+/// One solve entry inside a best average/mean window breakdown.
+class BestWindowItem {
+  final String solveId;
+  final String display;
+  final bool isDropped;
+
+  const BestWindowItem({
+    required this.solveId,
+    required this.display,
+    required this.isDropped,
+  });
+}
+
+/// Best single or rolling average record paired with date and window context.
+class BestRecord {
+  final FormattedStat stat;
+  final String? solveId;
+  final DateTime? achievedAt;
+  final List<BestWindowItem> window;
+
+  const BestRecord({
+    required this.stat,
+    this.solveId,
+    this.achievedAt,
+    this.window = const [],
+  });
+
+  const BestRecord.missing() : this(stat: const FormattedStat.missing());
+}
+
+/// One milestone entry where the user broke their previous PB single.
+class PbHistoryEntry {
+  final String solveId;
+  final int centiseconds;
+  final int? deltaCs;
+  final DateTime achievedAt;
+  final SolvePenalty penalty;
+
+  const PbHistoryEntry({
+    required this.solveId,
+    required this.centiseconds,
+    required this.deltaCs,
+    required this.achievedAt,
+    required this.penalty,
+  });
+}
+
+/// One pace bracket inside the auto-scaled time distribution histogram.
+class TimeBucket {
+  final String label;
+  final int count;
+  final double fraction;
+  final bool isFastest;
+
+  const TimeBucket({
+    required this.label,
+    required this.count,
+    required this.fraction,
+    this.isFastest = false,
+  });
+}
+
+/// Clean milestone tracking whether a Sub-X barrier has been broken.
+class SubBarrier {
+  final String label;
+  final int thresholdCs;
+  final bool singleBroken;
+  final bool ao5Broken;
+
+  const SubBarrier({
+    required this.label,
+    required this.thresholdCs,
+    required this.singleBroken,
+    required this.ao5Broken,
+  });
+}
+
+/// Consistency, penalty distribution, streak, and total volume metrics.
+class ConsistencyStats {
+  final int? stdDevCs;
+  final int okCount;
+  final int plus2Count;
+  final int dnfCount;
+  final int longestStreakDays;
+  final int totalSolvingMs;
+  final int mostSolvesInDay;
+  final DateTime? mostSolvesDay;
+
+  const ConsistencyStats({
+    required this.stdDevCs,
+    required this.okCount,
+    required this.plus2Count,
+    required this.dnfCount,
+    required this.longestStreakDays,
+    required this.totalSolvingMs,
+    required this.mostSolvesInDay,
+    required this.mostSolvesDay,
+  });
+
+  int get totalCount => okCount + plus2Count + dnfCount;
+}
+
+/// Full derived snapshot rendered by `BestsScreen`.
+class BestsReport {
+  final BestRecord bestSingle;
+  final BestRecord bestMo3;
+  final BestRecord bestAo5;
+  final BestRecord bestAo12;
+  final BestRecord bestAo50;
+  final BestRecord bestAo100;
+  final List<PbHistoryEntry> pbProgressionNewestFirst;
+  final List<TimeBucket> distribution;
+  final List<SubBarrier> subBarriers;
+  final ConsistencyStats consistency;
+
+  const BestsReport({
+    required this.bestSingle,
+    required this.bestMo3,
+    required this.bestAo5,
+    required this.bestAo12,
+    required this.bestAo50,
+    required this.bestAo100,
+    required this.pbProgressionNewestFirst,
+    required this.distribution,
+    required this.subBarriers,
+    required this.consistency,
   });
 }
 
@@ -254,6 +400,356 @@ class StatsCalculator {
       cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     return streak;
+  }
+
+  static BestRecord _computeBestSingleRecord(List<BestsSolveInput> solves) {
+    if (solves.isEmpty) {
+      return const BestRecord.missing();
+    }
+    int? minCs;
+    BestsSolveInput? best;
+    for (final solve in solves) {
+      final cs = effectiveCentiseconds(solve.rawMs, solve.penalty);
+      if (cs == null) {
+        continue;
+      }
+      if (minCs == null || cs < minCs) {
+        minCs = cs;
+        best = solve;
+      }
+    }
+    if (best == null || minCs == null) {
+      return const BestRecord(stat: FormattedStat.dnf());
+    }
+    return BestRecord(
+      stat: FormattedStat.value(minCs, penalty: best.penalty),
+      solveId: best.id,
+      achievedAt: best.createdAt,
+    );
+  }
+
+  static BestRecord _computeBestMeanRecord(
+    List<BestsSolveInput> solves, {
+    required int size,
+  }) {
+    if (solves.length < size) {
+      return const BestRecord.missing();
+    }
+    int? minMean;
+    List<BestWindowItem> bestWindow = const [];
+    DateTime? achievedAt;
+
+    for (int i = 0; i <= solves.length - size; i++) {
+      final window = solves.sublist(i, i + size);
+      int sum = 0;
+      bool hasDnf = false;
+      for (final s in window) {
+        final cs = effectiveCentiseconds(s.rawMs, s.penalty);
+        if (cs == null) {
+          hasDnf = true;
+          break;
+        }
+        sum += cs;
+      }
+      if (hasDnf) {
+        continue;
+      }
+      final rounded = (sum + size ~/ 2) ~/ size;
+      if (minMean == null || rounded < minMean) {
+        minMean = rounded;
+        achievedAt = window.last.createdAt;
+        bestWindow = window
+            .map(
+              (s) => BestWindowItem(
+                solveId: s.id,
+                display: formatSingle(s.rawMs, s.penalty),
+                isDropped: false,
+              ),
+            )
+            .toList();
+      }
+    }
+
+    if (minMean == null) {
+      return const BestRecord(stat: FormattedStat.dnf());
+    }
+    return BestRecord(
+      stat: FormattedStat.value(minMean),
+      achievedAt: achievedAt,
+      window: bestWindow,
+    );
+  }
+
+  static BestRecord _computeBestAverageRecord(
+    List<BestsSolveInput> solves, {
+    required int size,
+  }) {
+    if (solves.length < size) {
+      return const BestRecord.missing();
+    }
+    int? minAvg;
+    List<BestWindowItem> bestWindow = const [];
+    DateTime? achievedAt;
+
+    for (int i = 0; i <= solves.length - size; i++) {
+      final window = solves.sublist(i, i + size);
+      final values = List<int?>.generate(
+        size,
+        (j) => effectiveCentiseconds(window[j].rawMs, window[j].penalty),
+      );
+      final (bestIndex, worstIndex) = _dropIndices(values);
+      final stat = _computeWindowStatFromValues(values, bestIndex, worstIndex);
+      if (!stat.isDnf && stat.centiseconds != null) {
+        if (minAvg == null || stat.centiseconds! < minAvg) {
+          minAvg = stat.centiseconds;
+          achievedAt = window.last.createdAt;
+          bestWindow = List<BestWindowItem>.generate(size, (j) {
+            final s = window[j];
+            return BestWindowItem(
+              solveId: s.id,
+              display: formatSingle(s.rawMs, s.penalty),
+              isDropped: j == bestIndex || j == worstIndex,
+            );
+          });
+        }
+      }
+    }
+
+    if (minAvg == null) {
+      return const BestRecord(stat: FormattedStat.dnf());
+    }
+    return BestRecord(
+      stat: FormattedStat.value(minAvg),
+      achievedAt: achievedAt,
+      window: bestWindow,
+    );
+  }
+
+  /// Computes all records, PB progression, distribution buckets, Sub-X barriers,
+  /// and consistency metrics from chronological non-deleted [solvesChronological].
+  static BestsReport computeBestsReport(
+    List<BestsSolveInput> solvesChronological,
+  ) {
+    final bestSingle = _computeBestSingleRecord(solvesChronological);
+    final bestMo3 = _computeBestMeanRecord(solvesChronological, size: 3);
+    final bestAo5 = _computeBestAverageRecord(solvesChronological, size: 5);
+    final bestAo12 = _computeBestAverageRecord(solvesChronological, size: 12);
+    final bestAo50 = _computeBestAverageRecord(solvesChronological, size: 50);
+    final bestAo100 = _computeBestAverageRecord(solvesChronological, size: 100);
+
+    // PB Single progression
+    final pbEntries = <PbHistoryEntry>[];
+    int? runningBestCs;
+    for (final solve in solvesChronological) {
+      final cs = effectiveCentiseconds(solve.rawMs, solve.penalty);
+      if (cs == null) {
+        continue;
+      }
+      if (runningBestCs == null || cs < runningBestCs) {
+        final delta = runningBestCs == null ? null : cs - runningBestCs;
+        runningBestCs = cs;
+        pbEntries.add(
+          PbHistoryEntry(
+            solveId: solve.id,
+            centiseconds: cs,
+            deltaCs: delta,
+            achievedAt: solve.createdAt,
+            penalty: solve.penalty,
+          ),
+        );
+      }
+    }
+    final pbNewestFirst = pbEntries.reversed.toList();
+
+    // Consistency, volume, longest streak, best day
+    int okCount = 0;
+    int plus2Count = 0;
+    int dnfCount = 0;
+    int totalMs = 0;
+    final numericCs = <int>[];
+    final countsByDay = <DateTime, int>{};
+
+    for (final solve in solvesChronological) {
+      switch (solve.penalty) {
+        case SolvePenalty.none:
+          okCount++;
+        case SolvePenalty.plus2:
+          plus2Count++;
+        case SolvePenalty.dnf:
+          dnfCount++;
+      }
+      totalMs += solve.rawMs < 0 ? 0 : solve.rawMs;
+      final cs = effectiveCentiseconds(solve.rawMs, solve.penalty);
+      if (cs != null) {
+        numericCs.add(cs);
+      }
+      final local = solve.createdAt.toLocal();
+      final dayKey = DateTime(local.year, local.month, local.day);
+      countsByDay[dayKey] = (countsByDay[dayKey] ?? 0) + 1;
+    }
+
+    int? stdDevCs;
+    if (numericCs.length >= 2) {
+      final mean = numericCs.reduce((a, b) => a + b) / numericCs.length;
+      final variance = numericCs
+              .map((v) => (v - mean) * (v - mean))
+              .reduce((a, b) => a + b) /
+          numericCs.length;
+      stdDevCs = math.sqrt(variance).round();
+    }
+
+    final sortedDays = countsByDay.keys.toList()..sort();
+    int longestStreak = 0;
+    int run = 0;
+    DateTime? prevDay;
+    DateTime? mostDay;
+    int mostCount = 0;
+
+    for (final day in sortedDays) {
+      final count = countsByDay[day]!;
+      if (count > mostCount) {
+        mostCount = count;
+        mostDay = day;
+      }
+      if (prevDay != null &&
+          DateTime(prevDay.year, prevDay.month, prevDay.day + 1) == day) {
+        run++;
+      } else {
+        run = 1;
+      }
+      if (run > longestStreak) {
+        longestStreak = run;
+      }
+      prevDay = day;
+    }
+
+    // Time distribution buckets (auto-scaled around actual pace)
+    final distribution = _buildDistributionBuckets(numericCs);
+
+    // Sub-X barrier strip
+    const thresholds = <(String, int)>[
+      ('Sub-30', 3000),
+      ('Sub-25', 2500),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-12', 1200),
+      ('Sub-10', 1000),
+      ('Sub-8', 800),
+    ];
+    final bestSingleCs = bestSingle.stat.centiseconds;
+    final bestAo5Cs = bestAo5.stat.centiseconds;
+    final subBarriers = thresholds
+        .map(
+          (t) => SubBarrier(
+            label: t.$1,
+            thresholdCs: t.$2,
+            singleBroken: bestSingleCs != null && bestSingleCs < t.$2,
+            ao5Broken: bestAo5Cs != null && bestAo5Cs < t.$2,
+          ),
+        )
+        .toList();
+
+    return BestsReport(
+      bestSingle: bestSingle,
+      bestMo3: bestMo3,
+      bestAo5: bestAo5,
+      bestAo12: bestAo12,
+      bestAo50: bestAo50,
+      bestAo100: bestAo100,
+      pbProgressionNewestFirst: pbNewestFirst,
+      distribution: distribution,
+      subBarriers: subBarriers,
+      consistency: ConsistencyStats(
+        stdDevCs: stdDevCs,
+        okCount: okCount,
+        plus2Count: plus2Count,
+        dnfCount: dnfCount,
+        longestStreakDays: longestStreak,
+        totalSolvingMs: totalMs,
+        mostSolvesInDay: mostCount,
+        mostSolvesDay: mostDay,
+      ),
+    );
+  }
+
+  static List<TimeBucket> _buildDistributionBuckets(List<int> numericCs) {
+    if (numericCs.isEmpty) {
+      return const [];
+    }
+    final sorted = List<int>.from(numericCs)..sort();
+    final minSec = sorted.first ~/ 100;
+    final maxSec = (sorted.last + 99) ~/ 100;
+
+    if (maxSec <= minSec + 1) {
+      return [
+        TimeBucket(
+          label: '$minSec–${minSec + 2}s',
+          count: sorted.length,
+          fraction: 1.0,
+          isFastest: true,
+        ),
+      ];
+    }
+
+    // Clamp outlier upper tail using p90 so a single bad solve doesn't crush all bars.
+    final p90Sec = ((sorted[(sorted.length * 0.9).floor().clamp(0, sorted.length - 1)]) + 99) ~/ 100;
+    final effectiveMax = math.max(minSec + 4, math.min(maxSec, p90Sec + 2));
+    final span = effectiveMax - minSec;
+    final step = span <= 5
+        ? 1
+        : (span <= 10
+            ? 2
+            : (span <= 20
+                ? 4
+                : (span <= 35 ? 5 : 10)));
+
+    final edges = <int>[];
+    final start = (minSec ~/ step) * step;
+    for (int i = 1; i <= 4; i++) {
+      edges.add(start + i * step);
+    }
+
+    final counts = List<int>.filled(5, 0);
+    for (final cs in sorted) {
+      final sec = cs / 100.0;
+      if (sec < edges[0]) {
+        counts[0]++;
+      } else if (sec < edges[1]) {
+        counts[1]++;
+      } else if (sec < edges[2]) {
+        counts[2]++;
+      } else if (sec < edges[3]) {
+        counts[3]++;
+      } else {
+        counts[4]++;
+      }
+    }
+
+    final labels = [
+      '< ${edges[0]}s',
+      '${edges[0]}–${edges[1]}s',
+      '${edges[1]}–${edges[2]}s',
+      '${edges[2]}–${edges[3]}s',
+      '${edges[3]}s+',
+    ];
+
+    final maxCount = counts.reduce((a, b) => a > b ? a : b);
+    final firstNonEmpty = counts.indexWhere((c) => c > 0);
+    final buckets = <TimeBucket>[];
+    for (int i = 0; i < 5; i++) {
+      if (counts[i] == 0) {
+        continue;
+      }
+      buckets.add(
+        TimeBucket(
+          label: labels[i],
+          count: counts[i],
+          fraction: maxCount == 0 ? 0 : counts[i] / maxCount,
+          isFastest: i == firstNonEmpty,
+        ),
+      );
+    }
+    return buckets;
   }
 
   static FormattedStat _computeBestSingle(List<StatSolve> solves) {
