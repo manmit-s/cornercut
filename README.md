@@ -39,8 +39,9 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 | Area | Today | Planned |
 | --- | --- | --- |
 | **Supported puzzles** | **16 official WCA events** (`3×3`, `2×2`, `4×4`, `5×5`, `3×3 OH`, `Pyraminx`, `Skewb`, `Megaminx`, `Square-1`, `Clock`, `6×6`, `7×7`, `3BLD`, `4BLD`, `5BLD`, `FMC`) | Event-specific Sub-X thresholds & further stats polish |
+| **Algorithm library** | **119 verified CFOP cases** (**PLL 21**, **OLL 57**, **F2L 41**) with procedural diagrams & custom algs | **ZBLL** (`SOON`) & Learn backup/export |
 | **Data portability** | **Multi-event Import & Export** (CornerCut JSON, csTimer, CubeDesk, Twisty Timer, CSV) | Automatic cloud backup & sync |
-| **Storage** | **100% local on-device** (SQLite via Drift, schema `v6`) | **Hybrid local + online** (local remains source of truth) |
+| **Storage** | **100% local on-device** (SQLite via Drift, schema `v7`) | **Hybrid local + online** (local remains source of truth) |
 | **Competition** | Solo timing, records, and progression | **1v1 non-live (async) duels** first, followed by **live 1v1 duels** |
 | **Release signing** | Debug-key signed release builds only | Proper signed stable release |
 
@@ -69,11 +70,19 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - **Living Home motion:** 3D self-solving cube and periodic metallic sheen sweep on the `Start solving` hero card, animated amber streak flame, and a once-per-day full-screen **Streak Ignition** splash (deferred until Home is visible and persisted in Drift).
 - **Subtle UI polish:** Liquid electric-mint `DAILY FOCUS` tube with a one-shot 100% goal rim glow sweep, staggered Profile entrance, Bests gleam accents, smooth History state transitions, and full reduced-motion support (`MediaQuery.disableAnimationsOf`).
 
-### Navigation Shell & Bottom Dock
-- Persistent frosted glass bottom dock: **`Home` | `History` | `Bests`**, backed by a declarative item list so future destinations can be added cleanly.
-- All three tabs stay mounted in an `IndexedStack` with per-tab `TickerMode` so scroll position, filters, and search queries persist while hidden animations pause.
-- Embedded `History` and `Bests` tabs omit Back buttons; `TimerScreen` opens full-screen above the dock from Home's `Start solving` card (and `History` pushed from `Timer` keeps its Back button, swipe-back, and has no dock).
+### Navigation Shell & Floating Bottom Dock
+- Persistent floating frosted glass dock: **`Home` | `History` | `Bests` | `Learn`**, backed by a declarative item list so future destinations can be added cleanly.
+- Swipeable `PageView` backed by keep-alive wrappers and per-tab `TickerMode` so scroll position, filters, and search queries persist while hidden animations pause.
+- Smooth 7-stop gradient veil underneath the dock with a single `sigma: 22` `BackdropFilter` inside the pill for crisp legibility at 120 Hz.
+- Embedded `History`, `Bests`, and `Learn` tabs omit Back buttons; `TimerScreen` opens full-screen above the dock from Home's `Start solving` card (and `History` pushed from `Timer` keeps its Back button, swipe-back, and has no dock).
 - Root-overlay `CornerCutToast` automatically clears the dock via `BottomDockScope`.
+
+### Learn CFOP Algorithms
+- Dedicated **`Learn`** tab featuring **PLL (21 cases)**, **OLL (57 cases)**, **F2L (41 cases)** — **119 mathematically verified cases total** — plus a frosted **`ZBLL · SOON`** teaser card.
+- **Procedural diagrams (zero image asset bloat):** Top-down **PLL** diagrams with curved permutation arrows, top-down **OLL** yellow orientation masks (`U=yellow, D=white, F=green, R=orange`), and isometric 3D **F2L** diagrams targeting the `FR` slot with `UB`/`UL` hidden edge color tabs.
+- **Independent verification:** Every case defines its expected state independently of its algorithms; unit tests verify all 119 built-in sequences and check for duplicates across rotations/specs.
+- **Custom algorithms & progress:** Track `Not started` / `Learning` / `Mastered`, add personal notes, copy-on-edit built-ins without losing defaults, add/edit/delete custom algorithms with Undo, and get live syntax errors plus non-blocking amber mismatch warnings when a custom sequence doesn't solve the case.
+- **Fast lazy browsing:** Shape/group filter chips, search by name/number/moves, and `SliverList.builder`-backed grids for 120 Hz scrolling.
 
 ### Home Launchpad
 - Editorial greeting header (`GOOD MORNING` / `GOOD AFTERNOON` / `GOOD EVENING`), display name, configurable **`Ready to chase <event>`** PB prompt (`focus_event`), glowing mint-ringed avatar (`Profile`), and animated amber **unified streak** pill (tappable to replay the streak splash).
@@ -106,7 +115,7 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - **Custom vector iconography:** **32 bespoke** 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs — zero Material `Icons.*` usages remain in `lib/`.
 - **Root-overlay `CornerCutToast`:** Slide/fade/scale floating notifications with a live draining countdown bar, swipe-down dismiss, and deterministic auto-dismiss even with an `Undo` action.
 - **Adaptive Android launcher icon:** Supersampled chamfered 3×3 CornerCut emblem with API 26+ adaptive icon layers.
-- **Exact arithmetic:** Raw solve times are stored in integer milliseconds; averages and means are computed in integer centiseconds with half-up rounding, truncating singles to hundredths before `+2`, counting `DNF` as worst, and rounding values over 10 minutes to whole seconds.
+- **Exact arithmetic & 15k-solve performance:** Raw solve times are stored in integer milliseconds; averages and means use zero-allocation `Int32List` loops with integer centisecond half-up rounding, truncating singles to hundredths before `+2`, counting `DNF` as worst, and rounding values over 10 minutes to whole seconds. History day sections flatten into a single lazy `SliverList.builder`, and `activeStatsSummaryProvider` caches summaries so 15,000+ solves scroll smoothly at 120 Hz.
 
 ---
 
@@ -129,7 +138,7 @@ Centralized inside **`Profile → SETTINGS`**, with per-puzzle selection and **`
 | **Framework** | Flutter (Dart SDK `^3.11.0`) |
 | **UI & Typography** | `material_ui`, `lottie`, `flutter_svg`, custom `GlassPanel` & `CornerCutIcon`, bundled `Nunito` + `JetBrains Mono` (OFL 1.1) |
 | **State Management** | `flutter_riverpod` |
-| **Local Database** | `drift` + `drift_flutter` (SQLite, **`schemaVersion = 6`**, UTC ms timestamps, composite event index) |
+| **Local Database** | `drift` + `drift_flutter` (SQLite, **`schemaVersion = 7`**, UTC ms timestamps, composite event index, `alg_case_progress` & `custom_algs`) |
 | **Android Channels** | `com.manmit.cornercut/scramble` (TNoodle `0.20.0`), `com.manmit.cornercut/storage` (`MediaStore.Downloads` backups) |
 | **Utilities** | `wakelock_plus`, `image_picker`, `file_picker`, `share_plus`, `path_provider`, `path`, `intl`, `uuid` |
 
@@ -155,16 +164,17 @@ cornercut/
 │   │   ├── utils/                    # Time formatter, StatsCalculator, haptics/semantics
 │   │   └── widgets/                  # GlassPanel, EventPickerSheet, CornerCutIcon (32 glyphs), Toast, StreakFlame
 │   ├── data/
-│   │   ├── database/                 # Drift AppDatabase (v6), generated code, idempotent migrations
-│   │   ├── models/                   # Solve, Profile, AppSettings
-│   │   └── repositories/             # SolveRepository (atomic import/batch ops), ProfileRepository, SettingsRepository
+│   │   ├── database/                 # Drift AppDatabase (v7), generated code, idempotent migrations
+│   │   ├── models/                   # Solve, Profile, AppSettings, AlgProgress, CustomAlg
+│   │   └── repositories/             # SolveRepository, ProfileRepository, SettingsRepository, AlgRepository
 │   └── features/
 │       ├── launch/                   # 3s "You Are" + R U R' U' cold-launch splash overlay
-│       ├── shell/                    # AppShell (Home | History | Bests glass dock)
+│       ├── shell/                    # AppShell (Home | History | Bests | Learn glass dock)
 │       ├── home/                     # Editorial launchpad, liquid Daily Focus tube, 3D cube, streak splash
 │       ├── timer/                    # State machine, per-event TNoodle queues, 2D net & SVG diagrams, PB overlays
-│       ├── history/                  # Sparkline, search, filters, multi-select, glass empty state, swipe-back
+│       ├── history/                  # Lazy SliverList, sparkline, search, filters, multi-select, swipe-back
 │       ├── bests/                    # Record ladder, Sub-X barriers, histogram, PB progression, consistency
+│       ├── learn/                    # Verified PLL (21), OLL (57), F2L (41) browsers, diagrams, custom algs, ZBLL teaser
 │       ├── profile/                  # Profile, Settings, EditProfileDialog, SolveDetailSheet
 │       └── data_transfer/            # Multi-event importers, exporters, MediaStore save service, dialogs
 ├── test/                             # Unit, migration, repository, widget, and 360 dp @ 2.0x tests
@@ -233,10 +243,11 @@ CornerCut is intentionally evolving step by step without sacrificing offline tim
 | --- | --- | --- |
 | **1. Offline Multi-Event Core** | **Complete (Pre-release)** | 16 WCA events, TNoodle scrambles & SVG diagrams, launch splash & motion system, Home, History, Bests, Profile, dark glass UI |
 | **2. Data Portability** | **Complete (Pre-release)** | Multi-event Import & Export ([docs/archive/IMPORT-EXPORT-PLAN.md](docs/archive/IMPORT-EXPORT-PLAN.md)) for CornerCut JSON, csTimer, CubeDesk, Twisty Timer & CSV with `Downloads/CornerCut/backups/` saves |
-| **3. Accuracy & Polish** | **In progress** | Remaining audit fixes (e.g., WCA `Ao50`/`Ao100` 5% trimming, per-event Sub-X thresholds) & real-device testing |
-| **4. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
-| **5. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
-| **6. Live 1v1 Duels & Signed Release** | **Later** | Real-time 1v1 duels, WCA ID stat linking, first signed stable release |
+| **3. Learn CFOP & 120 Hz Perf** | **Complete (Pre-release)** | Floating 4-tab dock (`sigma: 22` pill frost + gradient veil), lazy History slivers, zero-alloc stats, and 119 verified **PLL / OLL / F2L** cases with custom algs & procedural diagrams |
+| **4. Accuracy & Polish** | **In progress** | Remaining audit fixes (e.g., WCA `Ao50`/`Ao100` 5% trimming, per-event Sub-X thresholds, Learn backup/export) & real-device testing |
+| **5. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
+| **6. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
+| **7. Live 1v1 Duels & Signed Release** | **Later** | Real-time 1v1 duels, WCA ID stat linking, ZBLL expansion, first signed stable release |
 
 See [PRD.md](PRD.md) for the broader product vision and trust/safety requirements before social features ship.
 

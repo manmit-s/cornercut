@@ -4,6 +4,7 @@ import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
+import 'package:cornercut/data/repositories/alg_repository.dart';
 import 'package:cornercut/data/repositories/profile_repository.dart';
 import 'package:cornercut/data/repositories/settings_repository.dart';
 import 'package:cornercut/data/repositories/solve_repository.dart';
@@ -26,6 +27,10 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return SettingsRepository(ref.watch(appDatabaseProvider));
+});
+
+final algRepositoryProvider = Provider<AlgRepository>((ref) {
+  return AlgRepository(ref.watch(appDatabaseProvider));
 });
 
 final settingsStreamProvider = StreamProvider<AppSettings>((ref) {

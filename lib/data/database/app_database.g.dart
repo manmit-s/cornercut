@@ -1379,12 +1379,807 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   }
 }
 
+class $AlgCaseProgressTable extends AlgCaseProgress
+    with TableInfo<$AlgCaseProgressTable, AlgCaseProgressRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AlgCaseProgressTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _caseIdMeta = const VerificationMeta('caseId');
+  @override
+  late final GeneratedColumn<String> caseId = GeneratedColumn<String>(
+    'case_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<AlgProgressStatus, String>
+  status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<AlgProgressStatus>($AlgCaseProgressTable.$converterstatus);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _selectedAlgIdMeta = const VerificationMeta(
+    'selectedAlgId',
+  );
+  @override
+  late final GeneratedColumn<String> selectedAlgId = GeneratedColumn<String>(
+    'selected_alg_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($AlgCaseProgressTable.$converterupdatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [
+    caseId,
+    status,
+    note,
+    selectedAlgId,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'alg_case_progress';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AlgCaseProgressRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('case_id')) {
+      context.handle(
+        _caseIdMeta,
+        caseId.isAcceptableOrUnknown(data['case_id']!, _caseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_caseIdMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('selected_alg_id')) {
+      context.handle(
+        _selectedAlgIdMeta,
+        selectedAlgId.isAcceptableOrUnknown(
+          data['selected_alg_id']!,
+          _selectedAlgIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {caseId};
+  @override
+  AlgCaseProgressRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AlgCaseProgressRow(
+      caseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}case_id'],
+      )!,
+      status: $AlgCaseProgressTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      selectedAlgId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}selected_alg_id'],
+      ),
+      updatedAt: $AlgCaseProgressTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $AlgCaseProgressTable createAlias(String alias) {
+    return $AlgCaseProgressTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<AlgProgressStatus, String, String>
+  $converterstatus = const EnumNameConverter<AlgProgressStatus>(
+    AlgProgressStatus.values,
+  );
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const UtcMillisConverter();
+}
+
+class AlgCaseProgressRow extends DataClass
+    implements Insertable<AlgCaseProgressRow> {
+  final String caseId;
+  final AlgProgressStatus status;
+  final String? note;
+  final String? selectedAlgId;
+  final DateTime updatedAt;
+  const AlgCaseProgressRow({
+    required this.caseId,
+    required this.status,
+    this.note,
+    this.selectedAlgId,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['case_id'] = Variable<String>(caseId);
+    {
+      map['status'] = Variable<String>(
+        $AlgCaseProgressTable.$converterstatus.toSql(status),
+      );
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || selectedAlgId != null) {
+      map['selected_alg_id'] = Variable<String>(selectedAlgId);
+    }
+    {
+      map['updated_at'] = Variable<int>(
+        $AlgCaseProgressTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    return map;
+  }
+
+  AlgCaseProgressCompanion toCompanion(bool nullToAbsent) {
+    return AlgCaseProgressCompanion(
+      caseId: Value(caseId),
+      status: Value(status),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      selectedAlgId: selectedAlgId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(selectedAlgId),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory AlgCaseProgressRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AlgCaseProgressRow(
+      caseId: serializer.fromJson<String>(json['caseId']),
+      status: $AlgCaseProgressTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      note: serializer.fromJson<String?>(json['note']),
+      selectedAlgId: serializer.fromJson<String?>(json['selectedAlgId']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'caseId': serializer.toJson<String>(caseId),
+      'status': serializer.toJson<String>(
+        $AlgCaseProgressTable.$converterstatus.toJson(status),
+      ),
+      'note': serializer.toJson<String?>(note),
+      'selectedAlgId': serializer.toJson<String?>(selectedAlgId),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  AlgCaseProgressRow copyWith({
+    String? caseId,
+    AlgProgressStatus? status,
+    Value<String?> note = const Value.absent(),
+    Value<String?> selectedAlgId = const Value.absent(),
+    DateTime? updatedAt,
+  }) => AlgCaseProgressRow(
+    caseId: caseId ?? this.caseId,
+    status: status ?? this.status,
+    note: note.present ? note.value : this.note,
+    selectedAlgId: selectedAlgId.present
+        ? selectedAlgId.value
+        : this.selectedAlgId,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  AlgCaseProgressRow copyWithCompanion(AlgCaseProgressCompanion data) {
+    return AlgCaseProgressRow(
+      caseId: data.caseId.present ? data.caseId.value : this.caseId,
+      status: data.status.present ? data.status.value : this.status,
+      note: data.note.present ? data.note.value : this.note,
+      selectedAlgId: data.selectedAlgId.present
+          ? data.selectedAlgId.value
+          : this.selectedAlgId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AlgCaseProgressRow(')
+          ..write('caseId: $caseId, ')
+          ..write('status: $status, ')
+          ..write('note: $note, ')
+          ..write('selectedAlgId: $selectedAlgId, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(caseId, status, note, selectedAlgId, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AlgCaseProgressRow &&
+          other.caseId == this.caseId &&
+          other.status == this.status &&
+          other.note == this.note &&
+          other.selectedAlgId == this.selectedAlgId &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AlgCaseProgressCompanion extends UpdateCompanion<AlgCaseProgressRow> {
+  final Value<String> caseId;
+  final Value<AlgProgressStatus> status;
+  final Value<String?> note;
+  final Value<String?> selectedAlgId;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const AlgCaseProgressCompanion({
+    this.caseId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.note = const Value.absent(),
+    this.selectedAlgId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AlgCaseProgressCompanion.insert({
+    required String caseId,
+    required AlgProgressStatus status,
+    this.note = const Value.absent(),
+    this.selectedAlgId = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : caseId = Value(caseId),
+       status = Value(status),
+       updatedAt = Value(updatedAt);
+  static Insertable<AlgCaseProgressRow> custom({
+    Expression<String>? caseId,
+    Expression<String>? status,
+    Expression<String>? note,
+    Expression<String>? selectedAlgId,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (caseId != null) 'case_id': caseId,
+      if (status != null) 'status': status,
+      if (note != null) 'note': note,
+      if (selectedAlgId != null) 'selected_alg_id': selectedAlgId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AlgCaseProgressCompanion copyWith({
+    Value<String>? caseId,
+    Value<AlgProgressStatus>? status,
+    Value<String?>? note,
+    Value<String?>? selectedAlgId,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return AlgCaseProgressCompanion(
+      caseId: caseId ?? this.caseId,
+      status: status ?? this.status,
+      note: note ?? this.note,
+      selectedAlgId: selectedAlgId ?? this.selectedAlgId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (caseId.present) {
+      map['case_id'] = Variable<String>(caseId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $AlgCaseProgressTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (selectedAlgId.present) {
+      map['selected_alg_id'] = Variable<String>(selectedAlgId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(
+        $AlgCaseProgressTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AlgCaseProgressCompanion(')
+          ..write('caseId: $caseId, ')
+          ..write('status: $status, ')
+          ..write('note: $note, ')
+          ..write('selectedAlgId: $selectedAlgId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CustomAlgsTable extends CustomAlgs
+    with TableInfo<$CustomAlgsTable, CustomAlgRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomAlgsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _caseIdMeta = const VerificationMeta('caseId');
+  @override
+  late final GeneratedColumn<String> caseId = GeneratedColumn<String>(
+    'case_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _algorithmMeta = const VerificationMeta(
+    'algorithm',
+  );
+  @override
+  late final GeneratedColumn<String> algorithm = GeneratedColumn<String>(
+    'algorithm',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($CustomAlgsTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($CustomAlgsTable.$converterupdatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> deletedAt =
+      GeneratedColumn<int>(
+        'deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($CustomAlgsTable.$converterdeletedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    caseId,
+    algorithm,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_algs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomAlgRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('case_id')) {
+      context.handle(
+        _caseIdMeta,
+        caseId.isAcceptableOrUnknown(data['case_id']!, _caseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_caseIdMeta);
+    }
+    if (data.containsKey('algorithm')) {
+      context.handle(
+        _algorithmMeta,
+        algorithm.isAcceptableOrUnknown(data['algorithm']!, _algorithmMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_algorithmMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomAlgRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomAlgRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      caseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}case_id'],
+      )!,
+      algorithm: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}algorithm'],
+      )!,
+      createdAt: $CustomAlgsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      updatedAt: $CustomAlgsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      deletedAt: $CustomAlgsTable.$converterdeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}deleted_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $CustomAlgsTable createAlias(String alias) {
+    return $CustomAlgsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const UtcMillisConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const UtcMillisConverter();
+  static TypeConverter<DateTime, int> $converterdeletedAt =
+      const UtcMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
+}
+
+class CustomAlgRow extends DataClass implements Insertable<CustomAlgRow> {
+  final String id;
+  final String caseId;
+  final String algorithm;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const CustomAlgRow({
+    required this.id,
+    required this.caseId,
+    required this.algorithm,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['case_id'] = Variable<String>(caseId);
+    map['algorithm'] = Variable<String>(algorithm);
+    {
+      map['created_at'] = Variable<int>(
+        $CustomAlgsTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    {
+      map['updated_at'] = Variable<int>(
+        $CustomAlgsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(
+        $CustomAlgsTable.$converterdeletedAtn.toSql(deletedAt),
+      );
+    }
+    return map;
+  }
+
+  CustomAlgsCompanion toCompanion(bool nullToAbsent) {
+    return CustomAlgsCompanion(
+      id: Value(id),
+      caseId: Value(caseId),
+      algorithm: Value(algorithm),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory CustomAlgRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomAlgRow(
+      id: serializer.fromJson<String>(json['id']),
+      caseId: serializer.fromJson<String>(json['caseId']),
+      algorithm: serializer.fromJson<String>(json['algorithm']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'caseId': serializer.toJson<String>(caseId),
+      'algorithm': serializer.toJson<String>(algorithm),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  CustomAlgRow copyWith({
+    String? id,
+    String? caseId,
+    String? algorithm,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => CustomAlgRow(
+    id: id ?? this.id,
+    caseId: caseId ?? this.caseId,
+    algorithm: algorithm ?? this.algorithm,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  CustomAlgRow copyWithCompanion(CustomAlgsCompanion data) {
+    return CustomAlgRow(
+      id: data.id.present ? data.id.value : this.id,
+      caseId: data.caseId.present ? data.caseId.value : this.caseId,
+      algorithm: data.algorithm.present ? data.algorithm.value : this.algorithm,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomAlgRow(')
+          ..write('id: $id, ')
+          ..write('caseId: $caseId, ')
+          ..write('algorithm: $algorithm, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, caseId, algorithm, createdAt, updatedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomAlgRow &&
+          other.id == this.id &&
+          other.caseId == this.caseId &&
+          other.algorithm == this.algorithm &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class CustomAlgsCompanion extends UpdateCompanion<CustomAlgRow> {
+  final Value<String> id;
+  final Value<String> caseId;
+  final Value<String> algorithm;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const CustomAlgsCompanion({
+    this.id = const Value.absent(),
+    this.caseId = const Value.absent(),
+    this.algorithm = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomAlgsCompanion.insert({
+    required String id,
+    required String caseId,
+    required String algorithm,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       caseId = Value(caseId),
+       algorithm = Value(algorithm),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<CustomAlgRow> custom({
+    Expression<String>? id,
+    Expression<String>? caseId,
+    Expression<String>? algorithm,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (caseId != null) 'case_id': caseId,
+      if (algorithm != null) 'algorithm': algorithm,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomAlgsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? caseId,
+    Value<String>? algorithm,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return CustomAlgsCompanion(
+      id: id ?? this.id,
+      caseId: caseId ?? this.caseId,
+      algorithm: algorithm ?? this.algorithm,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (caseId.present) {
+      map['case_id'] = Variable<String>(caseId.value);
+    }
+    if (algorithm.present) {
+      map['algorithm'] = Variable<String>(algorithm.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $CustomAlgsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(
+        $CustomAlgsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(
+        $CustomAlgsTable.$converterdeletedAtn.toSql(deletedAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomAlgsCompanion(')
+          ..write('id: $id, ')
+          ..write('caseId: $caseId, ')
+          ..write('algorithm: $algorithm, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $SolvesTable solves = $SolvesTable(this);
   late final $ProfilesTable profiles = $ProfilesTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
+  late final $AlgCaseProgressTable algCaseProgress = $AlgCaseProgressTable(
+    this,
+  );
+  late final $CustomAlgsTable customAlgs = $CustomAlgsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1393,6 +2188,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     solves,
     profiles,
     settings,
+    algCaseProgress,
+    customAlgs,
   ];
 }
 
@@ -2120,6 +2917,460 @@ typedef $$SettingsTableProcessedTableManager =
       SettingsRow,
       PrefetchHooks Function()
     >;
+typedef $$AlgCaseProgressTableCreateCompanionBuilder =
+    AlgCaseProgressCompanion Function({
+      required String caseId,
+      required AlgProgressStatus status,
+      Value<String?> note,
+      Value<String?> selectedAlgId,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$AlgCaseProgressTableUpdateCompanionBuilder =
+    AlgCaseProgressCompanion Function({
+      Value<String> caseId,
+      Value<AlgProgressStatus> status,
+      Value<String?> note,
+      Value<String?> selectedAlgId,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$AlgCaseProgressTableFilterComposer
+    extends Composer<_$AppDatabase, $AlgCaseProgressTable> {
+  $$AlgCaseProgressTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get caseId => $composableBuilder(
+    column: $table.caseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<AlgProgressStatus, AlgProgressStatus, String>
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get selectedAlgId => $composableBuilder(
+    column: $table.selectedAlgId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$AlgCaseProgressTableOrderingComposer
+    extends Composer<_$AppDatabase, $AlgCaseProgressTable> {
+  $$AlgCaseProgressTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get caseId => $composableBuilder(
+    column: $table.caseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get selectedAlgId => $composableBuilder(
+    column: $table.selectedAlgId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AlgCaseProgressTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AlgCaseProgressTable> {
+  $$AlgCaseProgressTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get caseId =>
+      $composableBuilder(column: $table.caseId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<AlgProgressStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get selectedAlgId => $composableBuilder(
+    column: $table.selectedAlgId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AlgCaseProgressTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AlgCaseProgressTable,
+          AlgCaseProgressRow,
+          $$AlgCaseProgressTableFilterComposer,
+          $$AlgCaseProgressTableOrderingComposer,
+          $$AlgCaseProgressTableAnnotationComposer,
+          $$AlgCaseProgressTableCreateCompanionBuilder,
+          $$AlgCaseProgressTableUpdateCompanionBuilder,
+          (
+            AlgCaseProgressRow,
+            BaseReferences<
+              _$AppDatabase,
+              $AlgCaseProgressTable,
+              AlgCaseProgressRow
+            >,
+          ),
+          AlgCaseProgressRow,
+          PrefetchHooks Function()
+        > {
+  $$AlgCaseProgressTableTableManager(
+    _$AppDatabase db,
+    $AlgCaseProgressTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AlgCaseProgressTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AlgCaseProgressTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AlgCaseProgressTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> caseId = const Value.absent(),
+                Value<AlgProgressStatus> status = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> selectedAlgId = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AlgCaseProgressCompanion(
+                caseId: caseId,
+                status: status,
+                note: note,
+                selectedAlgId: selectedAlgId,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String caseId,
+                required AlgProgressStatus status,
+                Value<String?> note = const Value.absent(),
+                Value<String?> selectedAlgId = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AlgCaseProgressCompanion.insert(
+                caseId: caseId,
+                status: status,
+                note: note,
+                selectedAlgId: selectedAlgId,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AlgCaseProgressTable, AlgCaseProgressRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AlgCaseProgressTable,
+                    AlgCaseProgressRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AlgCaseProgressTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AlgCaseProgressTable,
+      AlgCaseProgressRow,
+      $$AlgCaseProgressTableFilterComposer,
+      $$AlgCaseProgressTableOrderingComposer,
+      $$AlgCaseProgressTableAnnotationComposer,
+      $$AlgCaseProgressTableCreateCompanionBuilder,
+      $$AlgCaseProgressTableUpdateCompanionBuilder,
+      (
+        AlgCaseProgressRow,
+        BaseReferences<
+          _$AppDatabase,
+          $AlgCaseProgressTable,
+          AlgCaseProgressRow
+        >,
+      ),
+      AlgCaseProgressRow,
+      PrefetchHooks Function()
+    >;
+typedef $$CustomAlgsTableCreateCompanionBuilder =
+    CustomAlgsCompanion Function({
+      required String id,
+      required String caseId,
+      required String algorithm,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$CustomAlgsTableUpdateCompanionBuilder =
+    CustomAlgsCompanion Function({
+      Value<String> id,
+      Value<String> caseId,
+      Value<String> algorithm,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$CustomAlgsTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomAlgsTable> {
+  $$CustomAlgsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get caseId => $composableBuilder(
+    column: $table.caseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get algorithm => $composableBuilder(
+    column: $table.algorithm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get deletedAt =>
+      $composableBuilder(
+        column: $table.deletedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$CustomAlgsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomAlgsTable> {
+  $$CustomAlgsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get caseId => $composableBuilder(
+    column: $table.caseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get algorithm => $composableBuilder(
+    column: $table.algorithm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomAlgsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomAlgsTable> {
+  $$CustomAlgsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get caseId =>
+      $composableBuilder(column: $table.caseId, builder: (column) => column);
+
+  GeneratedColumn<String> get algorithm =>
+      $composableBuilder(column: $table.algorithm, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$CustomAlgsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomAlgsTable,
+          CustomAlgRow,
+          $$CustomAlgsTableFilterComposer,
+          $$CustomAlgsTableOrderingComposer,
+          $$CustomAlgsTableAnnotationComposer,
+          $$CustomAlgsTableCreateCompanionBuilder,
+          $$CustomAlgsTableUpdateCompanionBuilder,
+          (
+            CustomAlgRow,
+            BaseReferences<_$AppDatabase, $CustomAlgsTable, CustomAlgRow>,
+          ),
+          CustomAlgRow,
+          PrefetchHooks Function()
+        > {
+  $$CustomAlgsTableTableManager(_$AppDatabase db, $CustomAlgsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomAlgsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomAlgsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomAlgsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> caseId = const Value.absent(),
+                Value<String> algorithm = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomAlgsCompanion(
+                id: id,
+                caseId: caseId,
+                algorithm: algorithm,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String caseId,
+                required String algorithm,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomAlgsCompanion.insert(
+                id: id,
+                caseId: caseId,
+                algorithm: algorithm,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomAlgsTable, CustomAlgRow>(table),
+                  BaseReferences<_$AppDatabase, $CustomAlgsTable, CustomAlgRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomAlgsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomAlgsTable,
+      CustomAlgRow,
+      $$CustomAlgsTableFilterComposer,
+      $$CustomAlgsTableOrderingComposer,
+      $$CustomAlgsTableAnnotationComposer,
+      $$CustomAlgsTableCreateCompanionBuilder,
+      $$CustomAlgsTableUpdateCompanionBuilder,
+      (
+        CustomAlgRow,
+        BaseReferences<_$AppDatabase, $CustomAlgsTable, CustomAlgRow>,
+      ),
+      CustomAlgRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2130,4 +3381,8 @@ class $AppDatabaseManager {
       $$ProfilesTableTableManager(_db, _db.profiles);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
+  $$AlgCaseProgressTableTableManager get algCaseProgress =>
+      $$AlgCaseProgressTableTableManager(_db, _db.algCaseProgress);
+  $$CustomAlgsTableTableManager get customAlgs =>
+      $$CustomAlgsTableTableManager(_db, _db.customAlgs);
 }
