@@ -41,6 +41,7 @@ enum CornerCutIconType {
   exportData,
   fileCode,
   home,
+  learn,
   stats,
 }
 
@@ -179,6 +180,8 @@ class _CornerCutIconPainter extends CustomPainter {
         _paintFileCode(canvas);
       case CornerCutIconType.home:
         _paintHome(canvas);
+      case CornerCutIconType.learn:
+        _paintLearn(canvas);
       case CornerCutIconType.stats:
         _paintStats(canvas);
     }
@@ -979,6 +982,32 @@ class _CornerCutIconPainter extends CustomPainter {
       topRight: const Radius.circular(1.6),
     );
     canvas.drawRRect(door, _stroke(width: 1.5, alpha: 0.85));
+  }
+
+  void _paintLearn(Canvas canvas) {
+    final mortarboard = Path()
+      ..moveTo(12.0, 4.0)
+      ..lineTo(21.2, 8.6)
+      ..lineTo(12.0, 13.2)
+      ..lineTo(2.8, 8.6)
+      ..close();
+    canvas.drawPath(mortarboard, _fill(alpha: 0.14));
+    canvas.drawPath(mortarboard, _stroke(width: 1.65));
+
+    final capBase = Path()
+      ..moveTo(6.2, 11.5)
+      ..lineTo(6.2, 16.3)
+      ..quadraticBezierTo(8.6, 19.6, 12.0, 19.6)
+      ..quadraticBezierTo(15.4, 19.6, 17.8, 16.3)
+      ..lineTo(17.8, 11.5);
+    canvas.drawPath(capBase, _stroke(width: 1.55, alpha: 0.85));
+
+    canvas.drawLine(
+      const Offset(21.2, 8.6),
+      const Offset(21.2, 14.2),
+      _stroke(width: 1.5, alpha: 0.85),
+    );
+    canvas.drawCircle(const Offset(21.2, 15.3), 1.15, _fill());
   }
 
   void _paintStats(Canvas canvas) {

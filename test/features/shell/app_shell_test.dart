@@ -11,6 +11,8 @@ import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
 import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
+import 'package:cornercut/features/learn/alg_set_screen.dart';
+import 'package:cornercut/features/learn/learn_screen.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/shell/app_shell.dart';
 import 'package:cornercut/features/timer/domain/scramble_service.dart';
@@ -119,7 +121,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('dock renders Home, History, and Bests with labels and 48dp targets', (
+  testWidgets('dock renders Home, History, Bests, and Learn with labels and 48dp targets', (
     tester,
   ) async {
     try {
@@ -128,13 +130,13 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
       expect(find.text('Bests'), findsOneWidget);
+      expect(find.text('Learn'), findsOneWidget);
       expect(find.text('Solve'), findsNothing);
       expect(find.text('Stats'), findsNothing);
-      expect(find.text('Learn'), findsNothing);
       expect(find.text('Friends'), findsNothing);
 
       // Verify >= 48dp tap targets for every dock item.
-      for (final label in ['Home', 'History', 'Bests']) {
+      for (final label in ['Home', 'History', 'Bests', 'Learn']) {
         final size = tester.getSize(find.bySemanticsLabel(label));
         expect(size.width, greaterThanOrEqualTo(48));
         expect(size.height, greaterThanOrEqualTo(48));
@@ -222,6 +224,67 @@ void main() {
       await tester.pump(const Duration(milliseconds: 320));
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller?.text, 'PLL');
+    } finally {
+      await _unmount(tester);
+    }
+  });
+
+  testWidgets('Learn tab is embedded, opens PLL browser, and pauses hidden animations', (
+    tester,
+  ) async {
+    try {
+      await _pumpShell(tester, db: db, now: fixedNow);
+
+      await tester.tap(find.bySemanticsLabel('Learn'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
+
+      expect(find.byType(LearnScreen), findsOneWidget);
+      expect(find.bySemanticsLabel('Back'), findsNothing);
+      expect(find.text('CFOP ALGORITHMS'), findsOneWidget);
+      expect(find.text('PLL'), findsOneWidget);
+      expect(find.byKey(const ValueKey('learn_oll_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('learn_f2l_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('learn_zbll_card')), findsOneWidget);
+
+      final homeTicker = tester.widget<TickerMode>(
+        find
+            .ancestor(
+              of: find.byType(HomeScreen, skipOffstage: false),
+              matching: find.byType(TickerMode, skipOffstage: false),
+            )
+            .first,
+      );
+      expect(homeTicker.enabled, isFalse);
+
+      // Open the PLL browser as a pushed route above the dock.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('learn_pll_card')),
+      );
+      await tester.tap(find.byKey(const ValueKey('learn_pll_card')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.byType(AlgSetScreen), findsOneWidget);
+      expect(find.byType(AppNavDock), findsNothing);
+      expect(find.text('21 of 21 cases'), findsOneWidget);
+
+      // Back returns to the Learn hub with the dock restored.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(LearnScreen), findsOneWidget);
+      expect(find.byType(AppNavDock), findsOneWidget);
+
+      // Back from the Learn tab returns to Home.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
+      expect(find.byType(HomeScreen), findsOneWidget);
+      final popScope = tester.widget<PopScope<Object?>>(
+        find.byKey(const ValueKey('app_shell_pop_scope')),
+      );
+      expect(popScope.canPop, isTrue);
     } finally {
       await _unmount(tester);
     }
@@ -538,12 +601,25 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       expect(tester.takeException(), isNull);
+
+      await tester.tap(find.bySemanticsLabel('Learn'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('learn_pll_card')),
+      );
+      await tester.tap(find.byKey(const ValueKey('learn_pll_card')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(AlgSetScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
     } finally {
       await _unmount(tester);
     }
   });
 
-  testWidgets('swiping navigates Home <-> History <-> Bests and hides feathered dock blur on Profile/Timer', (
+  testWidgets('swiping navigates Home <-> History <-> Bests <-> Learn and hides feathered dock blur on Profile/Timer', (
     tester,
   ) async {
     try {
@@ -567,7 +643,7 @@ void main() {
         findsOneWidget,
       );
 
-      // Swipe left: History -> Bests
+      // Swipe left: History -> Bests -> Learn
       await tester.fling(
         find.byKey(const ValueKey('app_shell_page_view')),
         const Offset(-360, 0),
@@ -576,22 +652,25 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(BestsScreen), findsOneWidget);
+      await tester.fling(
+        find.byKey(const ValueKey('app_shell_page_view')),
+        const Offset(-360, 0),
+        1200,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(LearnScreen), findsOneWidget);
 
-      // Swipe right: Bests -> History -> Home
-      await tester.fling(
-        find.byKey(const ValueKey('app_shell_page_view')),
-        const Offset(360, 0),
-        1200,
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.fling(
-        find.byKey(const ValueKey('app_shell_page_view')),
-        const Offset(360, 0),
-        1200,
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      // Swipe right: Learn -> Bests -> History -> Home
+      for (var i = 0; i < 3; i++) {
+        await tester.fling(
+          find.byKey(const ValueKey('app_shell_page_view')),
+          const Offset(360, 0),
+          1200,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+      }
       expect(find.byType(HomeScreen), findsOneWidget);
 
       // Pushed Profile hides both dock and feathered backdrop.

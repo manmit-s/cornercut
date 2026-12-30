@@ -1,14 +1,19 @@
 import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/database/tables/alg_case_progress_table.dart';
+import 'package:cornercut/data/database/tables/custom_algs_table.dart';
 import 'package:cornercut/data/database/tables/profiles_table.dart';
 import 'package:cornercut/data/database/tables/settings_table.dart';
 import 'package:cornercut/data/database/tables/solves_table.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 part 'app_database.g.dart';
 
 /// Local SQLite database powered by Drift.
-@DriftDatabase(tables: [Solves, Profiles, Settings])
+@DriftDatabase(
+  tables: [Solves, Profiles, Settings, AlgCaseProgress, CustomAlgs],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openConnection());
@@ -17,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -59,11 +64,23 @@ class AppDatabase extends _$AppDatabase {
               settings.focusEvent,
             );
           }
+          if (from < 7) {
+            await migrator.createTable(algCaseProgress);
+            await migrator.createTable(customAlgs);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_custom_algs_case_id '
+              'ON custom_algs (case_id)',
+            );
+          }
         },
         beforeOpen: (details) async {
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_solves_event_active_created '
             'ON solves (event, deleted_at, created_at DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_custom_algs_case_id '
+            'ON custom_algs (case_id)',
           );
         },
       );

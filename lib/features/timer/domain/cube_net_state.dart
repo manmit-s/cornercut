@@ -64,6 +64,33 @@ class CubeNetState {
     );
   }
 
+  /// Solved state in CFOP / Learn orientation: yellow top, white bottom,
+  /// green front, orange right, red left, blue back.
+  factory CubeNetState.cfopSolved() {
+    return CubeNetState._(
+      List<CubeColor>.unmodifiable([
+        for (int i = 0; i < 9; i++) CubeColor.yellow, // U
+        for (int i = 0; i < 9; i++) CubeColor.orange, // R
+        for (int i = 0; i < 9; i++) CubeColor.green, // F
+        for (int i = 0; i < 9; i++) CubeColor.white, // D
+        for (int i = 0; i < 9; i++) CubeColor.red, // L
+        for (int i = 0; i < 9; i++) CubeColor.blue, // B
+      ]),
+    );
+  }
+
+  /// Creates an immutable state from a flat 54-sticker list.
+  factory CubeNetState.fromStickers(List<CubeColor> stickers) {
+    if (stickers.length != 54) {
+      throw ArgumentError.value(
+        stickers.length,
+        'stickers',
+        'A 3x3 cube state must contain exactly 54 stickers.',
+      );
+    }
+    return CubeNetState._(List<CubeColor>.unmodifiable(stickers));
+  }
+
   /// Applies a whitespace-separated WCA 3×3 scramble string to a solved cube.
   factory CubeNetState.fromScramble(String scramble) {
     final s = List<CubeColor>.from(CubeNetState.solved()._stickers);
@@ -97,6 +124,27 @@ class CubeNetState {
   List<CubeColor> face(CubeFace face) {
     final start = face.index * 9;
     return _stickers.sublist(start, start + 9);
+  }
+
+  /// All 54 stickers in face order `U, R, F, D, L, B`, row-major.
+  List<CubeColor> get stickers => _stickers;
+
+  /// Applies one clockwise quarter turn of an outer face (`U/R/F/D/L/B`)
+  /// directly to [stickers]. Reused by algorithm simulation so the tested
+  /// scramble-net face indices stay the single source of truth.
+  static void applyFaceQuarterTurn(List<CubeColor> stickers, String faceChar) {
+    if (stickers.length != 54) {
+      throw ArgumentError.value(
+        stickers.length,
+        'stickers',
+        'A 3x3 cube state must contain exactly 54 stickers.',
+      );
+    }
+    const faces = 'URFDLB';
+    if (faceChar.length != 1 || !faces.contains(faceChar)) {
+      throw ArgumentError.value(faceChar, 'faceChar', 'Expected U, R, F, D, L or B.');
+    }
+    _applyQuarterTurn(stickers, faceChar);
   }
 
   static void _applyQuarterTurn(List<CubeColor> s, String faceChar) {

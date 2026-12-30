@@ -73,6 +73,62 @@ void main() {
     expect(cube.sticker(CubeFace.d, 4), CubeColor.yellow);
   });
 
+  test('cfopSolved uses yellow top with white bottom and leaves WCA solved untouched', () {
+    final cfop = CubeNetState.cfopSolved();
+    final wca = CubeNetState.solved();
+
+    expect(cfop.face(CubeFace.u), List.filled(9, CubeColor.yellow));
+    expect(cfop.face(CubeFace.r), List.filled(9, CubeColor.orange));
+    expect(cfop.face(CubeFace.f), List.filled(9, CubeColor.green));
+    expect(cfop.face(CubeFace.d), List.filled(9, CubeColor.white));
+    expect(cfop.face(CubeFace.l), List.filled(9, CubeColor.red));
+    expect(cfop.face(CubeFace.b), List.filled(9, CubeColor.blue));
+
+    expect(wca.face(CubeFace.u), List.filled(9, CubeColor.white));
+    expect(wca.face(CubeFace.d), List.filled(9, CubeColor.yellow));
+    expect(cfop, isNot(wca));
+  });
+
+  test('fromStickers creates an immutable copy and validates length', () {
+    final source = List<CubeColor>.from(CubeNetState.cfopSolved().stickers);
+    final state = CubeNetState.fromStickers(source);
+    source[0] = CubeColor.white;
+
+    expect(state.sticker(CubeFace.u, 0), CubeColor.yellow);
+    expect(state.stickers.length, 54);
+    expect(
+      () => CubeNetState.fromStickers(const [CubeColor.white]),
+      throwsArgumentError,
+    );
+  });
+
+  test('applyFaceQuarterTurn matches scramble simulation and cancels after four turns', () {
+    for (final face in ['U', 'R', 'F', 'D', 'L', 'B']) {
+      final expected = CubeNetState.fromScramble('$face $face');
+      final stickers = List<CubeColor>.from(CubeNetState.solved().stickers);
+      CubeNetState.applyFaceQuarterTurn(stickers, face);
+      CubeNetState.applyFaceQuarterTurn(stickers, face);
+      expect(CubeNetState.fromStickers(stickers), expected, reason: '$face x2');
+
+      for (int i = 0; i < 2; i++) {
+        CubeNetState.applyFaceQuarterTurn(stickers, face);
+      }
+      expect(
+        CubeNetState.fromStickers(stickers),
+        CubeNetState.solved(),
+        reason: '$face x4',
+      );
+    }
+
+    expect(
+      () => CubeNetState.applyFaceQuarterTurn(
+        List<CubeColor>.filled(54, CubeColor.white),
+        'X',
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('validateAndNormalizeScramble accepts valid moves and rejects invalid input', () {
     final valid = validateAndNormalizeScramble("  r   u2   f'  l  d ");
     expect(valid.isValid, isTrue);

@@ -1,0 +1,323 @@
+import 'dart:math' as math;
+
+import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/features/learn/domain/pll_cases.dart';
+import 'package:cornercut/features/timer/domain/cube_net_state.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Diagram of a PLL case's expected U-layer state with permutation arrows.
+///
+/// Draws the yellow U face surrounded by the adjacent top-row stickers of
+/// `B` (top), `R` (right), `F` (bottom), and `L` (left), then overlays curved
+/// arrows following the case's explicit corner/edge cycles (from each piece's
+/// current position to the position it must move to).
+class AlgCaseDiagram extends StatelessWidget {
+  final PllCase pllCase;
+  final bool showArrows;
+
+  const AlgCaseDiagram({
+    super.key,
+    required this.pllCase,
+    this.showArrows = true,
+  });
+
+  static String _describeCycles(List<List<String>> cycles) {
+    if (cycles.isEmpty) {
+      return 'none';
+    }
+    return cycles.map((cycle) => cycle.join(' to ')).join('; ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final description =
+        '${pllCase.label} PLL case diagram. '
+        'Corner cycles: ${_describeCycles(pllCase.cornerCycles)}. '
+        'Edge cycles: ${_describeCycles(pllCase.edgeCycles)}.';
+    return Semantics(
+      label: description,
+      image: true,
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: CustomPaint(
+          key: ValueKey('alg_diagram_${pllCase.id}'),
+          painter: _AlgCaseDiagramPainter(
+            pllCase: pllCase,
+            showArrows: showArrows,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AlgCaseDiagramPainter extends CustomPainter {
+  final PllCase pllCase;
+  final bool showArrows;
+
+  const _AlgCaseDiagramPainter({
+    required this.pllCase,
+    required this.showArrows,
+  });
+
+  static Color _colorFor(CubeColor color) {
+    return switch (color) {
+      CubeColor.white => const Color(0xFFEAE6DC),
+      CubeColor.yellow => const Color(0xFFE7C229),
+      CubeColor.green => const Color(0xFF00C98D),
+      CubeColor.blue => const Color(0xFF3E7FF0),
+      CubeColor.orange => const Color(0xFFF08A3C),
+      CubeColor.red => const Color(0xFFE44C62),
+    };
+  }
+
+  static const Map<String, Offset> _cornerCells = {
+    'UBL': Offset(0, 0),
+    'UBR': Offset(2, 0),
+    'UFL': Offset(0, 2),
+    'UFR': Offset(2, 2),
+  };
+
+  static const Map<String, Offset> _edgeCells = {
+    'UB': Offset(1, 0),
+    'UL': Offset(0, 1),
+    'UR': Offset(2, 1),
+    'UF': Offset(1, 2),
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = math.min(size.width, size.height);
+    final origin = Offset(
+      (size.width - side) / 2,
+      (size.height - side) / 2,
+    );
+    // U face is 3 cells wide; side strips add 0.46 cells on each edge.
+    const strip = 0.46;
+    const outerCells = 3 + strip * 2;
+    final cell = side / outerCells;
+    final gap = cell * 0.06;
+    final uOrigin = origin + Offset(strip * cell, strip * cell);
+
+    final state = pllCase.expectedState;
+
+    void drawSticker(Rect rect, CubeColor color) {
+      final radius = Radius.circular(cell * 0.11);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, radius),
+        Paint()..color = const Color(0xFF0B0C0F),
+      );
+      final inner = rect.deflate(gap);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(inner, radius),
+        Paint()..color = _colorFor(color),
+      );
+    }
+
+    void drawFaceCell(int row, int col, CubeColor color) {
+      final rect = Rect.fromLTWH(
+        uOrigin.dx + col * cell,
+        uOrigin.dy + row * cell,
+        cell,
+        cell,
+      );
+      drawSticker(rect, color);
+    }
+
+    // Side strips around U, oriented consistently with the unfolded cube net.
+    // Top (B): B[2], B[1], B[0] left to right.
+    for (int col = 0; col < 3; col++) {
+      final rect = Rect.fromLTWH(
+        uOrigin.dx + col * cell,
+        uOrigin.dy - strip * cell,
+        cell,
+        strip * cell,
+      );
+      drawSticker(rect, state.sticker(CubeFace.b, 2 - col));
+    }
+    // Bottom (F): F[0], F[1], F[2] left to right.
+    for (int col = 0; col < 3; col++) {
+      final rect = Rect.fromLTWH(
+        uOrigin.dx + col * cell,
+        uOrigin.dy + 3 * cell,
+        cell,
+        strip * cell,
+      );
+      drawSticker(rect, state.sticker(CubeFace.f, col));
+    }
+    // Left (L): top to bottom L[0], L[1], L[2].
+    for (int row = 0; row < 3; row++) {
+      final rect = Rect.fromLTWH(
+        uOrigin.dx - strip * cell,
+        uOrigin.dy + row * cell,
+        strip * cell,
+        cell,
+      );
+      drawSticker(rect, state.sticker(CubeFace.l, row));
+    }
+    // Right (R): top to bottom R[2], R[1], R[0].
+    for (int row = 0; row < 3; row++) {
+      final rect = Rect.fromLTWH(
+        uOrigin.dx + 3 * cell,
+        uOrigin.dy + row * cell,
+        strip * cell,
+        cell,
+      );
+      drawSticker(rect, state.sticker(CubeFace.r, 2 - row));
+    }
+
+    // U face stickers.
+    for (int row = 0; row < 3; row++) {
+      for (int col = 0; col < 3; col++) {
+        drawFaceCell(row, col, state.sticker(CubeFace.u, row * 3 + col));
+      }
+    }
+
+    // Crisp dark frame around the U face so arrows read clearly.
+    final frame = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        uOrigin.dx - gap,
+        uOrigin.dy - gap,
+        3 * cell + gap * 2,
+        3 * cell + gap * 2,
+      ),
+      Radius.circular(cell * 0.14),
+    );
+    canvas.drawRRect(
+      frame,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, cell * 0.045)
+        ..color = const Color(0xCC0B0C0F),
+    );
+
+    if (!showArrows) {
+      return;
+    }
+
+    Offset centerOf(Offset cellCoord) {
+      return uOrigin + Offset(
+        (cellCoord.dx + 0.5) * cell,
+        (cellCoord.dy + 0.5) * cell,
+      );
+    }
+
+    for (final cycle in pllCase.cornerCycles) {
+      _drawCycleArrows(
+        canvas,
+        cycle: cycle,
+        cells: _cornerCells,
+        centerOf: centerOf,
+        cell: cell,
+        curvature: 0.2,
+      );
+    }
+    for (final cycle in pllCase.edgeCycles) {
+      _drawCycleArrows(
+        canvas,
+        cycle: cycle,
+        cells: _edgeCells,
+        centerOf: centerOf,
+        cell: cell,
+        curvature: 0.14,
+      );
+    }
+  }
+
+  void _drawCycleArrows(
+    Canvas canvas, {
+    required List<String> cycle,
+    required Map<String, Offset> cells,
+    required Offset Function(Offset cellCoord) centerOf,
+    required double cell,
+    required double curvature,
+  }) {
+    for (int i = 0; i < cycle.length; i++) {
+      final fromCell = cells[cycle[i]];
+      final toCell = cells[cycle[(i + 1) % cycle.length]];
+      if (fromCell == null || toCell == null) {
+        continue;
+      }
+      final from = centerOf(fromCell);
+      final to = centerOf(toCell);
+      final delta = to - from;
+      final distance = delta.distance;
+      if (distance <= 0.001) {
+        continue;
+      }
+      final direction = delta / distance;
+      final normal = Offset(-direction.dy, direction.dx);
+      final trim = cell * 0.2;
+      final start = from + direction * trim;
+      final end = to - direction * trim;
+      final span = end - start;
+      final control =
+          start + span * 0.5 + normal * span.distance * curvature;
+
+      final path = Path()
+        ..moveTo(start.dx, start.dy)
+        ..quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+
+      // Dark halo underneath keeps arrows legible on any sticker color.
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(2.6, cell * 0.17)
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xE60B0C0F),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.25, cell * 0.075)
+          ..strokeCap = StrokeCap.round
+          ..color = AppTheme.textPrimary,
+      );
+
+      final tangent = end - control;
+      final tangentLength = tangent.distance;
+      if (tangentLength <= 0.001) {
+        continue;
+      }
+      final arrowDir = tangent / tangentLength;
+      final arrowPerp = Offset(-arrowDir.dy, arrowDir.dx);
+      final headLength = math.max(4.6, cell * 0.27);
+      final headWidth = math.max(3.0, cell * 0.17);
+      final base = end - arrowDir * headLength;
+      final head = Path()
+        ..moveTo(end.dx, end.dy)
+        ..lineTo(
+          base.dx + arrowPerp.dx * headWidth,
+          base.dy + arrowPerp.dy * headWidth,
+        )
+        ..lineTo(
+          base.dx - arrowPerp.dx * headWidth,
+          base.dy - arrowPerp.dy * headWidth,
+        )
+        ..close();
+
+      canvas.drawPath(
+        head,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(2.4, cell * 0.15)
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0xE60B0C0F),
+      );
+      canvas.drawPath(
+        head,
+        Paint()
+          ..style = PaintingStyle.fill
+          ..color = AppTheme.textPrimary,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AlgCaseDiagramPainter oldDelegate) {
+    return oldDelegate.pllCase.id != pllCase.id ||
+        oldDelegate.showArrows != showArrows;
+  }
+}

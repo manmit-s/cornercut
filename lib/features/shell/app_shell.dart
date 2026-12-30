@@ -5,6 +5,7 @@ import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/features/bests/bests_screen.dart';
 import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_screen.dart';
+import 'package:cornercut/features/learn/learn_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Persistent tabs hosted inside [AppShell].
@@ -12,6 +13,7 @@ enum AppTab {
   home,
   history,
   bests,
+  learn,
 }
 
 /// Declarative dock entry so future tabs (e.g. Learn, Friends) can be added to
@@ -62,6 +64,11 @@ class _AppShellState extends State<AppShell> {
       tab: AppTab.bests,
       label: 'Bests',
       icon: CornerCutIconType.bests,
+    ),
+    NavDockItem(
+      tab: AppTab.learn,
+      label: 'Learn',
+      icon: CornerCutIconType.learn,
     ),
   ];
 
@@ -179,6 +186,12 @@ class _AppShellState extends State<AppShell> {
                         child: TickerMode(
                           enabled: _activeTab == AppTab.bests,
                           child: const BestsScreen(embedded: true),
+                        ),
+                      ),
+                      _KeepAliveTab(
+                        child: TickerMode(
+                          enabled: _activeTab == AppTab.learn,
+                          child: const LearnScreen(embedded: true),
                         ),
                       ),
                     ],
