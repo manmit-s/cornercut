@@ -4,7 +4,6 @@ import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/data/repositories/settings_repository.dart';
 import 'package:cornercut/data/repositories/solve_repository.dart';
-import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
 import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
@@ -67,8 +66,9 @@ void main() {
     expect(find.text('0 / 25'), findsOneWidget);
     expect(find.text('0 total solves'), findsOneWidget);
     expect(find.text('Start solving'), findsOneWidget);
-    expect(find.text('History'), findsOneWidget);
-    expect(find.text('Bests'), findsOneWidget);
+    // History and Bests moved into the Stats tab dock destination.
+    expect(find.text('History'), findsNothing);
+    expect(find.text('Bests'), findsNothing);
     expect(find.text('Duels'), findsOneWidget);
     expect(find.text('SOON'), findsOneWidget);
     expect(find.byType(Lottie), findsNWidgets(2));
@@ -130,7 +130,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('Start solving opens TimerScreen, History opens HistoryScreen, Avatar opens ProfileScreen, and Duels shows notice', (
+  testWidgets('Start solving opens TimerScreen, Avatar opens ProfileScreen, and Duels shows notice', (
     tester,
   ) async {
     await _pumpHome(tester, db: db, now: now);
@@ -139,18 +139,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(ProfileScreen), findsOneWidget);
-
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    await tester.ensureVisible(find.text('History'));
-    await tester.pump();
-    await tester.tap(find.text('History'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byType(HistoryScreen), findsOneWidget);
-    expect(find.byType(ProfileScreen), findsNothing);
 
     await tester.binding.handlePopRoute();
     await tester.pump();
