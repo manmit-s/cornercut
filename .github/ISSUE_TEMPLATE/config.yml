@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Download Latest Release
+    url: https://github.com/manmit-s/cornercut/releases/latest
+    about: Grab the newest signed CornerCut APK before reporting an older issue.
+  - name: CornerCut Website & Privacy Policy
+    url: https://manmit-s.github.io/cornercut/
+    about: Product overview, install notes, and full Privacy Policy.

@@ -1,0 +1,82 @@
+name: Bug Report
+description: Report a bug, crash, wrong scramble/algorithm, or UI issue in CornerCut.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve CornerCut. Please fill in the details below so the issue can be reproduced quickly.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Timer & Inspection
+        - Scrambles & Diagrams
+        - History & Filters
+        - Bests & Stats
+        - Learn (PLL / OLL / F2L)
+        - Import & Export
+        - Profile, Onboarding & Settings
+        - Updates & Announcements
+        - Website / Privacy Policy
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: CornerCut version
+      description: Check Profile → Settings or the APK filename.
+      placeholder: e.g. v1.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      description: Helps catch gesture, refresh-rate, or layout bugs.
+      placeholder: e.g. OnePlus 12, Android 15 (120 Hz)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+      description: Describe what should have happened and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots, logs, or extra context
+      description: Paste screenshots, screen recordings, or error details (never paste private keys or personal backups).
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Quick checks
+      options:
+        - label: I tested on the latest release from GitHub Releases.
+          required: false
+        - label: I searched existing issues to avoid duplicates.
+          required: false
