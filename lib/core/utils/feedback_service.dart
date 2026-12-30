@@ -42,7 +42,7 @@ class DeviceFeedbackService implements FeedbackService {
   }
 }
 
-/// Abstraction over screen wakelock (`SPEC.md` §5).
+/// Abstraction over screen wakelock (see `docs/archive/SPEC.md` §5).
 abstract class WakelockService {
   Future<void> enable();
   Future<void> disable();

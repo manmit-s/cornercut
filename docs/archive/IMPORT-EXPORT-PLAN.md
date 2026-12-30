@@ -1,3 +1,5 @@
+> **Historical document:** Implementation plan for the shipped multi-event Import & Export feature. Retained for reference only.
+
 # CornerCut — Multi-Event Solve Import & Export Plan
 
 ## Goal Description

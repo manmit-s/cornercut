@@ -20,7 +20,7 @@ int? effectiveCentiseconds(int rawMs, SolvePenalty penalty) {
   return penalty == SolvePenalty.plus2 ? centiseconds + 200 : centiseconds;
 }
 
-/// Formats integer [centiseconds] using `SPEC.md` §6 rules (`9.07`, `1:02.45`, `10:05`).
+/// Formats integer [centiseconds] using `docs/archive/SPEC.md` §6 rules (`9.07`, `1:02.45`, `10:05`).
 String formatCentiseconds(int centiseconds) {
   final cs = centiseconds < 0 ? 0 : centiseconds;
   if (cs >= kTenMinutesCentiseconds) {

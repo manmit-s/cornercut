@@ -1,4 +1,4 @@
-/// Domain model for local app settings (`SPEC.md` §7).
+/// Domain model for local app settings (see `docs/archive/SPEC.md` §7).
 class AppSettings {
   final bool inspectionEnabled;
   final String? lastStreakCelebratedDate;
