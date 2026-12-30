@@ -17,6 +17,16 @@
       "maxVersionCode": 999,
       "expiresAt": "2027-06-30T23:59:59Z",
       "dismissible": true
+    },
+    {
+      "id": "2026-12-zbll-multiple-algorithms",
+      "title": "Zbll and multiple algorithms per case are coming soon",
+      "body": "Currently, only one algorithm per case is supported. Zbll and multiple algorithms per case will be added in a future release. Stay tuned!",
+      "severity": "info",
+      "minVersionCode": 1,
+      "maxVersionCode": 999,
+      "expiresAt": "2027-06-30T23:59:59Z",
+      "dismissible": true
     }
   ]
 }
