@@ -48,6 +48,11 @@ app.*.map.json
 # Environment variables
 .env
 
+# Android release signing (keep local only — never commit)
+/android/key.properties
+*.jks
+*.keystore
+
 #Temp Assets
 store-assets-v2
 store-assets-v3
