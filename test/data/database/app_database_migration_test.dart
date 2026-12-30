@@ -82,7 +82,7 @@ void main() {
 
       // Schema version must now be bumped to 7.
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 7);
+      expect(versionRows.single.read<int>('user_version'), 8);
       expect(settings.activeEvent, '333');
       expect(settings.focusEvent, '333');
     });
@@ -143,7 +143,7 @@ void main() {
       expect(updated.lastStreakCelebratedCount, 4);
 
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 7);
+      expect(versionRows.single.read<int>('user_version'), 8);
     });
 
     test('upgrades cleanly from v4 to v5 adding active_event and solves index', () async {
@@ -218,7 +218,7 @@ void main() {
       expect((await solveRepo.getAllActiveSolves()).length, 2);
 
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 7);
+      expect(versionRows.single.read<int>('user_version'), 8);
 
       await settingsRepo.setFocusEvent('444');
       expect((await settingsRepo.getSettings()).focusEvent, '444');
@@ -319,7 +319,7 @@ void main() {
       expect(settings.focusEvent, 'minx');
 
       final versionRows = await db.customSelect('PRAGMA user_version;').get();
-      expect(versionRows.single.read<int>('user_version'), 7);
+      expect(versionRows.single.read<int>('user_version'), 8);
 
       final tableRows = await db
           .customSelect(
@@ -358,6 +358,123 @@ void main() {
         scramble: "R U R'",
       );
       expect((await SolveRepository(db).getActiveSolves()).length, 2);
+    });
+  });
+
+  group('AppDatabase v7 -> v8 migration', () {
+    void createV7Tables(dynamic rawDb) {
+      rawDb.execute('''
+        CREATE TABLE "solves" (
+          "id" TEXT NOT NULL,
+          "event" TEXT NOT NULL DEFAULT '333',
+          "raw_ms" INTEGER NOT NULL,
+          "penalty" TEXT NOT NULL,
+          "scramble" TEXT NOT NULL,
+          "created_at" INTEGER NOT NULL,
+          "updated_at" INTEGER NOT NULL,
+          "deleted_at" INTEGER NULL,
+          "comment" TEXT NULL,
+          PRIMARY KEY ("id")
+        );
+      ''');
+      rawDb.execute('''
+        CREATE TABLE "profiles" (
+          "id" TEXT NOT NULL,
+          "display_name" TEXT NOT NULL DEFAULT 'Cuber',
+          "avatar_path" TEXT NULL,
+          "username" TEXT NOT NULL DEFAULT 'cuber',
+          "banner_path" TEXT NULL,
+          PRIMARY KEY ("id")
+        );
+      ''');
+      rawDb.execute('''
+        CREATE TABLE "settings" (
+          "id" INTEGER NOT NULL,
+          "inspection_enabled" INTEGER NOT NULL DEFAULT 1 CHECK ("inspection_enabled" IN (0, 1)),
+          "last_streak_celebrated_date" TEXT NULL,
+          "last_streak_celebrated_count" INTEGER NOT NULL DEFAULT 0,
+          "active_event" TEXT NOT NULL DEFAULT '333',
+          "focus_event" TEXT NOT NULL DEFAULT '333',
+          PRIMARY KEY ("id")
+        );
+      ''');
+      rawDb.execute('''
+        CREATE TABLE "alg_case_progress" (
+          "case_id" TEXT NOT NULL,
+          "status" TEXT NOT NULL DEFAULT 'notStarted',
+          "selected_alg_id" TEXT NULL,
+          "note" TEXT NULL,
+          "updated_at" INTEGER NOT NULL,
+          PRIMARY KEY ("case_id")
+        );
+      ''');
+      rawDb.execute('''
+        CREATE TABLE "custom_algs" (
+          "id" TEXT NOT NULL,
+          "case_id" TEXT NOT NULL,
+          "algorithm" TEXT NOT NULL,
+          "created_at" INTEGER NOT NULL,
+          "updated_at" INTEGER NOT NULL,
+          "deleted_at" INTEGER NULL,
+          PRIMARY KEY ("id")
+        );
+      ''');
+      rawDb.execute('PRAGMA user_version = 7;');
+    }
+
+    test('existing user with solves skips onboarding automatically', () async {
+      final db = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            createV7Tables(rawDb);
+            rawDb.execute(
+              "INSERT INTO solves (id, event, raw_ms, penalty, scramble, created_at, updated_at) "
+              "VALUES ('s1', '333', 12000, 'none', 'R U', 1798542373599, 1798542373599);",
+            );
+            rawDb.execute(
+              "INSERT INTO settings (id, inspection_enabled) VALUES (1, 1);",
+            );
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      final settings = await SettingsRepository(db).getSettings();
+      expect(settings.onboardingCompleted, isTrue);
+      expect(settings.dismissedAnnouncementIds, '[]');
+      expect(settings.cachedMetaJson, isNull);
+      expect(settings.lastMetaFetchMs, 0);
+
+      final versionRows = await db.customSelect('PRAGMA user_version;').get();
+      expect(versionRows.single.read<int>('user_version'), 8);
+    });
+
+    test('fresh v7 install with no solves shows onboarding once', () async {
+      final db = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            createV7Tables(rawDb);
+            rawDb.execute(
+              "INSERT INTO settings (id, inspection_enabled) VALUES (1, 1);",
+            );
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      final repo = SettingsRepository(db);
+      final settings = await repo.getSettings();
+      expect(settings.onboardingCompleted, isFalse);
+
+      await repo.setOnboardingCompleted(true);
+      await repo.setDismissedAnnouncementIds('["a1"]');
+      await repo.saveCachedMeta(rawJson: '{"k":1}', fetchedAtMs: 12345);
+
+      final updated = await repo.getSettings();
+      expect(updated.onboardingCompleted, isTrue);
+      expect(updated.dismissedAnnouncementIds, '["a1"]');
+      expect(updated.cachedMetaJson, '{"k":1}');
+      expect(updated.lastMetaFetchMs, 12345);
     });
   });
 }

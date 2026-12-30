@@ -43,6 +43,7 @@ enum CornerCutIconType {
   home,
   learn,
   stats,
+  bell,
 }
 
 /// Renders a crisp, resolution-independent [CornerCutIconType] glyph.
@@ -184,6 +185,8 @@ class _CornerCutIconPainter extends CustomPainter {
         _paintLearn(canvas);
       case CornerCutIconType.stats:
         _paintStats(canvas);
+      case CornerCutIconType.bell:
+        _paintBell(canvas);
     }
 
     canvas.restore();
@@ -1029,6 +1032,28 @@ class _CornerCutIconPainter extends CustomPainter {
     canvas.drawRRect(leftBar, _stroke(width: 1.6));
     canvas.drawRRect(midBar, _stroke(width: 1.65));
     canvas.drawRRect(rightBar, _stroke(width: 1.6));
+  }
+
+  void _paintBell(Canvas canvas) {
+    final body = Path()
+      ..moveTo(6.2, 16.4)
+      ..lineTo(6.8, 10.6)
+      ..cubicTo(6.8, 7.1, 9.1, 4.8, 12.0, 4.8)
+      ..cubicTo(14.9, 4.8, 17.2, 7.1, 17.2, 10.6)
+      ..lineTo(17.8, 16.4)
+      ..lineTo(19.6, 17.6)
+      ..lineTo(4.4, 17.6)
+      ..close();
+    canvas.drawPath(body, _fill(alpha: 0.14));
+    canvas.drawPath(body, _stroke(width: 1.6));
+    canvas.drawArc(
+      const Rect.fromLTWH(9.7, 17.4, 4.6, 3.0),
+      0.15,
+      math.pi - 0.3,
+      false,
+      _stroke(width: 1.55, alpha: 0.9),
+    );
+    canvas.drawCircle(const Offset(12.0, 3.7), 1.0, _fill());
   }
 
   @override

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0.0",
+  "minSupportedVersionCode": 1,
+  "updateUrl": "https://github.com/manmit-s/cornercut/releases/latest",
+  "updateNotes": "First signed release with 16 WCA events, import/export, and 119 verified CFOP algorithms.",
+  "announcements": [
+    {
+      "id": "2026-12-learn-v1",
+      "title": "CFOP Learn is live",
+      "body": "Drill PLL (21), OLL (57), and F2L (41) completely offline with procedural diagrams and custom algorithms.",
+      "severity": "info",
+      "ctaLabel": "Release notes",
+      "ctaUrl": "https://github.com/manmit-s/cornercut/releases/latest",
+      "minVersionCode": 1,
+      "maxVersionCode": 999,
+      "expiresAt": "2027-06-30T23:59:59Z",
+      "dismissible": true
+    }
+  ]
+}

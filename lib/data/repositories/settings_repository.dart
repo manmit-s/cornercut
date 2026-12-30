@@ -49,6 +49,39 @@ class SettingsRepository {
         .write(SettingsCompanion(focusEvent: Value(eventId)));
   }
 
+  /// Marks the optional first-time setup flow as completed or skipped.
+  Future<void> setOnboardingCompleted(bool completed) async {
+    await _ensureSettingsRow();
+    await (_db.update(_db.settings)
+          ..where((t) => t.id.equals(_settingsRowId)))
+        .write(SettingsCompanion(onboardingCompleted: Value(completed)));
+  }
+
+  /// Persists the encoded JSON array of dismissed announcement/update IDs.
+  Future<void> setDismissedAnnouncementIds(String encodedJson) async {
+    await _ensureSettingsRow();
+    await (_db.update(_db.settings)
+          ..where((t) => t.id.equals(_settingsRowId)))
+        .write(SettingsCompanion(dismissedAnnouncementIds: Value(encodedJson)));
+  }
+
+  /// Stores the latest validated `meta.json` text and UTC fetch timestamp.
+  Future<void> saveCachedMeta({
+    required String? rawJson,
+    required int fetchedAtMs,
+  }) async {
+    await _ensureSettingsRow();
+    await (_db.update(_db.settings)
+          ..where((t) => t.id.equals(_settingsRowId)))
+        .write(
+      SettingsCompanion(
+        cachedMetaJson:
+            rawJson == null ? const Value.absent() : Value(rawJson),
+        lastMetaFetchMs: Value(fetchedAtMs),
+      ),
+    );
+  }
+
   /// Records that the daily streak ignition splash was shown for [localDate]
   /// (`YYYY-MM-DD`) at [streakCount].
   Future<void> markStreakCelebrated(String localDate, int streakCount) async {
@@ -89,6 +122,10 @@ class SettingsRepository {
       lastStreakCelebratedCount: row.lastStreakCelebratedCount,
       activeEvent: row.activeEvent,
       focusEvent: row.focusEvent,
+      onboardingCompleted: row.onboardingCompleted,
+      dismissedAnnouncementIds: row.dismissedAnnouncementIds,
+      cachedMetaJson: row.cachedMetaJson,
+      lastMetaFetchMs: row.lastMetaFetchMs,
     );
   }
 }

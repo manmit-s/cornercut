@@ -18,7 +18,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
         ],
-        child: const CornerCutApp(),
+        child: const CornerCutApp(showOnboarding: false),
       ),
     );
     await tester.pump();

@@ -1012,6 +1012,55 @@ class $SettingsTable extends Settings
     requiredDuringInsert: false,
     defaultValue: const Constant('333'),
   );
+  static const VerificationMeta _onboardingCompletedMeta =
+      const VerificationMeta('onboardingCompleted');
+  @override
+  late final GeneratedColumn<bool> onboardingCompleted = GeneratedColumn<bool>(
+    'onboarding_completed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("onboarding_completed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dismissedAnnouncementIdsMeta =
+      const VerificationMeta('dismissedAnnouncementIds');
+  @override
+  late final GeneratedColumn<String> dismissedAnnouncementIds =
+      GeneratedColumn<String>(
+        'dismissed_announcement_ids',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _cachedMetaJsonMeta = const VerificationMeta(
+    'cachedMetaJson',
+  );
+  @override
+  late final GeneratedColumn<String> cachedMetaJson = GeneratedColumn<String>(
+    'cached_meta_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastMetaFetchMsMeta = const VerificationMeta(
+    'lastMetaFetchMs',
+  );
+  @override
+  late final GeneratedColumn<int> lastMetaFetchMs = GeneratedColumn<int>(
+    'last_meta_fetch_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1020,6 +1069,10 @@ class $SettingsTable extends Settings
     lastStreakCelebratedCount,
     activeEvent,
     focusEvent,
+    onboardingCompleted,
+    dismissedAnnouncementIds,
+    cachedMetaJson,
+    lastMetaFetchMs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1078,6 +1131,42 @@ class $SettingsTable extends Settings
         focusEvent.isAcceptableOrUnknown(data['focus_event']!, _focusEventMeta),
       );
     }
+    if (data.containsKey('onboarding_completed')) {
+      context.handle(
+        _onboardingCompletedMeta,
+        onboardingCompleted.isAcceptableOrUnknown(
+          data['onboarding_completed']!,
+          _onboardingCompletedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dismissed_announcement_ids')) {
+      context.handle(
+        _dismissedAnnouncementIdsMeta,
+        dismissedAnnouncementIds.isAcceptableOrUnknown(
+          data['dismissed_announcement_ids']!,
+          _dismissedAnnouncementIdsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cached_meta_json')) {
+      context.handle(
+        _cachedMetaJsonMeta,
+        cachedMetaJson.isAcceptableOrUnknown(
+          data['cached_meta_json']!,
+          _cachedMetaJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_meta_fetch_ms')) {
+      context.handle(
+        _lastMetaFetchMsMeta,
+        lastMetaFetchMs.isAcceptableOrUnknown(
+          data['last_meta_fetch_ms']!,
+          _lastMetaFetchMsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1111,6 +1200,22 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}focus_event'],
       )!,
+      onboardingCompleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}onboarding_completed'],
+      )!,
+      dismissedAnnouncementIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dismissed_announcement_ids'],
+      )!,
+      cachedMetaJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cached_meta_json'],
+      ),
+      lastMetaFetchMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_meta_fetch_ms'],
+      )!,
     );
   }
 
@@ -1127,6 +1232,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int lastStreakCelebratedCount;
   final String activeEvent;
   final String focusEvent;
+  final bool onboardingCompleted;
+  final String dismissedAnnouncementIds;
+  final String? cachedMetaJson;
+  final int lastMetaFetchMs;
   const SettingsRow({
     required this.id,
     required this.inspectionEnabled,
@@ -1134,6 +1243,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     required this.lastStreakCelebratedCount,
     required this.activeEvent,
     required this.focusEvent,
+    required this.onboardingCompleted,
+    required this.dismissedAnnouncementIds,
+    this.cachedMetaJson,
+    required this.lastMetaFetchMs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1150,6 +1263,14 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     );
     map['active_event'] = Variable<String>(activeEvent);
     map['focus_event'] = Variable<String>(focusEvent);
+    map['onboarding_completed'] = Variable<bool>(onboardingCompleted);
+    map['dismissed_announcement_ids'] = Variable<String>(
+      dismissedAnnouncementIds,
+    );
+    if (!nullToAbsent || cachedMetaJson != null) {
+      map['cached_meta_json'] = Variable<String>(cachedMetaJson);
+    }
+    map['last_meta_fetch_ms'] = Variable<int>(lastMetaFetchMs);
     return map;
   }
 
@@ -1163,6 +1284,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       lastStreakCelebratedCount: Value(lastStreakCelebratedCount),
       activeEvent: Value(activeEvent),
       focusEvent: Value(focusEvent),
+      onboardingCompleted: Value(onboardingCompleted),
+      dismissedAnnouncementIds: Value(dismissedAnnouncementIds),
+      cachedMetaJson: cachedMetaJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cachedMetaJson),
+      lastMetaFetchMs: Value(lastMetaFetchMs),
     );
   }
 
@@ -1182,6 +1309,14 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       ),
       activeEvent: serializer.fromJson<String>(json['activeEvent']),
       focusEvent: serializer.fromJson<String>(json['focusEvent']),
+      onboardingCompleted: serializer.fromJson<bool>(
+        json['onboardingCompleted'],
+      ),
+      dismissedAnnouncementIds: serializer.fromJson<String>(
+        json['dismissedAnnouncementIds'],
+      ),
+      cachedMetaJson: serializer.fromJson<String?>(json['cachedMetaJson']),
+      lastMetaFetchMs: serializer.fromJson<int>(json['lastMetaFetchMs']),
     );
   }
   @override
@@ -1198,6 +1333,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       ),
       'activeEvent': serializer.toJson<String>(activeEvent),
       'focusEvent': serializer.toJson<String>(focusEvent),
+      'onboardingCompleted': serializer.toJson<bool>(onboardingCompleted),
+      'dismissedAnnouncementIds': serializer.toJson<String>(
+        dismissedAnnouncementIds,
+      ),
+      'cachedMetaJson': serializer.toJson<String?>(cachedMetaJson),
+      'lastMetaFetchMs': serializer.toJson<int>(lastMetaFetchMs),
     };
   }
 
@@ -1208,6 +1349,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     int? lastStreakCelebratedCount,
     String? activeEvent,
     String? focusEvent,
+    bool? onboardingCompleted,
+    String? dismissedAnnouncementIds,
+    Value<String?> cachedMetaJson = const Value.absent(),
+    int? lastMetaFetchMs,
   }) => SettingsRow(
     id: id ?? this.id,
     inspectionEnabled: inspectionEnabled ?? this.inspectionEnabled,
@@ -1218,6 +1363,13 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
         lastStreakCelebratedCount ?? this.lastStreakCelebratedCount,
     activeEvent: activeEvent ?? this.activeEvent,
     focusEvent: focusEvent ?? this.focusEvent,
+    onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+    dismissedAnnouncementIds:
+        dismissedAnnouncementIds ?? this.dismissedAnnouncementIds,
+    cachedMetaJson: cachedMetaJson.present
+        ? cachedMetaJson.value
+        : this.cachedMetaJson,
+    lastMetaFetchMs: lastMetaFetchMs ?? this.lastMetaFetchMs,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -1237,6 +1389,18 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       focusEvent: data.focusEvent.present
           ? data.focusEvent.value
           : this.focusEvent,
+      onboardingCompleted: data.onboardingCompleted.present
+          ? data.onboardingCompleted.value
+          : this.onboardingCompleted,
+      dismissedAnnouncementIds: data.dismissedAnnouncementIds.present
+          ? data.dismissedAnnouncementIds.value
+          : this.dismissedAnnouncementIds,
+      cachedMetaJson: data.cachedMetaJson.present
+          ? data.cachedMetaJson.value
+          : this.cachedMetaJson,
+      lastMetaFetchMs: data.lastMetaFetchMs.present
+          ? data.lastMetaFetchMs.value
+          : this.lastMetaFetchMs,
     );
   }
 
@@ -1248,7 +1412,11 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('lastStreakCelebratedDate: $lastStreakCelebratedDate, ')
           ..write('lastStreakCelebratedCount: $lastStreakCelebratedCount, ')
           ..write('activeEvent: $activeEvent, ')
-          ..write('focusEvent: $focusEvent')
+          ..write('focusEvent: $focusEvent, ')
+          ..write('onboardingCompleted: $onboardingCompleted, ')
+          ..write('dismissedAnnouncementIds: $dismissedAnnouncementIds, ')
+          ..write('cachedMetaJson: $cachedMetaJson, ')
+          ..write('lastMetaFetchMs: $lastMetaFetchMs')
           ..write(')'))
         .toString();
   }
@@ -1261,6 +1429,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     lastStreakCelebratedCount,
     activeEvent,
     focusEvent,
+    onboardingCompleted,
+    dismissedAnnouncementIds,
+    cachedMetaJson,
+    lastMetaFetchMs,
   );
   @override
   bool operator ==(Object other) =>
@@ -1271,7 +1443,11 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.lastStreakCelebratedDate == this.lastStreakCelebratedDate &&
           other.lastStreakCelebratedCount == this.lastStreakCelebratedCount &&
           other.activeEvent == this.activeEvent &&
-          other.focusEvent == this.focusEvent);
+          other.focusEvent == this.focusEvent &&
+          other.onboardingCompleted == this.onboardingCompleted &&
+          other.dismissedAnnouncementIds == this.dismissedAnnouncementIds &&
+          other.cachedMetaJson == this.cachedMetaJson &&
+          other.lastMetaFetchMs == this.lastMetaFetchMs);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -1281,6 +1457,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> lastStreakCelebratedCount;
   final Value<String> activeEvent;
   final Value<String> focusEvent;
+  final Value<bool> onboardingCompleted;
+  final Value<String> dismissedAnnouncementIds;
+  final Value<String?> cachedMetaJson;
+  final Value<int> lastMetaFetchMs;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.inspectionEnabled = const Value.absent(),
@@ -1288,6 +1468,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.lastStreakCelebratedCount = const Value.absent(),
     this.activeEvent = const Value.absent(),
     this.focusEvent = const Value.absent(),
+    this.onboardingCompleted = const Value.absent(),
+    this.dismissedAnnouncementIds = const Value.absent(),
+    this.cachedMetaJson = const Value.absent(),
+    this.lastMetaFetchMs = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -1296,6 +1480,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.lastStreakCelebratedCount = const Value.absent(),
     this.activeEvent = const Value.absent(),
     this.focusEvent = const Value.absent(),
+    this.onboardingCompleted = const Value.absent(),
+    this.dismissedAnnouncementIds = const Value.absent(),
+    this.cachedMetaJson = const Value.absent(),
+    this.lastMetaFetchMs = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -1304,6 +1492,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<int>? lastStreakCelebratedCount,
     Expression<String>? activeEvent,
     Expression<String>? focusEvent,
+    Expression<bool>? onboardingCompleted,
+    Expression<String>? dismissedAnnouncementIds,
+    Expression<String>? cachedMetaJson,
+    Expression<int>? lastMetaFetchMs,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1314,6 +1506,12 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
         'last_streak_celebrated_count': lastStreakCelebratedCount,
       if (activeEvent != null) 'active_event': activeEvent,
       if (focusEvent != null) 'focus_event': focusEvent,
+      if (onboardingCompleted != null)
+        'onboarding_completed': onboardingCompleted,
+      if (dismissedAnnouncementIds != null)
+        'dismissed_announcement_ids': dismissedAnnouncementIds,
+      if (cachedMetaJson != null) 'cached_meta_json': cachedMetaJson,
+      if (lastMetaFetchMs != null) 'last_meta_fetch_ms': lastMetaFetchMs,
     });
   }
 
@@ -1324,6 +1522,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<int>? lastStreakCelebratedCount,
     Value<String>? activeEvent,
     Value<String>? focusEvent,
+    Value<bool>? onboardingCompleted,
+    Value<String>? dismissedAnnouncementIds,
+    Value<String?>? cachedMetaJson,
+    Value<int>? lastMetaFetchMs,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -1334,6 +1536,11 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           lastStreakCelebratedCount ?? this.lastStreakCelebratedCount,
       activeEvent: activeEvent ?? this.activeEvent,
       focusEvent: focusEvent ?? this.focusEvent,
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      dismissedAnnouncementIds:
+          dismissedAnnouncementIds ?? this.dismissedAnnouncementIds,
+      cachedMetaJson: cachedMetaJson ?? this.cachedMetaJson,
+      lastMetaFetchMs: lastMetaFetchMs ?? this.lastMetaFetchMs,
     );
   }
 
@@ -1362,6 +1569,20 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (focusEvent.present) {
       map['focus_event'] = Variable<String>(focusEvent.value);
     }
+    if (onboardingCompleted.present) {
+      map['onboarding_completed'] = Variable<bool>(onboardingCompleted.value);
+    }
+    if (dismissedAnnouncementIds.present) {
+      map['dismissed_announcement_ids'] = Variable<String>(
+        dismissedAnnouncementIds.value,
+      );
+    }
+    if (cachedMetaJson.present) {
+      map['cached_meta_json'] = Variable<String>(cachedMetaJson.value);
+    }
+    if (lastMetaFetchMs.present) {
+      map['last_meta_fetch_ms'] = Variable<int>(lastMetaFetchMs.value);
+    }
     return map;
   }
 
@@ -1373,7 +1594,11 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('lastStreakCelebratedDate: $lastStreakCelebratedDate, ')
           ..write('lastStreakCelebratedCount: $lastStreakCelebratedCount, ')
           ..write('activeEvent: $activeEvent, ')
-          ..write('focusEvent: $focusEvent')
+          ..write('focusEvent: $focusEvent, ')
+          ..write('onboardingCompleted: $onboardingCompleted, ')
+          ..write('dismissedAnnouncementIds: $dismissedAnnouncementIds, ')
+          ..write('cachedMetaJson: $cachedMetaJson, ')
+          ..write('lastMetaFetchMs: $lastMetaFetchMs')
           ..write(')'))
         .toString();
   }
@@ -2696,6 +2921,10 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int> lastStreakCelebratedCount,
       Value<String> activeEvent,
       Value<String> focusEvent,
+      Value<bool> onboardingCompleted,
+      Value<String> dismissedAnnouncementIds,
+      Value<String?> cachedMetaJson,
+      Value<int> lastMetaFetchMs,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -2705,6 +2934,10 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int> lastStreakCelebratedCount,
       Value<String> activeEvent,
       Value<String> focusEvent,
+      Value<bool> onboardingCompleted,
+      Value<String> dismissedAnnouncementIds,
+      Value<String?> cachedMetaJson,
+      Value<int> lastMetaFetchMs,
     });
 
 class $$SettingsTableFilterComposer
@@ -2743,6 +2976,26 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get focusEvent => $composableBuilder(
     column: $table.focusEvent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get onboardingCompleted => $composableBuilder(
+    column: $table.onboardingCompleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dismissedAnnouncementIds => $composableBuilder(
+    column: $table.dismissedAnnouncementIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cachedMetaJson => $composableBuilder(
+    column: $table.cachedMetaJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastMetaFetchMs => $composableBuilder(
+    column: $table.lastMetaFetchMs,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2785,6 +3038,26 @@ class $$SettingsTableOrderingComposer
     column: $table.focusEvent,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get onboardingCompleted => $composableBuilder(
+    column: $table.onboardingCompleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dismissedAnnouncementIds => $composableBuilder(
+    column: $table.dismissedAnnouncementIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cachedMetaJson => $composableBuilder(
+    column: $table.cachedMetaJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastMetaFetchMs => $composableBuilder(
+    column: $table.lastMetaFetchMs,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -2821,6 +3094,26 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<String> get focusEvent => $composableBuilder(
     column: $table.focusEvent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get onboardingCompleted => $composableBuilder(
+    column: $table.onboardingCompleted,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dismissedAnnouncementIds => $composableBuilder(
+    column: $table.dismissedAnnouncementIds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cachedMetaJson => $composableBuilder(
+    column: $table.cachedMetaJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastMetaFetchMs => $composableBuilder(
+    column: $table.lastMetaFetchMs,
     builder: (column) => column,
   );
 }
@@ -2862,6 +3155,10 @@ class $$SettingsTableTableManager
                 Value<int> lastStreakCelebratedCount = const Value.absent(),
                 Value<String> activeEvent = const Value.absent(),
                 Value<String> focusEvent = const Value.absent(),
+                Value<bool> onboardingCompleted = const Value.absent(),
+                Value<String> dismissedAnnouncementIds = const Value.absent(),
+                Value<String?> cachedMetaJson = const Value.absent(),
+                Value<int> lastMetaFetchMs = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 inspectionEnabled: inspectionEnabled,
@@ -2869,6 +3166,10 @@ class $$SettingsTableTableManager
                 lastStreakCelebratedCount: lastStreakCelebratedCount,
                 activeEvent: activeEvent,
                 focusEvent: focusEvent,
+                onboardingCompleted: onboardingCompleted,
+                dismissedAnnouncementIds: dismissedAnnouncementIds,
+                cachedMetaJson: cachedMetaJson,
+                lastMetaFetchMs: lastMetaFetchMs,
               ),
           createCompanionCallback:
               ({
@@ -2878,6 +3179,10 @@ class $$SettingsTableTableManager
                 Value<int> lastStreakCelebratedCount = const Value.absent(),
                 Value<String> activeEvent = const Value.absent(),
                 Value<String> focusEvent = const Value.absent(),
+                Value<bool> onboardingCompleted = const Value.absent(),
+                Value<String> dismissedAnnouncementIds = const Value.absent(),
+                Value<String?> cachedMetaJson = const Value.absent(),
+                Value<int> lastMetaFetchMs = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 inspectionEnabled: inspectionEnabled,
@@ -2885,6 +3190,10 @@ class $$SettingsTableTableManager
                 lastStreakCelebratedCount: lastStreakCelebratedCount,
                 activeEvent: activeEvent,
                 focusEvent: focusEvent,
+                onboardingCompleted: onboardingCompleted,
+                dismissedAnnouncementIds: dismissedAnnouncementIds,
+                cachedMetaJson: cachedMetaJson,
+                lastMetaFetchMs: lastMetaFetchMs,
               ),
           withReferenceMapper: (p0) => p0
               .map(
