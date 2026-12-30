@@ -59,6 +59,8 @@ void main() {
   ) async {
     await _pumpGate(tester, db: db);
     expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding_quote')), findsOneWidget);
+    expect(find.text('Make it yours.'), findsOneWidget);
     expect(find.text('HOME_SHELL'), findsNothing);
 
     await tester.enterText(
