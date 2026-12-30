@@ -1,0 +1,46 @@
+name: Feature Request
+description: Suggest an enhancement, new puzzle feature, or algorithm improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Timer & Inspection
+        - Scrambles & Diagrams
+        - History & Filters
+        - Bests & Stats
+        - Learn (PLL / OLL / F2L / ZBLL)
+        - Import & Export
+        - Profile & Settings
+        - Design & Motion
+        - Website / Docs
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What are you trying to do, and what feels missing or frustrating today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you imagine this working while keeping CornerCut fast and clutter-free.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context or references
+      description: Optional mockups, WCA regulations, or examples from other timers.
+    validations:
+      required: false

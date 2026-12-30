@@ -15,12 +15,13 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 [![Framework](https://img.shields.io/badge/Flutter-Dart%203.11%2B-0E2A22?style=flat-square&logo=flutter&logoColor=00E5A0&labelColor=14161B)](pubspec.yaml)
 [![Puzzles](https://img.shields.io/badge/Puzzles-16%20WCA%20Events-1C1F26?style=flat-square&labelColor=14161B&color=00E5A0)](#current-status)
 [![Scrambles](https://img.shields.io/badge/Scrambles-TNoodle%200.20.0-1C1F26?style=flat-square&labelColor=14161B&color=00E5A0)](#scrambles--puzzle-diagrams)
-[![Release](https://img.shields.io/badge/Status-Pre--release%20%7C%20Unsigned-26200D?style=flat-square&labelColor=14161B&color=F5C518)](#current-status)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-0E2A22?style=flat-square&labelColor=14161B&color=00E5A0)](https://github.com/manmit-s/cornercut/releases/latest)
+[![Website](https://img.shields.io/badge/Web-GitHub%20Pages-1C1F26?style=flat-square&labelColor=14161B&color=00E5A0)](https://manmit-s.github.io/cornercut/)
 [![License](https://img.shields.io/badge/License-GPL--3.0-1C1F26?style=flat-square&labelColor=14161B&color=8B929E)](LICENSE)
 
 <br />
 
-[Status](#current-status) · [Features](#features) · [Import & Export](#import--export) · [Tech Stack](#tech-stack) · [Architecture](#project-structure) · [Build From Source](#build-from-source) · [Roadmap](#roadmap) · [License](#license)
+[Status](#current-status) · [Features](#features) · [Website & Privacy](#website--privacy-policy) · [Import & Export](#import--export) · [Tech Stack](#tech-stack) · [Architecture](#project-structure) · [Build From Source](#build-from-source) · [Roadmap](#roadmap) · [License](#license)
 
 <br />
 
@@ -32,18 +33,19 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 
 ## Current Status
 
-> **Pre-release · Unsigned Build**
+> **v1.0.0 · Signed Release & CI/CD**
 >
-> CornerCut is **not signed yet** and has **not been published** to Google Play or GitHub Releases. Until the first stable signed release is available, you can **compile and install it yourself from source** using the steps in [Build From Source](#build-from-source).
+> Download the latest signed APK from [**GitHub Releases**](https://github.com/manmit-s/cornercut/releases/latest) or the [**CornerCut Website**](https://manmit-s.github.io/cornercut/). You can also review our [**Privacy Policy**](https://manmit-s.github.io/cornercut/privacy/) or compile from source below.
 
 | Area | Today | Planned |
 | --- | --- | --- |
 | **Supported puzzles** | **16 official WCA events** (`3×3`, `2×2`, `4×4`, `5×5`, `3×3 OH`, `Pyraminx`, `Skewb`, `Megaminx`, `Square-1`, `Clock`, `6×6`, `7×7`, `3BLD`, `4BLD`, `5BLD`, `FMC`) | Event-specific Sub-X thresholds & further stats polish |
 | **Algorithm library** | **119 verified CFOP cases** (**PLL 21**, **OLL 57**, **F2L 41**) with procedural diagrams & custom algs | **ZBLL** (`SOON`) & Learn backup/export |
 | **Data portability** | **Multi-event Import & Export** (CornerCut JSON, csTimer, CubeDesk, Twisty Timer, CSV) | Automatic cloud backup & sync |
-| **Storage** | **100% local on-device** (SQLite via Drift, schema `v7`) | **Hybrid local + online** (local remains source of truth) |
+| **Storage** | **100% local on-device** (SQLite via Drift, schema `v8`) | **Hybrid local + online** (local remains source of truth) |
+| **Updates & Onboarding** | **Static `docs/meta.json` checker**, announcement sheet & editorial first-time setup | Expanded release tooling & Play Store rollout |
 | **Competition** | Solo timing, records, and progression | **1v1 non-live (async) duels** first, followed by **live 1v1 duels** |
-| **Release signing** | Debug-key signed release builds only | Proper signed stable release |
+| **Distribution** | **Signed APK** via GitHub Actions Releases + **GitHub Pages** site & Privacy Policy | Google Play Store listing |
 
 ---
 
@@ -119,6 +121,23 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 
 ---
 
+## Website & Privacy Policy
+
+A standalone **Next.js** static site lives in [`website/`](website/) and deploys automatically to **GitHub Pages** via [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml):
+
+- **Landing page:** `https://manmit-s.github.io/cornercut/` — smoked-obsidian glass UI matching the app, self-hosted `Nunito` + `JetBrains Mono` fonts, optimized WebP store shots from [`docs/assets/`](docs/assets/), and a live **Install Latest APK** button sourced from GitHub Releases.
+- **Privacy Policy:** `https://manmit-s.github.io/cornercut/privacy/` — plain-English, Play Store-ready disclosure covering local SQLite storage, zero tracking, and the read-only `docs/meta.json` check.
+- **Static manifest:** `docs/meta.json` is served at both `raw.githubusercontent.com` and `/cornercut/meta.json` so updating announcements never overwrites the site.
+
+```bash
+cd website
+npm ci
+npm run dev     # local preview at http://localhost:3000/
+npm run build   # static export to website/out/
+```
+
+---
+
 ## Import & Export
 
 Centralized inside **`Profile → SETTINGS`**, with per-puzzle selection and **`Select all` / `Deselect all`** toggles for both importing and exporting.
@@ -138,8 +157,9 @@ Centralized inside **`Profile → SETTINGS`**, with per-puzzle selection and **`
 | **Framework** | Flutter (Dart SDK `^3.11.0`) |
 | **UI & Typography** | `material_ui`, `lottie`, `flutter_svg`, custom `GlassPanel` & `CornerCutIcon`, bundled `Nunito` + `JetBrains Mono` (OFL 1.1) |
 | **State Management** | `flutter_riverpod` |
-| **Local Database** | `drift` + `drift_flutter` (SQLite, **`schemaVersion = 7`**, UTC ms timestamps, composite event index, `alg_case_progress` & `custom_algs`) |
-| **Android Channels** | `com.manmit.cornercut/scramble` (TNoodle `0.20.0`), `com.manmit.cornercut/storage` (`MediaStore.Downloads` backups) |
+| **Local Database** | `drift` + `drift_flutter` (SQLite, **`schemaVersion = 8`**, UTC ms timestamps, composite event index, `alg_case_progress`, `custom_algs`, onboarding & `meta.json` cache fields) |
+| **Android Channels** | `com.manmit.cornercut/scramble` (TNoodle `0.20.0`), `com.manmit.cornercut/storage` (`MediaStore.Downloads` backups & HTTPS `openUrl`) |
+| **CI/CD & Web** | GitHub Actions (`ci.yml`, `release.yml`, `deploy-pages.yml`), Next.js static export (`website/`) on GitHub Pages |
 | **Utilities** | `wakelock_plus`, `image_picker`, `file_picker`, `share_plus`, `path_provider`, `path`, `intl`, `uuid` |
 
 ---
@@ -148,15 +168,18 @@ Centralized inside **`Profile → SETTINGS`**, with per-puzzle selection and **`
 
 ```text
 cornercut/
-├── android/                          # Android app (com.manmit.cornercut), TNoodle & MediaStore channels, icons
+├── .github/workflows/                # ci.yml (lint/test), release.yml (signed APK), deploy-pages.yml (website & meta.json)
+├── android/                          # Android app (com.manmit.cornercut), TNoodle, MediaStore & release signing config
 ├── assets/
 │   ├── fonts/                        # Bundled Nunito & JetBrains Mono fonts + OFL licenses
 │   └── lottie/                       # Curated dark-theme animations (streak, PB, empty state)
 ├── docs/
-│   ├── assets/feature-graphic.png    # Repository banner
+│   ├── meta.json                     # Static update & announcement manifest
+│   ├── assets/                       # Feature graphic & high-res store shots
 │   └── archive/                      # Historical Phase 1 SPEC & Import/Export plan
+├── website/                          # Standalone Next.js static site & Privacy Policy (GitHub Pages)
 ├── lib/
-│   ├── main.dart                     # Bootstrap, portrait lock, LaunchSplashGate, ProviderScope
+│   ├── main.dart                     # Bootstrap, portrait lock, LaunchSplashGate, OnboardingGate, ProviderScope
 │   ├── app.dart                      # CornerCutApp theme & route transitions
 │   ├── core/
 │   │   ├── models/                   # WcaEvent catalog (16 events) & scramble formatting
@@ -164,11 +187,13 @@ cornercut/
 │   │   ├── utils/                    # Time formatter, StatsCalculator, haptics/semantics
 │   │   └── widgets/                  # GlassPanel, EventPickerSheet, CornerCutIcon (32 glyphs), Toast, StreakFlame
 │   ├── data/
-│   │   ├── database/                 # Drift AppDatabase (v7), generated code, idempotent migrations
+│   │   ├── database/                 # Drift AppDatabase (v8), generated code, idempotent migrations
 │   │   ├── models/                   # Solve, Profile, AppSettings, AlgProgress, CustomAlg
 │   │   └── repositories/             # SolveRepository, ProfileRepository, SettingsRepository, AlgRepository
 │   └── features/
 │       ├── launch/                   # 3s "You Are" + R U R' U' cold-launch splash overlay
+│       ├── onboarding/               # Editorial first-time setup with living cube & cubing quotes
+│       ├── updates/                  # Static meta.json fetcher, bell icon & announcements sheet
 │       ├── shell/                    # AppShell (Home | History | Bests | Learn glass dock)
 │       ├── home/                     # Editorial launchpad, liquid Daily Focus tube, 3D cube, streak splash
 │       ├── timer/                    # State machine, per-event TNoodle queues, 2D net & SVG diagrams, PB overlays
@@ -188,7 +213,7 @@ cornercut/
 
 ### Prerequisites
 - Flutter SDK supporting Dart `^3.11.0`
-- Android Studio / Android SDK (JDK 17)
+- Android Studio / Android SDK (JDK 21 recommended for AGP 9.3)
 - A physical Android phone (recommended for touch-timer feel) or an Android emulator
 
 ### 1. Clone and install dependencies
@@ -203,13 +228,15 @@ flutter pub get
 flutter run
 ```
 
-### 3. Build and install a release APK (unsigned / debug-key signed)
-Release builds enable R8 minification and resource shrinking (`build/app/outputs/flutter-apk/app-release.apk`), currently signed with the local debug keystore until the first signed stable release:
+### 3. Build and install a release APK
+Release builds enable R8 minification and resource shrinking (`build/app/outputs/flutter-apk/app-release.apk`). When `android/key.properties` is present, Gradle signs with your release keystore; otherwise it falls back to debug keys so open-source builds compile out of the box:
 
 ```bash
 flutter build apk --release
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
+
+> **Note:** Upgrading from a debug-signed build to a release-signed APK requires exporting your solves first (`Profile → Settings → Export solves`), uninstalling the debug-signed app, installing the signed APK, and importing your backup.
 
 ### 4. Regenerate Drift code (only after editing database tables)
 ```bash
@@ -243,11 +270,12 @@ CornerCut is intentionally evolving step by step without sacrificing offline tim
 | --- | --- | --- |
 | **1. Offline Multi-Event Core** | **Complete (Pre-release)** | 16 WCA events, TNoodle scrambles & SVG diagrams, launch splash & motion system, Home, History, Bests, Profile, dark glass UI |
 | **2. Data Portability** | **Complete (Pre-release)** | Multi-event Import & Export ([docs/archive/IMPORT-EXPORT-PLAN.md](docs/archive/IMPORT-EXPORT-PLAN.md)) for CornerCut JSON, csTimer, CubeDesk, Twisty Timer & CSV with `Downloads/CornerCut/backups/` saves |
-| **3. Learn CFOP & 120 Hz Perf** | **Complete (Pre-release)** | Floating 4-tab dock (`sigma: 22` pill frost + gradient veil), lazy History slivers, zero-alloc stats, and 119 verified **PLL / OLL / F2L** cases with custom algs & procedural diagrams |
-| **4. Accuracy & Polish** | **In progress** | Remaining audit fixes (e.g., WCA `Ao50`/`Ao100` 5% trimming, per-event Sub-X thresholds, Learn backup/export) & real-device testing |
-| **5. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
-| **6. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
-| **7. Live 1v1 Duels & Signed Release** | **Later** | Real-time 1v1 duels, WCA ID stat linking, ZBLL expansion, first signed stable release |
+| **3. Learn CFOP & 120 Hz Perf** | **Complete** | Floating 4-tab dock (`sigma: 22` pill frost + gradient veil), lazy History slivers, zero-alloc stats, and 119 verified **PLL / OLL / F2L** cases with custom algs & procedural diagrams |
+| **4. Release, Updates & Web** | **Complete** | Signed `v1.0.0` release CI/CD (`release.yml`), editorial onboarding, static `docs/meta.json` announcements, Next.js GitHub Pages site & Privacy Policy |
+| **5. Accuracy & Polish** | **In progress** | Remaining audit fixes (e.g., WCA `Ao50`/`Ao100` 5% trimming, per-event Sub-X thresholds, Learn backup/export) & real-device testing |
+| **6. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
+| **7. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
+| **8. Live 1v1 Duels & Expansion** | **Later** | Real-time 1v1 duels, WCA ID stat linking, ZBLL expansion, Google Play Store launch |
 
 See [PRD.md](PRD.md) for the broader product vision and trust/safety requirements before social features ship.
 

@@ -1,0 +1,431 @@
+@import "tailwindcss";
+
+:root {
+  --cc-bg: #0b0c0f;
+  --cc-surface: #14161b;
+  --cc-surface-raised: #1c1f26;
+  --cc-elevated: #252a33;
+  --cc-border: #252a33;
+  --cc-border-strong: #323845;
+
+  --cc-text: #f4f1ea;
+  --cc-text-muted: #8b929e;
+  --cc-text-tertiary: #7a8290;
+
+  --cc-primary: #00e5a0;
+  --cc-primary-ledge: #00b87a;
+  --cc-mint-wash: #0e2a22;
+
+  --cc-duel: #ff4d6a;
+  --cc-duel-ledge: #c7334d;
+  --cc-coral-wash: #2b141a;
+
+  --cc-streak: #ff8a3d;
+  --cc-amber-wash: #2a1d13;
+
+  --cc-inspect: #f5c518;
+  --cc-inspect-wash: #26200d;
+
+  --cc-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --color-bg: var(--cc-bg);
+  --color-surface: var(--cc-surface);
+  --color-surface-raised: var(--cc-surface-raised);
+  --color-elevated: var(--cc-elevated);
+  --color-border: var(--cc-border);
+  --color-border-strong: var(--cc-border-strong);
+  --color-ink: var(--cc-text);
+  --color-ink-muted: var(--cc-text-muted);
+  --color-ink-tertiary: var(--cc-text-tertiary);
+  --color-mint: var(--cc-primary);
+  --color-mint-ledge: var(--cc-primary-ledge);
+  --color-mint-wash: var(--cc-mint-wash);
+  --color-coral: var(--cc-duel);
+  --color-coral-wash: var(--cc-coral-wash);
+  --color-streak: var(--cc-streak);
+  --color-amber-wash: var(--cc-amber-wash);
+  --color-inspect: var(--cc-inspect);
+  --font-sans: var(--font-nunito), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+html {
+  background-color: var(--cc-bg);
+  color: var(--cc-text);
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--cc-bg);
+  color: var(--cc-text);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /*
+   * Faithful CSS port of CornerCut's GlassPanel + _BeveledGlassBorderPainter
+   * (lib/core/widgets/glass_panel.dart):
+   * 1. Translucent top-left -> bottom-right smoked-obsidian tint
+   * 2. Soft 30px top internal frost reflection + diagonal gleam stripe
+   * 3. Gradient specular outer rim (masked border-box, bright top -> soft sides -> lit bottom)
+   * 4. Inner machined chamfer bevel hairline (inset 2px)
+   * 5. Center top-edge specular light-catch streak
+   * 6. Optional mint/accent bottom rim bloom (mintBottomRim / topBottomGlow)
+   */
+  .glass-panel {
+    --glass-fill: linear-gradient(
+      135deg,
+      rgba(48, 57, 61, 0.56) 0%,
+      rgba(27, 33, 36, 0.44) 48%,
+      rgba(18, 22, 25, 0.49) 100%
+    );
+    --glass-border-grad: linear-gradient(
+      180deg,
+      rgba(244, 241, 234, 0.62) 0%,
+      rgba(128, 146, 153, 0.27) 50%,
+      rgba(100, 116, 122, 0.36) 100%
+    );
+    --glass-inner-top: rgba(244, 241, 234, 0.11);
+    --glass-inner-mid: rgba(244, 241, 234, 0.02);
+    --glass-inner-bot: rgba(244, 241, 234, 0.06);
+    --glass-frost-top: rgba(244, 241, 234, 0.09);
+    --glass-gleam: rgba(244, 241, 234, 0.045);
+    --glass-rim-color: #00e5a0;
+    --glass-border-width: 1.15px;
+
+    position: relative;
+    border-radius: 18px;
+    background: var(--glass-fill);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  /* Layer 2: 30px top internal frost reflection + diagonal gleam stripe */
+  .glass-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: inherit;
+    background:
+      linear-gradient(
+        180deg,
+        var(--glass-frost-top) 0px,
+        rgba(244, 241, 234, 0) 30px
+      ),
+      linear-gradient(
+        138deg,
+        rgba(244, 241, 234, 0) 18%,
+        var(--glass-gleam) 42%,
+        rgba(244, 241, 234, 0) 66%
+      );
+  }
+
+  /* Layer 3: Gradient specular outer rim (masked to border stroke only) */
+  .glass-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    border-radius: inherit;
+    padding: var(--glass-border-width);
+    background: var(--glass-border-grad);
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Layer 4: Inner machined chamfer bevel hairline (thick-glass depth) */
+  .glass-inner-bevel {
+    position: absolute;
+    inset: 2px;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: inherit;
+    padding: 0.75px;
+    background: linear-gradient(
+      180deg,
+      var(--glass-inner-top) 0%,
+      var(--glass-inner-mid) 45%,
+      var(--glass-inner-bot) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Layer 5: Center top-edge specular light-catch streak */
+  .glass-top-streak {
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 1.5px;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: 9999px;
+    background: linear-gradient(
+      90deg,
+      rgba(244, 241, 234, 0) 0%,
+      rgba(244, 241, 234, 0.45) 50%,
+      rgba(244, 241, 234, 0) 100%
+    );
+  }
+
+  .glass-top-streak-bright {
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      rgba(200, 255, 238, 0) 0%,
+      rgba(200, 255, 238, 0.85) 50%,
+      rgba(200, 255, 238, 0) 100%
+    );
+  }
+
+  /* Layer 6: Optional mint/accent bottom rim bloom + crisp inner filament */
+  .glass-bottom-bloom {
+    position: absolute;
+    bottom: 0;
+    left: 14%;
+    right: 14%;
+    height: 2px;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: 9999px;
+    background: linear-gradient(
+      90deg,
+      transparent 6%,
+      color-mix(in srgb, var(--glass-rim-color) 65%, transparent) 50%,
+      transparent 94%
+    );
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--glass-rim-color) 46%, transparent);
+  }
+
+  .glass-bottom-bloom-strong {
+    height: 2.2px;
+    background: linear-gradient(
+      90deg,
+      transparent 4%,
+      rgba(158, 252, 224, 0.92) 50%,
+      transparent 96%
+    );
+    box-shadow: 0 0 14px 3px color-mix(in srgb, var(--glass-rim-color) 68%, transparent);
+  }
+
+  .glass-panel-mint {
+    --glass-fill: linear-gradient(
+      135deg,
+      rgba(19, 38, 32, 0.56) 0%,
+      rgba(13, 22, 20, 0.48) 48%,
+      rgba(10, 16, 15, 0.54) 100%
+    );
+    --glass-border-grad: linear-gradient(
+      180deg,
+      rgba(111, 226, 194, 0.75) 0%,
+      rgba(0, 229, 160, 0.45) 50%,
+      rgba(0, 184, 122, 0.36) 100%
+    );
+    --glass-inner-top: rgba(156, 253, 224, 0.17);
+    --glass-inner-mid: rgba(156, 253, 224, 0.02);
+    --glass-inner-bot: rgba(156, 253, 224, 0.09);
+    --glass-frost-top: rgba(244, 241, 234, 0.14);
+    --glass-gleam: rgba(244, 241, 234, 0.08);
+    --glass-rim-color: #00e5a0;
+    box-shadow: 0 0 16px rgba(0, 229, 160, 0.09), 0 8px 22px rgba(0, 0, 0, 0.28);
+  }
+
+  .glass-panel-mint-strong {
+    --glass-fill: linear-gradient(
+      135deg,
+      rgba(22, 51, 42, 0.64) 0%,
+      rgba(14, 27, 24, 0.55) 48%,
+      rgba(10, 18, 17, 0.61) 100%
+    );
+    --glass-border-grad: linear-gradient(
+      180deg,
+      rgba(141, 236, 210, 0.85) 0%,
+      rgba(0, 229, 160, 0.6) 50%,
+      rgba(54, 201, 162, 0.5) 100%
+    );
+    --glass-inner-top: rgba(156, 253, 224, 0.22);
+    --glass-inner-mid: rgba(156, 253, 224, 0.03);
+    --glass-inner-bot: rgba(156, 253, 224, 0.12);
+    --glass-frost-top: rgba(244, 241, 234, 0.14);
+    --glass-gleam: rgba(244, 241, 234, 0.085);
+    --glass-rim-color: #00e5a0;
+    --glass-border-width: 1.35px;
+    box-shadow:
+      0 0 28px rgba(0, 229, 160, 0.16),
+      0 8px 24px rgba(0, 229, 160, 0.08),
+      0 14px 36px rgba(0, 0, 0, 0.34);
+  }
+
+  .glass-panel-coral {
+    --glass-fill: linear-gradient(
+      135deg,
+      rgba(53, 25, 33, 0.55) 0%,
+      rgba(30, 15, 19, 0.48) 48%,
+      rgba(20, 10, 14, 0.54) 100%
+    );
+    --glass-border-grad: linear-gradient(
+      180deg,
+      rgba(255, 125, 147, 0.6) 0%,
+      rgba(255, 77, 106, 0.38) 50%,
+      rgba(255, 77, 106, 0.25) 100%
+    );
+    --glass-inner-top: rgba(255, 142, 162, 0.15);
+    --glass-inner-mid: rgba(255, 142, 162, 0.02);
+    --glass-inner-bot: rgba(255, 142, 162, 0.08);
+    --glass-frost-top: rgba(244, 241, 234, 0.09);
+    --glass-gleam: rgba(244, 241, 234, 0.045);
+    --glass-rim-color: #ff4d6a;
+    box-shadow: 0 0 14px rgba(255, 77, 106, 0.09), 0 8px 22px rgba(0, 0, 0, 0.28);
+  }
+
+  /* Matches GlassTone.amber in app (warm gold #F7CE4E / #F5C518 border) */
+  .glass-panel-amber {
+    --glass-fill: linear-gradient(
+      135deg,
+      rgba(48, 37, 17, 0.53) 0%,
+      rgba(28, 22, 11, 0.46) 48%,
+      rgba(19, 15, 10, 0.51) 100%
+    );
+    --glass-border-grad: linear-gradient(
+      180deg,
+      rgba(247, 206, 78, 0.65) 0%,
+      rgba(245, 197, 24, 0.4) 50%,
+      rgba(245, 197, 24, 0.24) 100%
+    );
+    --glass-inner-top: rgba(255, 223, 130, 0.17);
+    --glass-inner-mid: rgba(255, 223, 130, 0.02);
+    --glass-inner-bot: rgba(255, 223, 130, 0.09);
+    --glass-frost-top: rgba(244, 241, 234, 0.09);
+    --glass-gleam: rgba(244, 241, 234, 0.045);
+    --glass-rim-color: #f5c518;
+    box-shadow: 0 0 14px rgba(245, 197, 24, 0.08), 0 8px 22px rgba(0, 0, 0, 0.28);
+  }
+
+  .glass-mint-rim {
+    box-shadow:
+      0 8px 24px rgba(0, 229, 160, 0.15),
+      0 8px 20px rgba(0, 0, 0, 0.28);
+  }
+
+  /* Matches AppNavDock sigma: 22 pill frost */
+  .glass-blur {
+    backdrop-filter: blur(22px) saturate(135%);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
+  }
+
+  .glass-blur-soft {
+    backdrop-filter: blur(14px) saturate(125%);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+  }
+}
+
+/* Primary emerald glass action button with crisp ledge press feel */
+.btn-mint-primary {
+  background: linear-gradient(180deg, #18f0ae 0%, #00d494 100%);
+  color: #0b0c0f;
+  border: 1px solid rgba(182, 255, 232, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.5),
+    0 3px 0 #008c60,
+    0 14px 34px rgba(0, 229, 160, 0.24);
+  transition: transform 160ms var(--cc-ease-out), box-shadow 160ms var(--cc-ease-out), filter 160ms var(--cc-ease-out);
+}
+
+.btn-mint-primary:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.6),
+    0 3px 0 #008c60,
+    0 18px 40px rgba(0, 229, 160, 0.34);
+}
+
+.btn-mint-primary:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.35),
+    0 1px 0 #008c60,
+    0 8px 20px rgba(0, 229, 160, 0.2);
+}
+
+.btn-glass-secondary {
+  position: relative;
+  border: 1px solid rgba(244, 241, 234, 0.2);
+  background: linear-gradient(
+    135deg,
+    rgba(48, 57, 61, 0.62) 0%,
+    rgba(27, 33, 36, 0.52) 55%,
+    rgba(18, 22, 25, 0.58) 100%
+  );
+  color: var(--cc-text);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  transition: border-color 160ms var(--cc-ease-out), background 160ms var(--cc-ease-out), transform 160ms var(--cc-ease-out);
+}
+
+.btn-glass-secondary:hover {
+  border-color: rgba(111, 226, 194, 0.48);
+  background: linear-gradient(
+    135deg,
+    rgba(30, 56, 48, 0.68) 0%,
+    rgba(24, 34, 34, 0.6) 55%,
+    rgba(16, 22, 22, 0.66) 100%
+  );
+}
+
+.btn-glass-secondary:active {
+  transform: translateY(1px);
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-mint-primary,
+  .btn-glass-secondary {
+    transition: none;
+  }
+}
+
+.policy-prose h2 {
+  scroll-margin-top: 96px;
+}
