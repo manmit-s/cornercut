@@ -4,6 +4,7 @@ import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
+import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
@@ -211,20 +212,33 @@ class BestsScreen extends ConsumerWidget {
           ],
         ),
         body: SafeArea(
+          bottom: !embedded,
           child: data.totalSolves == 0
-              ? _EmptyBestsView(
-                  reduceMotion: reduceMotion,
-                  onStartSolving: () {
-                    Navigator.of(context)
-                        .push(buildAppRoute(const TimerScreen()));
-                  },
+              ? Padding(
+                  padding: EdgeInsets.only(
+                    bottom: embedded
+                        ? MediaQuery.viewPaddingOf(context).bottom +
+                            BottomDockScope.insetOf(context)
+                        : 0.0,
+                  ),
+                  child: _EmptyBestsView(
+                    reduceMotion: reduceMotion,
+                    onStartSolving: () {
+                      Navigator.of(context)
+                          .push(buildAppRoute(const TimerScreen()));
+                    },
+                  ),
                 )
               : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     AppTheme.screenPadding,
                     AppTheme.space8,
                     AppTheme.screenPadding,
-                    AppTheme.space32,
+                    AppTheme.space32 +
+                        (embedded
+                            ? MediaQuery.viewPaddingOf(context).bottom +
+                                BottomDockScope.insetOf(context)
+                            : 0.0),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -25,11 +25,19 @@ import 'package:material_ui/material_ui.dart';
 /// Daily Focus glass card, dominant Start solving hero tile, and
 /// Quick Access bento.
 class HomeScreen extends ConsumerStatefulWidget {
-  /// False while this tab is hidden inside an `IndexedStack`, preventing the
-  /// streak splash from firing behind another tab.
+  /// False while this tab is hidden inside the shell, preventing the streak
+  /// splash from firing behind another tab.
   final bool isActive;
 
-  const HomeScreen({super.key, this.isActive = true});
+  /// When true, scroll content flows behind the floating dock while reserving
+  /// bottom scroll padding so the last card rests cleanly above it.
+  final bool embedded;
+
+  const HomeScreen({
+    super.key,
+    this.isActive = true,
+    this.embedded = false,
+  });
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -212,16 +220,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             bottomCoralMist: true,
             ambientPulse: true,
             child: SafeArea(
+              bottom: !widget.embedded,
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  final extraBottom = widget.embedded
+                      ? MediaQuery.viewPaddingOf(context).bottom +
+                          BottomDockScope.insetOf(context)
+                      : 0.0;
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.screenPadding,
-                      vertical: AppTheme.space16,
+                    padding: EdgeInsets.fromLTRB(
+                      AppTheme.screenPadding,
+                      AppTheme.space16,
+                      AppTheme.screenPadding,
+                      AppTheme.space16 + extraBottom,
                     ),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight - AppTheme.space32,
+                        minHeight: math.max(
+                          0.0,
+                          constraints.maxHeight -
+                              AppTheme.space32 -
+                              extraBottom,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -178,7 +178,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
 
       expect(find.byType(HistoryScreen), findsOneWidget);
       expect(find.bySemanticsLabel('Back'), findsNothing);
@@ -201,7 +201,7 @@ void main() {
       // Switch to Bests tab -> no Back button, Bests active, History paused.
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
       expect(find.byType(BestsScreen), findsOneWidget);
       expect(find.bySemanticsLabel('Back'), findsNothing);
       expect(find.text('BEST SINGLE'), findsOneWidget);
@@ -219,6 +219,7 @@ void main() {
       // Switch back to History -> search query preserved.
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller?.text, 'PLL');
     } finally {
@@ -271,12 +272,12 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
       expect(find.text('9.45'), findsWidgets);
 
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
       expect(find.text('9.45'), findsWidgets);
     } finally {
       await _unmount(tester);
@@ -307,7 +308,7 @@ void main() {
       await _pumpShell(tester, db: db, now: fixedNow);
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
 
       expect(find.text('13.33'), findsWidgets);
       expect(find.text('4.22'), findsNothing);
@@ -321,7 +322,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
       expect(find.text('4.22'), findsWidgets);
     } finally {
       await _unmount(tester);
@@ -347,7 +348,7 @@ void main() {
       // 2. Embedded History empty state
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
       await tester.tap(find.text('Start solving'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
@@ -359,7 +360,7 @@ void main() {
       // 3. Embedded Bests empty state
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
       await tester.tap(find.text('Start solving'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
@@ -387,7 +388,7 @@ void main() {
       await _pumpShell(tester, db: db, now: fixedNow);
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
 
       // Enter selection mode by long-pressing the solve grid tile (not summary strip).
       await tester.longPress(find.text('11.10').last);
@@ -409,10 +410,10 @@ void main() {
       expect(find.text('1 selected'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 320));
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 320));
       expect(find.text('1 selected'), findsNothing);
 
       // Re-enter selection, switch to Home -> selection exits, PopScope allows exit.
@@ -422,7 +423,7 @@ void main() {
       expect(find.text('1 selected'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Home'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 320));
 
       final popScope = tester.widget<PopScope<Object?>>(
         find.byKey(const ValueKey('app_shell_pop_scope')),
@@ -432,12 +433,14 @@ void main() {
       // On Bests, Back returns to Home.
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
       final popScopeOnBests = tester.widget<PopScope<Object?>>(
         find.byKey(const ValueKey('app_shell_pop_scope')),
       );
       expect(popScopeOnBests.canPop, isFalse);
       await tester.binding.handlePopRoute();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
       final homeTicker = tester.widget<TickerMode>(
         find
             .ancestor(
@@ -459,7 +462,7 @@ void main() {
       await _pumpShell(tester, db: db, now: fixedNow);
       await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 320));
 
       // Save a solve while Home tab is hidden behind History.
       await repo.saveSolve(
@@ -479,6 +482,7 @@ void main() {
       // Switch to Home tab -> splash plays and persists.
       await tester.tap(find.bySemanticsLabel('Home'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(StreakSplashOverlay), findsOneWidget);
@@ -534,6 +538,72 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       expect(tester.takeException(), isNull);
+    } finally {
+      await _unmount(tester);
+    }
+  });
+
+  testWidgets('swiping navigates Home <-> History <-> Bests and hides feathered dock blur on Profile/Timer', (
+    tester,
+  ) async {
+    try {
+      await _pumpShell(tester, db: db, now: fixedNow);
+      expect(
+        find.byKey(const ValueKey('dock_feathered_backdrop')),
+        findsOneWidget,
+      );
+
+      // Swipe left: Home -> History
+      await tester.fling(
+        find.byKey(const ValueKey('app_shell_page_view')),
+        const Offset(-360, 0),
+        1200,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(HistoryScreen), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('dock_feathered_backdrop')),
+        findsOneWidget,
+      );
+
+      // Swipe left: History -> Bests
+      await tester.fling(
+        find.byKey(const ValueKey('app_shell_page_view')),
+        const Offset(-360, 0),
+        1200,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(BestsScreen), findsOneWidget);
+
+      // Swipe right: Bests -> History -> Home
+      await tester.fling(
+        find.byKey(const ValueKey('app_shell_page_view')),
+        const Offset(360, 0),
+        1200,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.fling(
+        find.byKey(const ValueKey('app_shell_page_view')),
+        const Offset(360, 0),
+        1200,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Pushed Profile hides both dock and feathered backdrop.
+      await tester.tap(find.bySemanticsLabel('Profile'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.byType(AppNavDock), findsNothing);
+      expect(
+        find.byKey(const ValueKey('dock_feathered_backdrop')),
+        findsNothing,
+      );
     } finally {
       await _unmount(tester);
     }

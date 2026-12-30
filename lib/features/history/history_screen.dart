@@ -378,17 +378,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             child: FadeTransition(opacity: anim, child: child),
           ),
           child: _selectionMode
-              ? SafeArea(
+              ? Padding(
                   key: const ValueKey('history_selection_bar'),
-                  child: GlassPanel(
-                    borderRadius: 0,
-                    blur: true,
-                    diagonalSheen: false,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.screenPadding,
-                      vertical: AppTheme.space12,
-                    ),
-                    child: Row(
+                  padding: EdgeInsets.fromLTRB(
+                    widget.embedded ? AppTheme.screenPadding : 0.0,
+                    0.0,
+                    widget.embedded ? AppTheme.screenPadding : 0.0,
+                    widget.embedded
+                        ? MediaQuery.viewPaddingOf(context).bottom +
+                            BottomDockScope.insetOf(context) +
+                            AppTheme.space4
+                        : 0.0,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    bottom: !widget.embedded,
+                    child: GlassPanel(
+                      borderRadius: widget.embedded ? 18 : 0,
+                      blur: true,
+                      diagonalSheen: false,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.screenPadding,
+                        vertical: AppTheme.space12,
+                      ),
+                      child: Row(
                       children: [
                         Expanded(
                           child: Text(
@@ -425,6 +438,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                       ],
                     ),
+                    ),
                   ),
                 )
               : const SizedBox.shrink(
@@ -453,14 +467,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     }
                   : null,
           child: SafeArea(
-        child: data.totalSolves == 0
-            ? _EmptyHistoryView(
-                reduceMotion: reduceMotion,
-                onStartSolving: () {
-                  Navigator.of(context).push(buildAppRoute(const TimerScreen()));
-                },
-              )
-            : CustomScrollView(
+            bottom: !widget.embedded,
+            child: data.totalSolves == 0
+                ? Padding(
+                    padding: EdgeInsets.only(
+                      bottom: widget.embedded
+                          ? MediaQuery.viewPaddingOf(context).bottom +
+                              BottomDockScope.insetOf(context)
+                          : 0.0,
+                    ),
+                    child: _EmptyHistoryView(
+                      reduceMotion: reduceMotion,
+                      onStartSolving: () {
+                        Navigator.of(context)
+                            .push(buildAppRoute(const TimerScreen()));
+                      },
+                    ),
+                  )
+                : CustomScrollView(
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
@@ -687,8 +711,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ),
                     ],
 
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppTheme.space24),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: AppTheme.space24 +
+                          (widget.embedded
+                              ? MediaQuery.viewPaddingOf(context).bottom +
+                                  BottomDockScope.insetOf(context)
+                              : 0.0),
+                    ),
                   ),
                 ],
               ),

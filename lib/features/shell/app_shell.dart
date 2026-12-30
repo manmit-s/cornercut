@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
@@ -28,15 +30,16 @@ class NavDockItem {
   });
 }
 
-/// Root navigation shell with a frosted glass bottom dock (`Home | History | Bests`).
+/// Root navigation shell with a floating frosted glass dock (`Home | History | Bests`).
 ///
-/// - Each tab stays mounted in an `IndexedStack` with per-tab `TickerMode` so
-///   scroll position, filters, and search queries persist while hidden
-///   animations pause.
-/// - `History` and `Bests` omit Back buttons when embedded; `History` pushed
-///   from `TimerScreen` keeps its Back button, swipe-back, and has no dock.
+/// - Tabs live in a swipeable [PageView] backed by keep-alive wrappers and
+///   per-tab [TickerMode] so scroll position, filters, and search queries
+///   persist while hidden animations pause.
+/// - Content flows underneath the dock behind a feathered progressive blur
+///   mask; `ProfileScreen` and `TimerScreen` are pushed above the shell with
+///   no dock and no blur mask.
 class AppShell extends StatefulWidget {
-  /// Vertical clearance reserved for the dock above the bottom system inset.
+  /// Vertical clearance reserved for the floating dock above the bottom system inset.
   static const double dockToastInset = 76.0;
 
   const AppShell({super.key});
@@ -66,16 +69,25 @@ class _AppShellState extends State<AppShell> {
 
   final HistorySelectionController _historySelectionController =
       HistorySelectionController();
+  late final PageController _pageController;
 
   AppTab _activeTab = AppTab.home;
 
   @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _activeTab.index);
+  }
+
+  @override
   void dispose() {
+    _pageController.dispose();
     _historySelectionController.dispose();
     super.dispose();
   }
 
-  void _selectTab(AppTab next) {
+  void _onPageChanged(int index) {
+    final next = AppTab.values[index];
     if (_activeTab == next) {
       return;
     }
@@ -84,6 +96,26 @@ class _AppShellState extends State<AppShell> {
       _historySelectionController.exit();
     }
     setState(() => _activeTab = next);
+  }
+
+  void _selectTab(AppTab next) {
+    if (_activeTab == next) {
+      return;
+    }
+    if (_activeTab == AppTab.history) {
+      _historySelectionController.exit();
+    }
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    setState(() => _activeTab = next);
+    if (reduceMotion) {
+      _pageController.jumpToPage(next.index);
+    } else {
+      _pageController.animateToPage(
+        next.index,
+        duration: const Duration(milliseconds: 240),
+        curve: AppTheme.motionEaseOut,
+      );
+    }
   }
 
   void _handlePopInvoked(bool didPop, Object? _) {
@@ -95,13 +127,14 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     if (_activeTab != AppTab.home) {
-      _historySelectionController.exit();
-      setState(() => _activeTab = AppTab.home);
+      _selectTab(AppTab.home);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return PopScope<Object?>(
       key: const ValueKey('app_shell_pop_scope'),
       canPop: _activeTab == AppTab.home,
@@ -110,32 +143,159 @@ class _AppShellState extends State<AppShell> {
         bottomInset: AppShell.dockToastInset,
         child: Scaffold(
           backgroundColor: AppTheme.bg,
-          extendBody: true,
-          body: IndexedStack(
-            index: _activeTab.index,
+          body: Stack(
+            fit: StackFit.expand,
             children: [
-              TickerMode(
-                enabled: _activeTab == AppTab.home,
-                child: HomeScreen(isActive: _activeTab == AppTab.home),
+              ListenableBuilder(
+                listenable: _historySelectionController,
+                builder: (context, _) {
+                  final blockSwipe = _activeTab == AppTab.history &&
+                      _historySelectionController.isActive;
+                  return PageView(
+                    key: const ValueKey('app_shell_page_view'),
+                    controller: _pageController,
+                    allowImplicitScrolling: true,
+                    onPageChanged: _onPageChanged,
+                    physics: blockSwipe
+                        ? const NeverScrollableScrollPhysics()
+                        : const PageScrollPhysics(),
+                    children: [
+                      _KeepAliveTab(
+                        child: TickerMode(
+                          enabled: _activeTab == AppTab.home,
+                          child: HomeScreen(
+                            isActive: _activeTab == AppTab.home,
+                            embedded: true,
+                          ),
+                        ),
+                      ),
+                      _KeepAliveTab(
+                        child: TickerMode(
+                          enabled: _activeTab == AppTab.history,
+                          child: HistoryScreen(
+                            embedded: true,
+                            selectionController: _historySelectionController,
+                          ),
+                        ),
+                      ),
+                      _KeepAliveTab(
+                        child: TickerMode(
+                          enabled: _activeTab == AppTab.bests,
+                          child: const BestsScreen(embedded: true),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
-              TickerMode(
-                enabled: _activeTab == AppTab.history,
-                child: HistoryScreen(
-                  embedded: true,
-                  selectionController: _historySelectionController,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _FeatheredDockBackdrop(
+                  bottomInset: bottomViewPadding,
+                  reduceMotion: reduceMotion,
                 ),
               ),
-              TickerMode(
-                enabled: _activeTab == AppTab.bests,
-                child: const BestsScreen(embedded: true),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AppNavDock(
+                  items: _dockItems,
+                  activeTab: _activeTab,
+                  onTabSelected: _selectTab,
+                ),
               ),
             ],
           ),
-          bottomNavigationBar: AppNavDock(
-            items: _dockItems,
-            activeTab: _activeTab,
-            onTabSelected: _selectTab,
-          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAliveTab({required this.child});
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// Progressive feathered backdrop blur + dark fade mask underneath the
+/// floating dock so scrolling content diffuses smoothly behind it.
+class _FeatheredDockBackdrop extends StatelessWidget {
+  final double bottomInset;
+  final bool reduceMotion;
+
+  const _FeatheredDockBackdrop({
+    required this.bottomInset,
+    required this.reduceMotion,
+  });
+
+  Widget _blurBand({
+    required double height,
+    required double sigma,
+  }) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: height,
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: const ColoredBox(color: Colors.transparent),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totalHeight = bottomInset + 118.0;
+    return IgnorePointer(
+      child: SizedBox(
+        key: const ValueKey('dock_feathered_backdrop'),
+        height: totalHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (!reduceMotion) ...[
+              _blurBand(height: bottomInset + 102.0, sigma: 2.5),
+              _blurBand(height: bottomInset + 82.0, sigma: 6.5),
+              _blurBand(height: bottomInset + 60.0, sigma: 12.0),
+            ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.34, 0.68, 1.0],
+                  colors: [
+                    AppTheme.bg.withValues(alpha: 0.0),
+                    AppTheme.bg.withValues(alpha: 0.22),
+                    AppTheme.bg.withValues(alpha: 0.56),
+                    AppTheme.bg.withValues(alpha: 0.80),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
