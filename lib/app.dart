@@ -1,6 +1,6 @@
 import 'package:cornercut/core/theme/app_theme.dart';
-import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/launch/launch_splash_overlay.dart';
+import 'package:cornercut/features/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Builds a 150 ms fade page route that respects the system's reduced-motion setting.
@@ -35,7 +35,7 @@ class CornerCutApp extends StatelessWidget {
       theme: AppTheme.darkTheme,
       home: LaunchSplashGate(
         enabled: showLaunchSplash,
-        child: const HomeScreen(),
+        child: const AppShell(),
       ),
     );
   }

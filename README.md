@@ -69,13 +69,19 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - **Living Home motion:** 3D self-solving cube and periodic metallic sheen sweep on the `Start solving` hero card, animated amber streak flame, and a once-per-day full-screen **Streak Ignition** splash (deferred until Home is visible and persisted in Drift).
 - **Subtle UI polish:** Liquid electric-mint `DAILY FOCUS` tube with a one-shot 100% goal rim glow sweep, staggered Profile entrance, Bests gleam accents, smooth History state transitions, and full reduced-motion support (`MediaQuery.disableAnimationsOf`).
 
+### Navigation Shell & Bottom Dock
+- Persistent frosted glass bottom dock: **`Home` | `History` | `Bests`**, backed by a declarative item list so future destinations can be added cleanly.
+- All three tabs stay mounted in an `IndexedStack` with per-tab `TickerMode` so scroll position, filters, and search queries persist while hidden animations pause.
+- Embedded `History` and `Bests` tabs omit Back buttons; `TimerScreen` opens full-screen above the dock from Home's `Start solving` card (and `History` pushed from `Timer` keeps its Back button, swipe-back, and has no dock).
+- Root-overlay `CornerCutToast` automatically clears the dock via `BottomDockScope`.
+
 ### Home Launchpad
-- Editorial greeting header (`GOOD MORNING` / `GOOD AFTERNOON` / `GOOD EVENING`), display name, configurable **`Ready to chase <event>`** PB prompt (`focus_event`), glowing mint-ringed avatar, and animated amber **unified streak** pill (any puzzle solve counts toward keeping your streak alive).
+- Editorial greeting header (`GOOD MORNING` / `GOOD AFTERNOON` / `GOOD EVENING`), display name, configurable **`Ready to chase <event>`** PB prompt (`focus_event`), glowing mint-ringed avatar (`Profile`), and animated amber **unified streak** pill (tappable to replay the streak splash).
 - **`DAILY FOCUS` card:** Living, liquid electric-mint wave progress tube (`today / 25`) with drifting micro-bubbles, sweeping shimmer sheen, and calibrated ticks.
-- Dominant emerald glass **`Start solving`** hero card and Quick Access bento (`History`, `Bests`, and coral `Duels · SOON` teaser).
+- Dominant emerald glass **`Start solving`** hero card and coral **`Duels · SOON`** Arena teaser.
 
 ### Dedicated History Explorer
-- Clean header with circular frosted back button, compact **puzzle selector pill**, and Start Timer action.
+- Clean header with compact **puzzle selector pill** and Start Timer action (no Back button as a dock tab; keeps the frosted Back button and swipe-back when pushed from `Timer`).
 - Frosted telemetry strip (`AO5`, `AO12`, `BEST`, `MEAN`, `SOLVES`) and a glowing **`TREND · LAST 30`** sparkline with layered PB markers.
 - Search by comment or scramble, semantic filter chips (`All`, `PB`, `+2`, `DNF`, `Notes`), and a **`< X` / `> X`** time-cutoff filter dialog with input validation and quick presets.
 - **Multi-select & bulk delete:** Long-press any solve to select multiple solves and delete them at once with Undo.
@@ -154,6 +160,7 @@ cornercut/
 │   │   └── repositories/             # SolveRepository (atomic import/batch ops), ProfileRepository, SettingsRepository
 │   └── features/
 │       ├── launch/                   # 3s "You Are" + R U R' U' cold-launch splash overlay
+│       ├── shell/                    # AppShell (Home | History | Bests glass dock)
 │       ├── home/                     # Editorial launchpad, liquid Daily Focus tube, 3D cube, streak splash
 │       ├── timer/                    # State machine, per-event TNoodle queues, 2D net & SVG diagrams, PB overlays
 │       ├── history/                  # Sparkline, search, filters, multi-select, glass empty state, swipe-back

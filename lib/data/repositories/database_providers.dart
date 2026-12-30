@@ -1,4 +1,5 @@
 import 'package:cornercut/core/models/wca_event.dart';
+import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/profile.dart';
@@ -47,6 +48,16 @@ final focusEventProvider = Provider<WcaEvent>((ref) {
 final activeSolvesStreamProvider = StreamProvider<List<Solve>>((ref) {
   final event = ref.watch(activeEventProvider);
   return ref.watch(solveRepositoryProvider).watchActiveSolves(event: event.id);
+});
+
+/// Cached [StatsSummary] for [activeSolvesStreamProvider], recomputed only when
+/// the active solve list updates (not on every timer tick or widget rebuild).
+final activeStatsSummaryProvider = Provider<StatsSummary>((ref) {
+  final solvesNewestFirst =
+      ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+  return StatsCalculator.computeSummary(
+    solvesNewestFirst.reversed.map((s) => s.toStatSolve()).toList(),
+  );
 });
 
 /// Active (non-deleted) solves across **all** events (used for Home Daily Focus & Streak).

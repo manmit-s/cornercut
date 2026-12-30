@@ -5,9 +5,9 @@ import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/data/repositories/solve_repository.dart';
 import 'package:cornercut/features/bests/bests_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
-import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/profile/widgets/solve_detail_sheet.dart';
+import 'package:cornercut/features/shell/app_shell.dart';
 import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:drift/native.dart';
@@ -108,7 +108,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('Home Bests card navigates to BestsScreen instead of ProfileScreen', (
+  testWidgets('Bests dock tab shows BestsScreen instead of ProfileScreen', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -120,18 +120,16 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
-          home: const HomeScreen(),
+          home: const AppShell(),
         ),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    await tester.ensureVisible(find.text('Bests'));
+    await tester.tap(find.bySemanticsLabel('Bests'));
     await tester.pump();
-    await tester.tap(find.text('Bests'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(BestsScreen), findsOneWidget);
     expect(find.byType(ProfileScreen), findsNothing);

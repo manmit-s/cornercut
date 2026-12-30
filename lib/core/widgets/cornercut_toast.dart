@@ -12,6 +12,31 @@ enum CornerCutToastTone {
   danger,
 }
 
+/// Provides the vertical height reserved by a persistent bottom navigation dock
+/// so root-overlay [CornerCutToast] notifications float cleanly above it.
+///
+/// Routes pushed above the shell (e.g. `TimerScreen`, `ProfileScreen`) sit
+/// outside this scope and automatically return to the default bottom margin.
+class BottomDockScope extends InheritedWidget {
+  final double bottomInset;
+
+  const BottomDockScope({
+    super.key,
+    required this.bottomInset,
+    required super.child,
+  });
+
+  static double insetOf(BuildContext context) {
+    final scope =
+        context.getInheritedWidgetOfExactType<BottomDockScope>();
+    return scope?.bottomInset ?? 0.0;
+  }
+
+  @override
+  bool updateShouldNotify(covariant BottomDockScope oldWidget) =>
+      oldWidget.bottomInset != bottomInset;
+}
+
 /// Manages a single animated floating toast rendered on the root [Overlay].
 ///
 /// Guarantees deterministic auto-dismiss (default `2.8 s`) even when an action
@@ -41,6 +66,7 @@ class CornerCutToast {
 
     dismissImmediately();
 
+    final extraBottomInset = BottomDockScope.insetOf(context);
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => _CornerCutToastWidget(
@@ -50,6 +76,7 @@ class CornerCutToast {
         actionLabel: actionLabel,
         onAction: onAction,
         duration: duration,
+        extraBottomInset: extraBottomInset,
         onMounted: (state) {
           if (_activeEntry == entry) {
             _activeState = state;
@@ -94,6 +121,7 @@ class _CornerCutToastWidget extends StatefulWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final Duration duration;
+  final double extraBottomInset;
   final ValueChanged<_CornerCutToastWidgetState> onMounted;
   final VoidCallback onRemoved;
 
@@ -104,6 +132,7 @@ class _CornerCutToastWidget extends StatefulWidget {
     required this.actionLabel,
     required this.onAction,
     required this.duration,
+    required this.extraBottomInset,
     required this.onMounted,
     required this.onRemoved,
   });
@@ -321,7 +350,7 @@ class _CornerCutToastWidgetState extends State<_CornerCutToastWidget>
     return Positioned(
       left: AppTheme.screenPadding,
       right: AppTheme.screenPadding,
-      bottom: bottomInset + AppTheme.space24,
+      bottom: bottomInset + widget.extraBottomInset + AppTheme.space24,
       child: Center(
         child: reduceMotion
             ? toastCard

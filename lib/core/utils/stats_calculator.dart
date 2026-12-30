@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'time_formatter.dart';
 
@@ -303,12 +304,13 @@ class StatsCalculator {
 
   /// Computes best single, mean, current Ao5/Ao12, and best Ao5/Ao12 from [solvesChronological].
   static StatsSummary computeSummary(List<StatSolve> solvesChronological) {
-    final bestSingle = _computeBestSingle(solvesChronological);
-    final mean = computeSessionMean(solvesChronological);
+    final csValues = _toCentisecondsArray(solvesChronological);
+    final bestSingle = _computeBestSingleFromCs(csValues);
+    final mean = _computeMeanFromCs(csValues);
     final currentAo5 = computeAverage(solvesChronological, size: 5);
     final currentAo12 = computeAverage(solvesChronological, size: 12);
-    final bestAo5 = _computeBestAverage(solvesChronological, size: 5);
-    final bestAo12 = _computeBestAverage(solvesChronological, size: 12);
+    final bestAo5 = _computeBestAverageFromCs(csValues, size: 5);
+    final bestAo12 = _computeBestAverageFromCs(csValues, size: 12);
 
     return StatsSummary(
       bestSingle: bestSingle,
@@ -318,6 +320,67 @@ class StatsCalculator {
       bestAo5: bestAo5,
       bestAo12: bestAo12,
     );
+  }
+
+  /// Packs effective centiseconds into a flat [Int32List] (`-1` marks DNF) so
+  /// sliding-window loops run with zero per-window heap allocations.
+  static Int32List _toCentisecondsArray(List<StatSolve> solves) {
+    final values = Int32List(solves.length);
+    for (int i = 0; i < solves.length; i++) {
+      final s = solves[i];
+      values[i] = effectiveCentiseconds(s.rawMs, s.penalty) ?? -1;
+    }
+    return values;
+  }
+
+  static Int32List _bestsToCentisecondsArray(List<BestsSolveInput> solves) {
+    final values = Int32List(solves.length);
+    for (int i = 0; i < solves.length; i++) {
+      final s = solves[i];
+      values[i] = effectiveCentiseconds(s.rawMs, s.penalty) ?? -1;
+    }
+    return values;
+  }
+
+  static FormattedStat _computeBestSingleFromCs(Int32List csValues) {
+    if (csValues.isEmpty) {
+      return const FormattedStat.missing();
+    }
+    int minCs = -1;
+    for (int i = 0; i < csValues.length; i++) {
+      final cs = csValues[i];
+      if (cs < 0) {
+        continue;
+      }
+      if (minCs < 0 || cs < minCs) {
+        minCs = cs;
+      }
+    }
+    if (minCs < 0) {
+      return const FormattedStat.dnf();
+    }
+    return FormattedStat.value(minCs);
+  }
+
+  static FormattedStat _computeMeanFromCs(Int32List csValues) {
+    if (csValues.isEmpty) {
+      return const FormattedStat.missing();
+    }
+    int sum = 0;
+    int count = 0;
+    for (int i = 0; i < csValues.length; i++) {
+      final cs = csValues[i];
+      if (cs < 0) {
+        continue;
+      }
+      sum += cs;
+      count++;
+    }
+    if (count == 0) {
+      return const FormattedStat.dnf();
+    }
+    final roundedCs = (sum + count ~/ 2) ~/ count;
+    return FormattedStat.value(roundedCs);
   }
 
   /// Computes the arithmetic mean over all non-DNF solves in integer centiseconds
@@ -429,23 +492,23 @@ class StatsCalculator {
   }
 
   static BestRecord _computeBestMeanRecord(
-    List<BestsSolveInput> solves, {
+    List<BestsSolveInput> solves,
+    Int32List csValues, {
     required int size,
   }) {
     if (solves.length < size) {
       return const BestRecord.missing();
     }
-    int? minMean;
-    List<BestWindowItem> bestWindow = const [];
-    DateTime? achievedAt;
+    int minMean = -1;
+    int bestStart = -1;
 
-    for (int i = 0; i <= solves.length - size; i++) {
-      final window = solves.sublist(i, i + size);
+    for (int i = 0; i <= csValues.length - size; i++) {
       int sum = 0;
       bool hasDnf = false;
-      for (final s in window) {
-        final cs = effectiveCentiseconds(s.rawMs, s.penalty);
-        if (cs == null) {
+      final end = i + size;
+      for (int j = i; j < end; j++) {
+        final cs = csValues[j];
+        if (cs < 0) {
           hasDnf = true;
           break;
         }
@@ -455,72 +518,68 @@ class StatsCalculator {
         continue;
       }
       final rounded = (sum + size ~/ 2) ~/ size;
-      if (minMean == null || rounded < minMean) {
+      if (minMean < 0 || rounded < minMean) {
         minMean = rounded;
-        achievedAt = window.last.createdAt;
-        bestWindow = window
-            .map(
-              (s) => BestWindowItem(
-                solveId: s.id,
-                display: formatSingle(s.rawMs, s.penalty),
-                isDropped: false,
-              ),
-            )
-            .toList();
+        bestStart = i;
       }
     }
 
-    if (minMean == null) {
+    if (minMean < 0 || bestStart < 0) {
       return const BestRecord(stat: FormattedStat.dnf());
     }
+    final bestWindow = List<BestWindowItem>.generate(size, (j) {
+      final s = solves[bestStart + j];
+      return BestWindowItem(
+        solveId: s.id,
+        display: formatSingle(s.rawMs, s.penalty),
+        isDropped: false,
+      );
+    });
     return BestRecord(
       stat: FormattedStat.value(minMean),
-      achievedAt: achievedAt,
+      achievedAt: solves[bestStart + size - 1].createdAt,
       window: bestWindow,
     );
   }
 
   static BestRecord _computeBestAverageRecord(
-    List<BestsSolveInput> solves, {
+    List<BestsSolveInput> solves,
+    Int32List csValues, {
     required int size,
   }) {
     if (solves.length < size) {
       return const BestRecord.missing();
     }
-    int? minAvg;
-    List<BestWindowItem> bestWindow = const [];
-    DateTime? achievedAt;
+    int minAvg = -1;
+    int bestStart = -1;
+    int bestDropLow = -1;
+    int bestDropHigh = -1;
 
-    for (int i = 0; i <= solves.length - size; i++) {
-      final window = solves.sublist(i, i + size);
-      final values = List<int?>.generate(
-        size,
-        (j) => effectiveCentiseconds(window[j].rawMs, window[j].penalty),
-      );
-      final (bestIndex, worstIndex) = _dropIndices(values);
-      final stat = _computeWindowStatFromValues(values, bestIndex, worstIndex);
-      if (!stat.isDnf && stat.centiseconds != null) {
-        if (minAvg == null || stat.centiseconds! < minAvg) {
-          minAvg = stat.centiseconds;
-          achievedAt = window.last.createdAt;
-          bestWindow = List<BestWindowItem>.generate(size, (j) {
-            final s = window[j];
-            return BestWindowItem(
-              solveId: s.id,
-              display: formatSingle(s.rawMs, s.penalty),
-              isDropped: j == bestIndex || j == worstIndex,
-            );
-          });
-        }
+    for (int i = 0; i <= csValues.length - size; i++) {
+      final (bestOffset, worstOffset, avgCs) =
+          _evalTrimmedWindow(csValues, i, size);
+      if (avgCs >= 0 && (minAvg < 0 || avgCs < minAvg)) {
+        minAvg = avgCs;
+        bestStart = i;
+        bestDropLow = bestOffset;
+        bestDropHigh = worstOffset;
       }
     }
 
-    if (minAvg == null) {
+    if (minAvg < 0 || bestStart < 0) {
       return const BestRecord(stat: FormattedStat.dnf());
     }
+    final bestWindow = List<BestWindowItem>.generate(size, (j) {
+      final s = solves[bestStart + j];
+      return BestWindowItem(
+        solveId: s.id,
+        display: formatSingle(s.rawMs, s.penalty),
+        isDropped: j == bestDropLow || j == bestDropHigh,
+      );
+    });
     return BestRecord(
       stat: FormattedStat.value(minAvg),
-      achievedAt: achievedAt,
+      achievedAt: solves[bestStart + size - 1].createdAt,
       window: bestWindow,
     );
   }
@@ -530,12 +589,18 @@ class StatsCalculator {
   static BestsReport computeBestsReport(
     List<BestsSolveInput> solvesChronological,
   ) {
+    final csValues = _bestsToCentisecondsArray(solvesChronological);
     final bestSingle = _computeBestSingleRecord(solvesChronological);
-    final bestMo3 = _computeBestMeanRecord(solvesChronological, size: 3);
-    final bestAo5 = _computeBestAverageRecord(solvesChronological, size: 5);
-    final bestAo12 = _computeBestAverageRecord(solvesChronological, size: 12);
-    final bestAo50 = _computeBestAverageRecord(solvesChronological, size: 50);
-    final bestAo100 = _computeBestAverageRecord(solvesChronological, size: 100);
+    final bestMo3 =
+        _computeBestMeanRecord(solvesChronological, csValues, size: 3);
+    final bestAo5 =
+        _computeBestAverageRecord(solvesChronological, csValues, size: 5);
+    final bestAo12 =
+        _computeBestAverageRecord(solvesChronological, csValues, size: 12);
+    final bestAo50 =
+        _computeBestAverageRecord(solvesChronological, csValues, size: 50);
+    final bestAo100 =
+        _computeBestAverageRecord(solvesChronological, csValues, size: 100);
 
     // PB Single progression
     final pbEntries = <PbHistoryEntry>[];
@@ -752,62 +817,95 @@ class StatsCalculator {
     return buckets;
   }
 
-  static FormattedStat _computeBestSingle(List<StatSolve> solves) {
-    if (solves.isEmpty) {
-      return const FormattedStat.missing();
-    }
+  /// Evaluates `[start, start + size)` in [csValues] with zero heap allocations.
+  /// Returns `(bestOffset, worstOffset, avgCs)` where `avgCs == -1` indicates DNF.
+  static (int, int, int) _evalTrimmedWindow(
+    Int32List csValues,
+    int start,
+    int size,
+  ) {
+    int bestOffset = 0;
+    int bestVal = csValues[start];
+    int dnfCount = bestVal < 0 ? 1 : 0;
 
-    int? minCs;
-    SolvePenalty? bestPenalty;
-
-    for (final solve in solves) {
-      final cs = effectiveCentiseconds(solve.rawMs, solve.penalty);
-      if (cs == null) {
-        continue;
+    for (int j = 1; j < size; j++) {
+      final v = csValues[start + j];
+      if (v < 0) {
+        dnfCount++;
+        if (dnfCount >= 2) {
+          return (0, 1, -1);
+        }
+      } else if (bestVal < 0 || v < bestVal) {
+        bestVal = v;
+        bestOffset = j;
       }
-      if (minCs == null || cs < minCs) {
-        minCs = cs;
-        bestPenalty = solve.penalty;
-      }
     }
 
-    if (minCs == null) {
-      return const FormattedStat.dnf();
-    }
-    return FormattedStat.value(minCs, penalty: bestPenalty);
-  }
+    int worstOffset = bestOffset == 0 ? 1 : 0;
+    int worstVal = csValues[start + worstOffset];
+    bool worstIsDnf = worstVal < 0;
 
-  static FormattedStat _computeBestAverage(
-    List<StatSolve> solves, {
-    required int size,
-  }) {
-    if (solves.length < size) {
-      return const FormattedStat.missing();
-    }
-
-    int? minAvg;
-    for (int i = 0; i <= solves.length - size; i++) {
-      final stat = _computeWindowStat(solves.sublist(i, i + size));
-      if (!stat.isDnf && stat.centiseconds != null) {
-        if (minAvg == null || stat.centiseconds! < minAvg) {
-          minAvg = stat.centiseconds;
+    int sum = 0;
+    int count = 0;
+    for (int j = 0; j < size; j++) {
+      final v = csValues[start + j];
+      if (j != bestOffset) {
+        if (v < 0) {
+          if (!worstIsDnf) {
+            worstOffset = j;
+            worstVal = -1;
+            worstIsDnf = true;
+          }
+        } else if (!worstIsDnf && (worstVal < 0 || v > worstVal)) {
+          worstOffset = j;
+          worstVal = v;
         }
       }
+      if (v >= 0) {
+        sum += v;
+        count++;
+      }
     }
 
-    if (minAvg == null) {
+    // Remove the two dropped slots mathematically (matches reference order).
+    final bestDropped = csValues[start + bestOffset];
+    if (bestDropped >= 0) {
+      sum -= bestDropped;
+      count--;
+    }
+    final worstDropped = csValues[start + worstOffset];
+    if (worstDropped >= 0) {
+      sum -= worstDropped;
+      count--;
+    }
+
+    if (dnfCount >= 2 || count == 0) {
+      return (bestOffset, worstOffset, -1);
+    }
+
+    return (bestOffset, worstOffset, (sum + count ~/ 2) ~/ count);
+  }
+
+  static FormattedStat _computeBestAverageFromCs(
+    Int32List csValues, {
+    required int size,
+  }) {
+    if (csValues.length < size) {
+      return const FormattedStat.missing();
+    }
+
+    int minAvg = -1;
+    for (int i = 0; i <= csValues.length - size; i++) {
+      final (_, _, avgCs) = _evalTrimmedWindow(csValues, i, size);
+      if (avgCs >= 0 && (minAvg < 0 || avgCs < minAvg)) {
+        minAvg = avgCs;
+      }
+    }
+
+    if (minAvg < 0) {
       return const FormattedStat.dnf();
     }
     return FormattedStat.value(minAvg);
-  }
-
-  static FormattedStat _computeWindowStat(List<StatSolve> window) {
-    final values = List<int?>.generate(
-      window.length,
-      (i) => effectiveCentiseconds(window[i].rawMs, window[i].penalty),
-    );
-    final (bestIndex, worstIndex) = _dropIndices(values);
-    return _computeWindowStatFromValues(values, bestIndex, worstIndex);
   }
 
   static (int, int) _dropIndices(List<int?> values) {

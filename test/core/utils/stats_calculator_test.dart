@@ -392,4 +392,186 @@ void main() {
       );
     });
   });
+
+  group('StatsCalculator — reference equivalence for optimized rolling windows', () {
+    FormattedStat refBestAvg(List<StatSolve> solves, int size) {
+      if (solves.length < size) return const FormattedStat.missing();
+      int? minAvg;
+      for (int i = 0; i <= solves.length - size; i++) {
+        final vals = [
+          for (int j = i; j < i + size; j++)
+            effectiveCentiseconds(solves[j].rawMs, solves[j].penalty),
+        ];
+        int bestIdx = 0;
+        int? bestVal = vals[0];
+        for (int j = 1; j < size; j++) {
+          final v = vals[j];
+          if (v != null && (bestVal == null || v < bestVal)) {
+            bestVal = v;
+            bestIdx = j;
+          }
+        }
+        int worstIdx = bestIdx == 0 ? 1 : 0;
+        int? worstVal = vals[worstIdx];
+        bool worstIsDnf = worstVal == null;
+        for (int j = 0; j < size; j++) {
+          if (j == bestIdx) continue;
+          final v = vals[j];
+          if (v == null) {
+            if (!worstIsDnf) {
+              worstIdx = j;
+              worstVal = null;
+              worstIsDnf = true;
+            }
+          } else if (!worstIsDnf && (worstVal == null || v > worstVal)) {
+            worstIdx = j;
+            worstVal = v;
+          }
+        }
+        int dnfCount = 0;
+        int sum = 0;
+        int count = 0;
+        for (int j = 0; j < size; j++) {
+          final v = vals[j];
+          if (v == null) dnfCount++;
+          if (j == bestIdx || j == worstIdx) continue;
+          if (v != null) {
+            sum += v;
+            count++;
+          }
+        }
+        if (dnfCount >= 2 || count == 0) continue;
+        final avg = (sum + count ~/ 2) ~/ count;
+        if (minAvg == null || avg < minAvg) {
+          minAvg = avg;
+        }
+      }
+      if (minAvg == null) return const FormattedStat.dnf();
+      return FormattedStat.value(minAvg);
+    }
+
+    FormattedStat refBestMo3(List<StatSolve> solves) {
+      if (solves.length < 3) return const FormattedStat.missing();
+      int? minMean;
+      for (int i = 0; i <= solves.length - 3; i++) {
+        int sum = 0;
+        bool hasDnf = false;
+        for (int j = i; j < i + 3; j++) {
+          final cs = effectiveCentiseconds(solves[j].rawMs, solves[j].penalty);
+          if (cs == null) {
+            hasDnf = true;
+            break;
+          }
+          sum += cs;
+        }
+        if (hasDnf) continue;
+        final mean = (sum + 1) ~/ 3;
+        if (minMean == null || mean < minMean) minMean = mean;
+      }
+      if (minMean == null) return const FormattedStat.dnf();
+      return FormattedStat.value(minMean);
+    }
+
+    test('matches reference on empty, < 5 solves, +2, DNF, all-DNF, and deleted solves', () {
+      final base = DateTime.utc(2026, 12, 1, 10);
+      final cases = <List<StatSolve>>[
+        [],
+        [_sec(12.345, SolvePenalty.plus2)],
+        [_sec(10), _sec(12, SolvePenalty.dnf)],
+        [_sec(10), _sec(11, SolvePenalty.plus2), _sec(12)],
+        [_sec(9), _sec(10, SolvePenalty.dnf), _sec(11, SolvePenalty.dnf), _sec(12)],
+        [
+          _sec(10, SolvePenalty.dnf),
+          _sec(11, SolvePenalty.dnf),
+          _sec(12, SolvePenalty.dnf),
+          _sec(13, SolvePenalty.dnf),
+          _sec(14, SolvePenalty.dnf),
+        ],
+        [
+          _sec(10),
+          _sec(12, SolvePenalty.dnf),
+          _sec(11, SolvePenalty.plus2),
+          _sec(9.009),
+          _sec(13, SolvePenalty.dnf),
+        ],
+      ];
+
+      for (final solves in cases) {
+        final summary = StatsCalculator.computeSummary(solves);
+        expect(summary.bestAo5.format(), refBestAvg(solves, 5).format());
+        expect(summary.bestAo12.format(), refBestAvg(solves, 12).format());
+
+        final bestsInput = [
+          for (int i = 0; i < solves.length; i++)
+            BestsSolveInput(
+              id: 's$i',
+              rawMs: solves[i].rawMs,
+              penalty: solves[i].penalty,
+              createdAt: base.add(Duration(minutes: i)),
+            ),
+        ];
+        final report = StatsCalculator.computeBestsReport(bestsInput);
+        expect(report.bestMo3.stat.format(), refBestMo3(solves).format());
+        expect(report.bestAo5.stat.format(), refBestAvg(solves, 5).format());
+        expect(report.bestAo12.stat.format(), refBestAvg(solves, 12).format());
+        expect(report.bestAo50.stat.format(), refBestAvg(solves, 50).format());
+        expect(report.bestAo100.stat.format(), refBestAvg(solves, 100).format());
+      }
+
+      // Deleted solves are excluded from streak calculation.
+      final streak = StatsCalculator.computeStreakDays(
+        [
+          StreakSolve(createdAt: base, isDeleted: true),
+          StreakSolve(createdAt: base.add(const Duration(days: 1)), isDeleted: false),
+        ],
+        now: base.add(const Duration(days: 1, hours: 1)),
+      );
+      expect(streak, 1);
+    });
+
+    test('matches reference exactly across 250 mixed solves (none, +2, DNF, ties, >10m)', () {
+      var seed = 42;
+      int nextInt(int max) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed % max;
+      }
+
+      final base = DateTime.utc(2026, 1, 1, 8);
+      final solves = <StatSolve>[];
+      final inputs = <BestsSolveInput>[];
+      for (int i = 0; i < 250; i++) {
+        final r = nextInt(10);
+        final penalty = r == 0
+            ? SolvePenalty.dnf
+            : (r == 1 ? SolvePenalty.plus2 : SolvePenalty.none);
+        final rawMs = i % 37 == 0
+            ? 605400 + nextInt(4000) // > 10 min
+            : 9000 + nextInt(7000);
+        solves.add(StatSolve(rawMs: rawMs, penalty: penalty));
+        inputs.add(
+          BestsSolveInput(
+            id: 'r$i',
+            rawMs: rawMs,
+            penalty: penalty,
+            createdAt: base.add(Duration(minutes: i)),
+          ),
+        );
+      }
+
+      final summary = StatsCalculator.computeSummary(solves);
+      expect(summary.bestAo5.format(), refBestAvg(solves, 5).format());
+      expect(summary.bestAo12.format(), refBestAvg(solves, 12).format());
+
+      final report = StatsCalculator.computeBestsReport(inputs);
+      expect(report.bestMo3.stat.format(), refBestMo3(solves).format());
+      expect(report.bestAo5.stat.format(), refBestAvg(solves, 5).format());
+      expect(report.bestAo12.stat.format(), refBestAvg(solves, 12).format());
+      expect(report.bestAo50.stat.format(), refBestAvg(solves, 50).format());
+      expect(report.bestAo100.stat.format(), refBestAvg(solves, 100).format());
+      expect(report.bestAo5.window.where((w) => w.isDropped).length, 2);
+      expect(report.bestAo12.window.where((w) => w.isDropped).length, 2);
+      expect(report.bestAo50.window.where((w) => w.isDropped).length, 2);
+      expect(report.bestAo100.window.where((w) => w.isDropped).length, 2);
+    });
+  });
 }

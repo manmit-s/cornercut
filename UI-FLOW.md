@@ -46,38 +46,33 @@ Current screen architecture, navigation flows, visual tokens, and motion referen
 | `bodyStyle` | Nunito | 15 / 700 |
 | `labelStyle` | Nunito | 13 / 600 |
 
-Spacing: `4, 8, 12, 16, 24, 32`, screen padding `20`. Radii: card `14`, button `12`, chip `8`, sheet `20`. Mechanical press ledge `3`. Minimum touch target `48 dp`; main button height `56 dp`. Portrait only. No bottom navigation bar.
+Spacing: `4, 8, 12, 16, 24, 32`, screen padding `20`. Radii: card `14`, button `12`, chip `8`, sheet `20`. Mechanical press ledge `3`. Minimum touch target `48 dp`; main button height `56 dp`. Portrait only. Persistent frosted bottom navigation dock (**`Home | History | Bests`**) inside `AppShell`.
 
 ## 3. Navigation Flow
 
 ```text
 Cold launch
   └── LaunchSplashGate (3s "You Are" + R U R' U' 3D cube over Void bg)
-        └── Home
-              ├── Start solving ──> Timer (inline results; no Result screen)
-              │                       ├── Event Type - #×# ──> EventPickerSheet
-              │                       ├── Scramble text / diagram ──> Enlarged modal / Custom scramble dialog
-              │                       ├── Left swipe (idle, outside right edge) ──> History
-              │                       └── Right swipe on History (when opened from Timer) ──> back to Timer
-              ├── Quick Access: History ──> History ──> SolveDetailSheet
-              │                                 ├── EventPickerPill
-              │                                 ├── Start timer ──> Timer
-              │                                 └── Long-press ──> Multi-select bulk delete (+ Undo)
-              ├── Quick Access: Bests ──> Bests ──> Average window dialog / SolveDetailSheet
-              ├── Quick Access: Duels · SOON (teaser)
-              └── Avatar ──> Profile
-                               ├── Edit profile dialog (name, @username, avatar, banner)
-                               ├── Compact EventPickerPill
-                               └── SETTINGS
-                                     ├── Inspection toggle
-                                     ├── PB to chase (focus_event picker)
-                                     ├── Import solves dialog (CornerCut JSON, csTimer, CubeDesk, Twisty Timer)
-                                     └── Export solves dialog (CornerCut JSON, csTimer JSON, CSV)
+        └── AppShell (IndexedStack + TickerMode + frosted dock: Home | History | Bests)
+              ├── [Tab] Home
+              │     ├── Start solving ──> Timer (full-screen, dock hidden)
+              │     │                       ├── Event Type - #×# ──> EventPickerSheet
+              │     │                       ├── Scramble text / diagram ──> Enlarged modal / Custom scramble dialog
+              │     │                       ├── Left swipe (idle, outside right edge) ──> pushed History (Back + swipe-back, no dock)
+              │     │                       └── Inline results (+2, DNF, comment, delete + Undo)
+              │     ├── Arena: Duels · SOON (teaser)
+              │     └── Avatar ──> Profile (above dock)
+              │                      ├── Edit profile dialog
+              │                      ├── Compact EventPickerPill
+              │                      └── SETTINGS (Inspection, PB to chase, Import, Export)
+              ├── [Tab] History (embedded, no Back button) ──> SolveDetailSheet / Start timer
+              └── [Tab] Bests (embedded, no Back button) ──> Average window dialog / SolveDetailSheet
 ```
 
 Back navigation:
+- **AppShell:** On `History` with multi-select active, Back exits selection first (switching tabs also exits selection so Back never acts on a hidden view). On `History` (normal) or `Bests`, Back switches to `Home`. On `Home`, Back exits the app.
 - **Timer:** In `inspection` / `holding` / `ready`, Back cancels to `idle` and keeps the scramble. In `idle`, Back returns to the previous screen. While `running`, Back is blocked.
-- **History / Bests / Profile:** Circular frosted `GlassIconButton` back arrow returns cleanly.
+- **Pushed History / Bests / Profile:** Circular frosted `GlassIconButton` back arrow returns cleanly (dock hidden).
 
 ## 4. Screens
 
@@ -90,7 +85,7 @@ Back navigation:
 - **Avatar & streak pill:** Glowing mint-ringed avatar (opens `Profile`) and animated amber **unified streak** pill (any puzzle solve maintains the streak). A once-per-day full-screen **Streak Ignition** splash (`StreakSplashOverlay`) plays when the streak increments (deferred until Home is visible).
 - **`DAILY FOCUS` card:** Living liquid electric-mint progress tube (`today / 25`) with micro-bubbles, calibrated ticks, and a one-shot rim glow sweep upon hitting 100%.
 - **Hero CTA:** Emerald glass **`Start solving`** card with a looping 3D self-solving cube and periodic metallic sheen sweep.
-- **Quick Access bento:** `History`, `Bests`, and coral `Duels · SOON` teaser.
+- **Arena teaser:** Coral `Duels · SOON` banner (`History` and `Bests` live directly in the bottom dock).
 
 ### Timer (`lib/features/timer/timer_screen.dart`)
 - **Top bar:** Back button, **`Event Type - #×#`** frosted pill (opens `EventPickerSheet` with 13 primary WCA events + expandable `More events` for `4BLD`, `5BLD`, `FMC`), and scramble actions (custom scramble editor, refresh).
@@ -108,7 +103,7 @@ Back navigation:
 - **Inline results (no separate Result screen):** After stopping, displays PB badges (`New best`, `PB Ao5`, `PB Ao12`) with non-blocking celebration overlay, signed delta (`-1.00 vs prev Ao5`), frosted glass action pills (`+2`, `DNF`, comment, delete with Undo toast), save-failure retry banner (`"Couldn't save solve. Tap to retry."`), and live bottom stats dock (`AO5`, `AO12`, `BEST`, `MEAN`, `SOLVES`).
 
 ### History (`lib/features/history/history_screen.dart`)
-- **Header:** Circular frosted back button, compact `EventPickerPill`, and mint `Start timer` icon button.
+- **Header:** Compact `EventPickerPill` and mint `Start timer` icon button (embedded tab with no Back button; keeps the circular frosted Back arrow and swipe-back when pushed from `Timer`).
 - **Body:** Frosted telemetry strip (`AO5`, `AO12`, `BEST`, `MEAN`, `SOLVES`), glowing `TREND · LAST 30` sparkline with PB markers, search bar, filter chips (`All`, `PB`, `+2`, `DNF`, `Notes`), `< X` / `> X` time-cutoff filter dialog, and day-grouped 3-column solve grid.
 - **Multi-select:** Long-press any solve to toggle multi-select mode and bulk delete with Undo.
 - **Empty state:** Frosted glass card with animated looping scrambling cube and `Start solving` button.

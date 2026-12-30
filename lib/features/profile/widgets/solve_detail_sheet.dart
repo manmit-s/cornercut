@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
-import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
@@ -153,9 +152,7 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
       );
     }
 
-    final summary = StatsCalculator.computeSummary(
-      solves.reversed.map((s) => s.toStatSolve()).toList(),
-    );
+    final summary = ref.watch(activeStatsSummaryProvider);
     final bestCs = summary.bestSingle.centiseconds;
     final solveCs = effectiveCentiseconds(solve.rawMs, solve.penalty);
     final isPb = bestCs != null && solveCs == bestCs;

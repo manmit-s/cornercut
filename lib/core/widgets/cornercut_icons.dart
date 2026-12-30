@@ -40,6 +40,8 @@ enum CornerCutIconType {
   importData,
   exportData,
   fileCode,
+  home,
+  stats,
 }
 
 /// Renders a crisp, resolution-independent [CornerCutIconType] glyph.
@@ -175,6 +177,10 @@ class _CornerCutIconPainter extends CustomPainter {
         _paintExportData(canvas);
       case CornerCutIconType.fileCode:
         _paintFileCode(canvas);
+      case CornerCutIconType.home:
+        _paintHome(canvas);
+      case CornerCutIconType.stats:
+        _paintStats(canvas);
     }
 
     canvas.restore();
@@ -953,6 +959,47 @@ class _CornerCutIconPainter extends CustomPainter {
       ..lineTo(13.0, 16.2);
     canvas.drawPath(leftAngle, _stroke(width: 1.6));
     canvas.drawPath(rightAngle, _stroke(width: 1.6));
+  }
+
+  void _paintHome(Canvas canvas) {
+    final house = Path()
+      ..moveTo(4.0, 10.6)
+      ..lineTo(12.0, 4.0)
+      ..lineTo(20.0, 10.6)
+      ..lineTo(20.0, 18.4)
+      ..quadraticBezierTo(20.0, 20.2, 18.2, 20.2)
+      ..lineTo(5.8, 20.2)
+      ..quadraticBezierTo(4.0, 20.2, 4.0, 18.4)
+      ..close();
+    canvas.drawPath(house, _fill(alpha: 0.12));
+    canvas.drawPath(house, _stroke(width: 1.65));
+    final door = RRect.fromRectAndCorners(
+      const Rect.fromLTWH(9.6, 13.6, 4.8, 6.6),
+      topLeft: const Radius.circular(1.6),
+      topRight: const Radius.circular(1.6),
+    );
+    canvas.drawRRect(door, _stroke(width: 1.5, alpha: 0.85));
+  }
+
+  void _paintStats(Canvas canvas) {
+    final leftBar = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(4.0, 13.0, 4.0, 7.2),
+      const Radius.circular(1.4),
+    );
+    final midBar = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(10.0, 5.2, 4.0, 15.0),
+      const Radius.circular(1.4),
+    );
+    final rightBar = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(16.0, 9.6, 4.0, 10.6),
+      const Radius.circular(1.4),
+    );
+    canvas.drawRRect(leftBar, _fill(alpha: 0.14));
+    canvas.drawRRect(midBar, _fill(alpha: 0.2));
+    canvas.drawRRect(rightBar, _fill(alpha: 0.14));
+    canvas.drawRRect(leftBar, _stroke(width: 1.6));
+    canvas.drawRRect(midBar, _stroke(width: 1.65));
+    canvas.drawRRect(rightBar, _stroke(width: 1.6));
   }
 
   @override

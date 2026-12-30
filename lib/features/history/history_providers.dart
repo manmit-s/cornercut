@@ -240,12 +240,8 @@ String _dayHeaderLabel(DateTime localDay, DateTime today) {
 final historyViewDataProvider = Provider.autoDispose<HistoryViewData>((ref) {
   final solvesNewestFirst =
       ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+  final allSummary = ref.watch(activeStatsSummaryProvider);
   final filterState = ref.watch(historyFilterProvider);
-
-  final allChronological = solvesNewestFirst.reversed.toList();
-  final allSummary = StatsCalculator.computeSummary(
-    allChronological.map((s) => s.toStatSolve()).toList(),
-  );
   final bestSingleCs = allSummary.bestSingle.centiseconds;
 
   final normalizedQuery = filterState.query.trim().toLowerCase();
@@ -313,9 +309,11 @@ final historyViewDataProvider = Provider.autoDispose<HistoryViewData>((ref) {
       : (List<Solve>.from(filtered)
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt)));
 
-  final filteredSummary = StatsCalculator.computeSummary(
-    filteredChronological.map((s) => s.toStatSolve()).toList(),
-  );
+  final filteredSummary = filterState.hasActiveFilter
+      ? StatsCalculator.computeSummary(
+          filteredChronological.map((s) => s.toStatSolve()).toList(),
+        )
+      : allSummary;
 
   // Build day sections when browsing newest-first.
   final daySections = <HistoryDaySection>[];
