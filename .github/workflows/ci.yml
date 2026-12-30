@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check repository rules (AGENTS.md)
+        run: |
+          if grep -rn "package:flutter/material\.dart" lib/ test/; then
+            echo "::error::Use package:material_ui/material_ui.dart instead of package:flutter/material.dart."
+            exit 1
+          fi
+          if grep -rnE --exclude="*.g.dart" "//[[:space:]]*ignore(_for_file)?:" lib/ test/; then
+            echo "::error::Do not suppress analyzer warnings with // ignore or // ignore_for_file."
+            exit 1
+          fi
+
+      - name: Analyze code
+        run: flutter analyze --fatal-infos --fatal-warnings
+
+      - name: Run tests
+        run: flutter test --timeout 30s
