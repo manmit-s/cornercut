@@ -265,7 +265,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         .where((s) => effectiveCentiseconds(s.rawMs, s.penalty) != null)
         .length;
 
-    final visibleIds = data.filteredSolves.map((s) => s.id).toSet();
     ref.listen<HistoryViewData>(historyViewDataProvider, (_, next) {
       if (!_selectionMode) {
         return;
@@ -275,10 +274,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         setState(() => _selectedIds.retainAll(nextVisible));
       }
     });
-    final activeSelectedCount =
-        _selectedIds.where(visibleIds.contains).length;
-    final allVisibleSelected =
-        visibleIds.isNotEmpty && activeSelectedCount == visibleIds.length;
+    final activeSelectedCount = _selectionMode
+        ? data.filteredSolves
+            .where((s) => _selectedIds.contains(s.id))
+            .length
+        : 0;
+    final allVisibleSelected = _selectionMode &&
+        data.filteredSolves.isNotEmpty &&
+        activeSelectedCount == data.filteredSolves.length;
 
     final content = AmbientBackdrop(
         topLeftMist: true,
@@ -419,7 +422,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             tone: GlassTone.coral,
                             onPressed: activeSelectedCount == 0
                                 ? null
-                                : () => _deleteSelected(visibleIds),
+                                : () => _deleteSelected(
+                                      data.filteredSolves
+                                          .map((s) => s.id)
+                                          .toSet(),
+                                    ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -678,38 +685,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                       ),
                     )
-                  // 6. Fastest-first flat view (no day sections)
-                  else if (filterState.sort == HistorySort.fastest)
-                    ..._buildSolveCollectionSlivers(
-                      context,
-                      solves: data.filteredSolves,
-                      bestSingleCs: data.bestSingleCs,
-                      viewMode: filterState.viewMode,
-                    )
-                  // 7. Newest-first grouped by local day
+                  // 6. Fastest-first flat view (no day sections) or
+                  // 7. Newest-first grouped by local day — flattened into a
+                  //    single lazy SliverList so large histories only mount
+                  //    visible rows on frame 1.
                   else
-                    for (final section in data.daySections) ...[
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppTheme.screenPadding,
-                          AppTheme.space8,
-                          AppTheme.screenPadding,
-                          AppTheme.space8,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: _DaySectionHeader(section: section),
-                        ),
-                      ),
-                      ..._buildSolveCollectionSlivers(
-                        context,
-                        solves: section.solves,
-                        bestSingleCs: data.bestSingleCs,
-                        viewMode: filterState.viewMode,
-                      ),
-                      const SliverToBoxAdapter(
-                        child: SizedBox(height: AppTheme.space12),
-                      ),
-                    ],
+                    _buildLazyHistorySliver(
+                      context,
+                      data: data,
+                      reduceMotion: reduceMotion,
+                    ),
 
                   SliverToBoxAdapter(
                     child: SizedBox(
@@ -740,61 +725,89 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  List<Widget> _buildSolveCollectionSlivers(
+  Widget _buildLazyHistorySliver(
     BuildContext context, {
-    required List<Solve> solves,
-    required int? bestSingleCs,
-    required HistoryViewMode viewMode,
+    required HistoryViewData data,
+    required bool reduceMotion,
   }) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final Widget sliver = viewMode == HistoryViewMode.grid
-        ? SliverPadding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.screenPadding,
+    final filterState = data.filterState;
+    final viewMode = filterState.viewMode;
+    final bestSingleCs = data.bestSingleCs;
+    final items = <_HistoryListItem>[];
+
+    void appendSolves(List<Solve> solves) {
+      if (viewMode == HistoryViewMode.grid) {
+        for (int i = 0; i < solves.length; i += 3) {
+          items.add(
+            _GridRowItem(
+              solves: solves,
+              startIndex: i,
+              addBottomGap: i + 3 < solves.length,
             ),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: AppTheme.space8,
-                crossAxisSpacing: AppTheme.space8,
-                childAspectRatio: 1.55,
+          );
+        }
+      } else if (solves.isNotEmpty) {
+        items.add(_ListSectionItem(solves));
+      }
+    }
+
+    if (filterState.sort == HistorySort.fastest) {
+      appendSolves(data.filteredSolves);
+    } else {
+      for (final section in data.daySections) {
+        items.add(_DayHeaderItem(section));
+        appendSolves(section.solves);
+        items.add(const _SectionGapItem());
+      }
+    }
+
+    final sliver = SliverList.builder(
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return switch (item) {
+          _DayHeaderItem(:final section) => Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.screenPadding,
+                AppTheme.space8,
+                AppTheme.screenPadding,
+                AppTheme.space8,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, i) {
-                  final solve = solves[i];
-                  final isPb = bestSingleCs != null &&
-                      effectiveCentiseconds(solve.rawMs, solve.penalty) ==
-                          bestSingleCs;
-                  return _SolveGridTile(
-                    solve: solve,
-                    isPb: isPb,
-                    selectionMode: _selectionMode,
-                    isSelected: _selectedIds.contains(solve.id),
-                    onTap: () {
-                      if (_selectionMode) {
-                        _toggleSelection(solve.id);
-                      } else {
-                        showSolveDetailSheet(context, solve.id);
-                      }
-                    },
-                    onLongPress: () {
-                      if (!_selectionMode) {
-                        _enterSelectionMode(solve.id);
-                      } else {
-                        _toggleSelection(solve.id);
-                      }
-                    },
-                  );
-                },
-                childCount: solves.length,
+              child: _DaySectionHeader(section: section),
+            ),
+          _SectionGapItem() => const SizedBox(height: AppTheme.space12),
+          _GridRowItem(:final solves, :final startIndex, :final addBottomGap) =>
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppTheme.screenPadding,
+                0,
+                AppTheme.screenPadding,
+                addBottomGap ? AppTheme.space8 : 0,
+              ),
+              child: Row(
+                children: [
+                  for (int col = 0; col < 3; col++) ...[
+                    if (col > 0) const SizedBox(width: AppTheme.space8),
+                    Expanded(
+                      child: startIndex + col < solves.length
+                          ? AspectRatio(
+                              aspectRatio: 1.55,
+                              child: _buildGridTile(
+                                context,
+                                solve: solves[startIndex + col],
+                                bestSingleCs: bestSingleCs,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
               ),
             ),
-          )
-        : SliverPadding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.screenPadding,
-            ),
-            sliver: SliverToBoxAdapter(
+          _ListSectionItem(:final solves) => Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.screenPadding,
+              ),
               child: GlassPanel(
                 borderRadius: 16,
                 child: Column(
@@ -831,24 +844,86 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ),
             ),
-          );
+        };
+      },
+    );
 
-    return [
-      TweenAnimationBuilder<double>(
-        key: ValueKey('mode_${viewMode.name}_${solves.firstOrNull?.id ?? ''}'),
-        tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 300),
-        curve: AppTheme.motionEaseOut,
-        builder: (context, opacity, child) => SliverOpacity(
-          opacity: opacity.clamp(0.0, 1.0),
-          sliver: child,
-        ),
-        child: sliver,
-      ),
-    ];
+    if (reduceMotion) {
+      return sliver;
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('history_mode_${viewMode.name}_${filterState.sort.name}'),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 300),
+      curve: AppTheme.motionEaseOut,
+      builder: (context, opacity, child) {
+        final clamped = opacity.clamp(0.0, 1.0);
+        if (clamped >= 1.0) {
+          return child!;
+        }
+        return SliverOpacity(opacity: clamped, sliver: child);
+      },
+      child: sliver,
+    );
   }
+
+  Widget _buildGridTile(
+    BuildContext context, {
+    required Solve solve,
+    required int? bestSingleCs,
+  }) {
+    final isPb = bestSingleCs != null &&
+        effectiveCentiseconds(solve.rawMs, solve.penalty) == bestSingleCs;
+    return _SolveGridTile(
+      solve: solve,
+      isPb: isPb,
+      selectionMode: _selectionMode,
+      isSelected: _selectedIds.contains(solve.id),
+      onTap: () {
+        if (_selectionMode) {
+          _toggleSelection(solve.id);
+        } else {
+          showSolveDetailSheet(context, solve.id);
+        }
+      },
+      onLongPress: () {
+        if (!_selectionMode) {
+          _enterSelectionMode(solve.id);
+        } else {
+          _toggleSelection(solve.id);
+        }
+      },
+    );
+  }
+}
+
+sealed class _HistoryListItem {
+  const _HistoryListItem();
+}
+
+class _DayHeaderItem extends _HistoryListItem {
+  final HistoryDaySection section;
+  const _DayHeaderItem(this.section);
+}
+
+class _GridRowItem extends _HistoryListItem {
+  final List<Solve> solves;
+  final int startIndex;
+  final bool addBottomGap;
+  const _GridRowItem({
+    required this.solves,
+    required this.startIndex,
+    required this.addBottomGap,
+  });
+}
+
+class _ListSectionItem extends _HistoryListItem {
+  final List<Solve> solves;
+  const _ListSectionItem(this.solves);
+}
+
+class _SectionGapItem extends _HistoryListItem {
+  const _SectionGapItem();
 }
 
 class _TelemetryStrip extends StatelessWidget {
