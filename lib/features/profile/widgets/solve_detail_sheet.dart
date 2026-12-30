@@ -4,7 +4,6 @@ import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
@@ -455,11 +454,15 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
             Row(
               children: [
                 Expanded(
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
-                    variant: solve.penalty == SolvePenalty.none
-                        ? ChunkyButtonVariant.selected
-                        : ChunkyButtonVariant.secondary,
+                    tone: solve.penalty == SolvePenalty.none
+                        ? GlassTone.mint
+                        : GlassTone.neutral,
+                    emphasized: solve.penalty == SolvePenalty.none,
+                    inkColor: solve.penalty == SolvePenalty.none
+                        ? AppTheme.primary
+                        : AppTheme.textMuted,
                     semanticsLabel: 'Penalty OK',
                     onPressed: () => _updatePenalty(solve, SolvePenalty.none),
                     child: const Text('OK'),
@@ -467,11 +470,15 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
                 ),
                 const SizedBox(width: AppTheme.space8),
                 Expanded(
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
-                    variant: solve.penalty == SolvePenalty.plus2
-                        ? ChunkyButtonVariant.warning
-                        : ChunkyButtonVariant.secondary,
+                    tone: solve.penalty == SolvePenalty.plus2
+                        ? GlassTone.amber
+                        : GlassTone.neutral,
+                    emphasized: solve.penalty == SolvePenalty.plus2,
+                    inkColor: solve.penalty == SolvePenalty.plus2
+                        ? AppTheme.inspection
+                        : AppTheme.textMuted,
                     semanticsLabel: 'Penalty plus 2 seconds',
                     onPressed: () => _updatePenalty(solve, SolvePenalty.plus2),
                     child: const Text('+2'),
@@ -479,11 +486,15 @@ class _SolveDetailSheetState extends ConsumerState<SolveDetailSheet> {
                 ),
                 const SizedBox(width: AppTheme.space8),
                 Expanded(
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
-                    variant: solve.penalty == SolvePenalty.dnf
-                        ? ChunkyButtonVariant.danger
-                        : ChunkyButtonVariant.secondary,
+                    tone: solve.penalty == SolvePenalty.dnf
+                        ? GlassTone.coral
+                        : GlassTone.neutral,
+                    emphasized: solve.penalty == SolvePenalty.dnf,
+                    inkColor: solve.penalty == SolvePenalty.dnf
+                        ? AppTheme.duel
+                        : AppTheme.textMuted,
                     semanticsLabel: 'Penalty DNF',
                     onPressed: () => _updatePenalty(solve, SolvePenalty.dnf),
                     child: const Text('DNF'),
@@ -600,7 +611,7 @@ class _EditSolveCommentDialogState extends State<_EditSolveCommentDialog> {
                 const SizedBox(width: AppTheme.space8),
                 SizedBox(
                   width: 96,
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
                     onPressed: () =>
                         Navigator.of(context).pop(_controller.text),

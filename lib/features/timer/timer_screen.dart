@@ -5,14 +5,16 @@ import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/history/history_screen.dart';
+import 'package:cornercut/features/home/home_providers.dart';
+import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
 import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 import 'package:cornercut/features/timer/domain/timer_state.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
@@ -103,6 +105,81 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
   final Map<int, Offset> _idleSwipeStarts = <int, Offset>{};
   final Set<int> _activeScreenPointers = <int>{};
   bool _openingHistory = false;
+  String? _lastStreakCheckedSolveId;
+  int? _pendingStreakSplash;
+  bool _streakSplashInFlight = false;
+  bool _streakCallbackQueued = false;
+
+  static bool _isSameLocalDay(DateTime a, DateTime b) {
+    final al = a.toLocal();
+    final bl = b.toLocal();
+    return al.year == bl.year && al.month == bl.month && al.day == bl.day;
+  }
+
+  void _maybeTriggerStreakSplash({
+    required Solve savedSolve,
+    required List<Solve> allActiveNewestFirst,
+    required AppSettings settings,
+  }) {
+    if (_streakSplashInFlight ||
+        _pendingStreakSplash != null ||
+        _streakCallbackQueued ||
+        _lastStreakCheckedSolveId == savedSolve.id) {
+      return;
+    }
+    if (!allActiveNewestFirst.any((s) => s.id == savedSolve.id)) {
+      return;
+    }
+    final now = ref.read(homeNowProvider)();
+    final allChronological = allActiveNewestFirst.reversed.toList();
+    final streakDays = StatsCalculator.computeStreakDays(
+      allChronological.map((s) => s.toStreakSolve()).toList(),
+      now: now,
+    );
+    final todaySolves = allActiveNewestFirst
+        .where((s) => _isSameLocalDay(s.createdAt, now))
+        .length;
+    final todayKey = localDateKey(now);
+    final shouldShow = shouldCelebrateStreak(
+      streakDays: streakDays,
+      todaySolves: todaySolves,
+      todayKey: todayKey,
+      lastCelebratedDate: settings.lastStreakCelebratedDate,
+      lastCelebratedCount: settings.lastStreakCelebratedCount,
+    );
+    _lastStreakCheckedSolveId = savedSolve.id;
+    if (!shouldShow) {
+      return;
+    }
+    _streakCallbackQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _streakCallbackQueued = false;
+      if (!mounted ||
+          _streakSplashInFlight ||
+          _pendingStreakSplash != null ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
+      _streakSplashInFlight = true;
+      setState(() => _pendingStreakSplash = streakDays);
+      unawaited(
+        ref
+            .read(settingsRepositoryProvider)
+            .markStreakCelebrated(todayKey, streakDays)
+            .catchError((_) {}),
+      );
+    });
+  }
+
+  void _dismissStreakSplash() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _pendingStreakSplash = null;
+      _streakSplashInFlight = false;
+    });
+  }
 
   void _openHistoryFromSwipe() {
     if (_openingHistory || !mounted) {
@@ -301,6 +378,8 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     final scrambleAsync = ref.watch(scrambleControllerProvider);
     final activeNewestFirst =
         ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+    final allSolvesAsync = ref.watch(allActiveSolvesStreamProvider);
+    final settingsAsync = ref.watch(settingsStreamProvider);
     final chronological = activeNewestFirst.reversed.toList();
     final statSolves = chronological.map((s) => s.toStatSolve()).toList();
     final summary = StatsCalculator.computeSummary(statSolves);
@@ -374,6 +453,21 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
             ? AppTheme.chromeExitDuration
             : AppTheme.chromeEnterDuration);
     final showInlineActions = isIdle && lastSolve != null;
+    final savedSolveForStreak =
+        (isIdle && lastSolve != null && lastSolve.saveError == null)
+            ? lastSolve.savedSolve
+            : null;
+    if (savedSolveForStreak != null &&
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        allSolvesAsync.hasValue &&
+        settingsAsync.hasValue) {
+      _maybeTriggerStreakSplash(
+        savedSolve: savedSolveForStreak,
+        allActiveNewestFirst: allSolvesAsync.requireValue,
+        settings: settingsAsync.requireValue,
+      );
+    }
+    final splashStreak = _pendingStreakSplash;
 
     return PopScope(
       canPop: false,
@@ -384,9 +478,12 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         controller.onBackPressed();
       },
       child: Scaffold(
-        body: AmbientBackdrop(
-          timerCenterGlow: !isRunning,
-          child: LayoutBuilder(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            AmbientBackdrop(
+              timerCenterGlow: !isRunning,
+              child: LayoutBuilder(
           builder: (context, constraints) {
             final gestureInsets = MediaQuery.systemGestureInsetsOf(context);
             final viewPadding = MediaQuery.viewPaddingOf(context);
@@ -548,26 +645,16 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                                                 GestureDetector(
                                                   onTap: () => controller
                                                       .retryLastSolveSave(),
-                                                  child: Container(
+                                                  child: GlassPanel(
+                                                    tone: GlassTone.coral,
+                                                    borderRadius:
+                                                        AppTheme.chipRadius,
+                                                    diagonalSheen: false,
                                                     padding: const EdgeInsets
                                                         .symmetric(
                                                       horizontal:
                                                           AppTheme.space12,
                                                       vertical: 6,
-                                                    ),
-                                                    decoration: BoxDecoration(
-                                                      color: AppTheme.coralWash,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                        AppTheme.chipRadius,
-                                                      ),
-                                                      border: Border.all(
-                                                        color: AppTheme.duel
-                                                            .withValues(
-                                                          alpha: 0.55,
-                                                        ),
-                                                        width: 1,
-                                                      ),
                                                     ),
                                                     child: Text(
                                                       "Couldn't save solve. Tap to retry.",
@@ -706,6 +793,15 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
             );
           },
         ),
+            ),
+            if (splashStreak != null)
+              Positioned.fill(
+                child: StreakSplashOverlay(
+                  streakDays: splashStreak,
+                  onDismissed: _dismissStreakSplash,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -1014,7 +1110,7 @@ class _CustomScrambleDialogState extends ConsumerState<_CustomScrambleDialog> {
                   const SizedBox(width: AppTheme.space8),
                   SizedBox(
                     width: 96,
-                    child: ChunkyButton(
+                    child: GlassActionButton(
                       height: AppTheme.minTouchTarget,
                       onPressed: _validating ? null : _apply,
                       child: const Text('Apply'),
@@ -1096,7 +1192,7 @@ class _CommentDialogState extends State<_CommentDialog> {
                 const SizedBox(width: AppTheme.space8),
                 SizedBox(
                   width: 96,
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
                     onPressed: () =>
                         Navigator.of(context).pop(_controller.text),

@@ -333,62 +333,88 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                     ),
                                     const SizedBox(width: AppTheme.space8),
                                     Semantics(
+                                      button: true,
                                       label: 'Streak ${data.streakDays} days',
-                                      child: GlassPanel(
-                                        borderRadius: 999,
-                                        tone: hasStreak
-                                            ? GlassTone.amber
-                                            : GlassTone.neutral,
-                                        emphasized: hasStreak,
-                                        diagonalSheen: false,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            DecoratedBox(
-                                              decoration: hasStreak
-                                                  ? BoxDecoration(
-                                                      shape: BoxShape.circle,
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: AppTheme.streak
-                                                              .withValues(
-                                                            alpha: 0.45,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          if (_splashInFlight ||
+                                              _pendingStreakSplash != null) {
+                                            return;
+                                          }
+                                          if (data.streakDays <= 0) {
+                                            CornerCutToast.show(
+                                              context,
+                                              message:
+                                                  'Complete a solve to light your streak.',
+                                              tone: CornerCutToastTone.info,
+                                            );
+                                            return;
+                                          }
+                                          setState(() {
+                                            _splashInFlight = true;
+                                            _pendingStreakSplash =
+                                                data.streakDays;
+                                          });
+                                        },
+                                        child: GlassPanel(
+                                          borderRadius: 999,
+                                          tone: hasStreak
+                                              ? GlassTone.amber
+                                              : GlassTone.neutral,
+                                          emphasized: hasStreak,
+                                          diagonalSheen: false,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              DecoratedBox(
+                                                decoration: hasStreak
+                                                    ? BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: AppTheme
+                                                                .streak
+                                                                .withValues(
+                                                              alpha: 0.45,
+                                                            ),
+                                                            blurRadius: 10,
+                                                            spreadRadius: 1,
                                                           ),
-                                                          blurRadius: 10,
-                                                          spreadRadius: 1,
-                                                        ),
-                                                      ],
-                                                    )
-                                                  : const BoxDecoration(),
-                                              child: Lottie.asset(
-                                                AppTheme.streakFlameLottie,
-                                                width: 15,
-                                                height: 15,
-                                                animate:
-                                                    !reduceMotion && hasStreak,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Flexible(
-                                              child: Text(
-                                                '${data.streakDays} day streak',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: AppTheme.monoDeltaStyle
-                                                    .copyWith(
-                                                  fontSize: 11,
-                                                  color: hasStreak
-                                                      ? AppTheme.streak
-                                                      : AppTheme.textMuted,
-                                                  letterSpacing: 0.2,
+                                                        ],
+                                                      )
+                                                    : const BoxDecoration(),
+                                                child: Lottie.asset(
+                                                  AppTheme.streakFlameLottie,
+                                                  width: 15,
+                                                  height: 15,
+                                                  animate: !reduceMotion &&
+                                                      hasStreak,
                                                 ),
                                               ),
-                                            ),
-                                          ],
+                                              const SizedBox(width: 5),
+                                              Flexible(
+                                                child: Text(
+                                                  '${data.streakDays} day streak',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTheme.monoDeltaStyle
+                                                      .copyWith(
+                                                    fontSize: 11,
+                                                    color: hasStreak
+                                                        ? AppTheme.streak
+                                                        : AppTheme.textMuted,
+                                                    letterSpacing: 0.2,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),

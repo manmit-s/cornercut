@@ -630,10 +630,13 @@ class _SexyMovePill extends StatelessWidget {
           child: Center(
             child: Text(
               label,
+              textAlign: TextAlign.center,
               style: AppTheme.monoBodyStyle.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 height: 1.0,
+                // Tighten monospace prime mark spacing so R' / U' sit visually centered.
+                letterSpacing: label.endsWith("'") ? -3.0 : 0.0,
                 color: textColor,
               ),
             ),

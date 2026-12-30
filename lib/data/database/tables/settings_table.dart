@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-/// Drift table definition for local timer settings (`SPEC.md` §7).
+/// Drift table definition for local timer settings (see `docs/archive/SPEC.md` §7).
 @DataClassName('SettingsRow')
 class Settings extends Table {
   IntColumn get id => integer()();

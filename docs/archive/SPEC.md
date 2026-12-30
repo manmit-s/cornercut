@@ -1,6 +1,8 @@
+> **Historical document:** Original Phase 1 specification, superseded by the shipped multi-event app. Retained for reference only.
+
 # SPEC: Phase 1 — CornerCut
 
-Context: `PRD.md`. Android, Flutter. App name: **CornerCut** (keep existing package ID for now). Rewrite of an unreleased, broken app.
+Context: `../../PRD.md`. Android, Flutter. App name: **CornerCut** (keep existing package ID for now). Rewrite of an unreleased, broken app.
 **If something is not specified here, ask. Don't guess.**
 
 ## 1. Before coding

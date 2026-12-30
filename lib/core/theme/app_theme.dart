@@ -33,7 +33,6 @@ class AppTheme {
   static const Color holding = duel;
 
   static const Color streak = Color(0xFFFF8A3D); // Molten amber-orange: momentum
-  static const Color streakLedge = Color(0xFFCC6724);
   static const Color amberWash = Color(0xFF2A1D13);
 
   static const Color inspection = Color(0xFFF5C518); // Clean amber: inspection / +2
@@ -63,16 +62,6 @@ class AppTheme {
     fontSize: 96,
     fontWeight: FontWeight.w600,
     letterSpacing: -2.4,
-    height: 1.0,
-    color: textPrimary,
-    fontFeatures: tabularFigures,
-  );
-
-  static const TextStyle resultStyle = TextStyle(
-    fontFamily: monoFontFamily,
-    fontSize: 68,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -2.0,
     height: 1.0,
     color: textPrimary,
     fontFeatures: tabularFigures,
@@ -191,7 +180,6 @@ class AppTheme {
   static const Duration microDuration = Duration(milliseconds: 220);
   static const Duration chromeExitDuration = Duration(milliseconds: 180);
   static const Duration chromeEnterDuration = Duration(milliseconds: 320);
-  static const Duration heroRevealDuration = Duration(milliseconds: 420);
 
   /// Always-dark Material theme built strictly from CornerCut tokens.
   static ThemeData get darkTheme {

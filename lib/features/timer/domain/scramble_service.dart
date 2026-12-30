@@ -24,7 +24,7 @@ class ScramblePayload {
   });
 }
 
-/// Generates WCA-compliant 3x3 scrambles (`SPEC.md` §8).
+/// Generates WCA-compliant 3x3 scrambles (see `docs/archive/SPEC.md` §8).
 abstract class ScrambleService {
   Future<String> next3x3();
 }

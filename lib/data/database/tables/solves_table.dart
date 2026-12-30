@@ -13,7 +13,7 @@ class UtcMillisConverter extends TypeConverter<DateTime, int> {
   int toSql(DateTime value) => value.toUtc().millisecondsSinceEpoch;
 }
 
-/// Drift table definition for recorded solves (`SPEC.md` §7).
+/// Drift table definition for recorded solves (see `docs/archive/SPEC.md` §7).
 @DataClassName('SolveRow')
 class Solves extends Table {
   TextColumn get id => text()();

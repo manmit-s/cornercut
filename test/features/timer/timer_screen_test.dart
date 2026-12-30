@@ -2,10 +2,15 @@ import 'dart:async';
 
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/feedback_service.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/data/repositories/settings_repository.dart';
+import 'package:cornercut/data/repositories/solve_repository.dart';
 import 'package:cornercut/features/history/history_screen.dart';
+import 'package:cornercut/features/home/home_providers.dart';
+import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
 import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:cornercut/features/timer/timer_providers.dart';
@@ -81,6 +86,36 @@ class _PendingScrambleService implements ScrambleService {
   Future<String> next3x3() => completer.future;
 }
 
+class _FailingOnceSolveRepository extends SolveRepository {
+  bool shouldFail = true;
+
+  _FailingOnceSolveRepository(super.db);
+
+  @override
+  Future<Solve> saveSolve({
+    String? id,
+    String event = '333',
+    required int rawMs,
+    required SolvePenalty penalty,
+    required String scramble,
+    String? comment,
+    DateTime? createdAt,
+  }) async {
+    if (shouldFail) {
+      throw StateError('Simulated disk write failure');
+    }
+    return super.saveSolve(
+      id: id,
+      event: event,
+      rawMs: rawMs,
+      penalty: penalty,
+      scramble: scramble,
+      comment: comment,
+      createdAt: createdAt,
+    );
+  }
+}
+
 Future<void> _pumpTimerHarness(
   WidgetTester tester, {
   required AppDatabase db,
@@ -88,12 +123,18 @@ Future<void> _pumpTimerHarness(
   required _FakeFeedbackService feedback,
   required _FakeWakelockService wakelock,
   ScrambleService? scrambleService,
+  SolveRepository? solveRepoOverride,
+  DateTime Function()? nowProviderOverride,
   EdgeInsets systemGestureInsets = EdgeInsets.zero,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
+        if (solveRepoOverride != null)
+          solveRepositoryProvider.overrideWithValue(solveRepoOverride),
+        if (nowProviderOverride != null)
+          homeNowProvider.overrideWithValue(nowProviderOverride),
         timerClockProvider.overrideWithValue(clock),
         feedbackServiceProvider.overrideWithValue(feedback),
         wakelockServiceProvider.overrideWithValue(wakelock),
@@ -240,6 +281,11 @@ void main() {
     expect(find.text('New best'), findsOneWidget);
     expect(find.text('+2'), findsOneWidget);
     expect(find.text('DNF'), findsOneWidget);
+
+    // First solve of the day triggers the streak ignition splash right after save;
+    // allow it to finish before interacting with inline penalty controls.
+    await tester.pump(const Duration(milliseconds: 1950));
+    expect(find.byType(StreakSplashOverlay), findsNothing);
 
     // Toggle +2 inline
     await tester.tap(find.text('+2'));
@@ -841,5 +887,156 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(Duration.zero);
     });
+  });
+
+  group('inline result coverage migrated from ResultScreen', () {
+    testWidgets('shows Ao5 delta and updates to DNF when toggled inline', (
+      tester,
+    ) async {
+      await SettingsRepository(db).setInspectionEnabled(false);
+      final repo = SolveRepository(db);
+      final baseTime = DateTime.utc(2026, 12, 27, 10, 0);
+      // Prior: [15, 10, 12, 11, 13] -> Ao5 = 12.00, best = 10.00.
+      final priorMs = [15000, 10000, 12000, 11000, 13000];
+      for (int i = 0; i < priorMs.length; i++) {
+        await repo.saveSolve(
+          rawMs: priorMs[i],
+          penalty: SolvePenalty.none,
+          scramble: 'R U$i',
+          createdAt: baseTime.add(Duration(minutes: i)),
+        );
+      }
+
+      await _pumpTimerHarness(
+        tester,
+        db: db,
+        clock: clock,
+        feedback: feedback,
+        wakelock: wakelock,
+      );
+
+      // Complete a 9.00s solve -> window [10, 12, 11, 13, 9] -> Ao5 = 11.00 (-1.00 delta).
+      final hold = await tester.startGesture(const Offset(180, 500));
+      await tester.pump();
+      clock.advance(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 20));
+      await hold.up();
+      await tester.pump();
+      clock.advance(const Duration(milliseconds: 9000));
+      await tester.pump(const Duration(milliseconds: 20));
+      final stop = await tester.startGesture(const Offset(180, 500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      await stop.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('9.00'), findsWidgets);
+      expect(find.text('-1.00 vs prev Ao5'), findsOneWidget);
+      expect(find.text('New best'), findsOneWidget);
+
+      // Wait for the post-solve streak splash to dismiss before toggling DNF.
+      await tester.pump(const Duration(milliseconds: 1950));
+      expect(find.byType(StreakSplashOverlay), findsNothing);
+
+      await tester.tap(find.text('DNF'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('DNF'), findsNWidgets(2));
+      expect(find.text('New best'), findsNothing);
+      final saved = await repo.getActiveSolves();
+      expect(saved.first.penalty, SolvePenalty.dnf);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('save failure shows retry banner and saves on tap', (
+      tester,
+    ) async {
+      await SettingsRepository(db).setInspectionEnabled(false);
+      final flakyRepo = _FailingOnceSolveRepository(db);
+
+      await _pumpTimerHarness(
+        tester,
+        db: db,
+        clock: clock,
+        feedback: feedback,
+        wakelock: wakelock,
+        solveRepoOverride: flakyRepo,
+      );
+
+      final hold = await tester.startGesture(const Offset(180, 500));
+      await tester.pump();
+      clock.advance(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 20));
+      await hold.up();
+      await tester.pump();
+      clock.advance(const Duration(milliseconds: 14320));
+      await tester.pump(const Duration(milliseconds: 20));
+      final stop = await tester.startGesture(const Offset(180, 500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      await stop.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text("Couldn't save solve. Tap to retry."), findsOneWidget);
+      expect(await SolveRepository(db).getActiveSolves(), isEmpty);
+
+      flakyRepo.shouldFail = false;
+      await tester.tap(find.text("Couldn't save solve. Tap to retry."));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text("Couldn't save solve. Tap to retry."), findsNothing);
+      expect((await SolveRepository(db).getActiveSolves()).length, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
+  });
+
+  testWidgets('shows StreakSplashOverlay right after a solve extends the streak', (
+    tester,
+  ) async {
+    await SettingsRepository(db).setInspectionEnabled(false);
+    final fixedNow = DateTime(2026, 12, 30, 12, 30);
+
+    await _pumpTimerHarness(
+      tester,
+      db: db,
+      clock: clock,
+      feedback: feedback,
+      wakelock: wakelock,
+      nowProviderOverride: () => fixedNow,
+    );
+
+    expect(find.byType(StreakSplashOverlay), findsNothing);
+
+    final hold = await tester.startGesture(const Offset(180, 500));
+    await tester.pump();
+    clock.advance(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 20));
+    await hold.up();
+    await tester.pump();
+    clock.advance(const Duration(milliseconds: 11230));
+    await tester.pump(const Duration(milliseconds: 20));
+    final stop = await tester.startGesture(const Offset(180, 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await stop.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 120));
+
+    expect(find.byType(StreakSplashOverlay), findsOneWidget);
+    final settings = await db.select(db.settings).getSingle();
+    expect(settings.lastStreakCelebratedDate, localDateKey(fixedNow));
+    expect(settings.lastStreakCelebratedCount, 1);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
   });
 }

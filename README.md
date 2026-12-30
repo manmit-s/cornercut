@@ -138,7 +138,8 @@ cornercut/
 │   ├── fonts/                        # Bundled Nunito & JetBrains Mono fonts + OFL licenses
 │   └── lottie/                       # Curated dark-theme animations (streak, PB, empty state)
 ├── docs/
-│   └── assets/feature-graphic.png    # Repository banner
+│   ├── assets/feature-graphic.png    # Repository banner
+│   └── archive/                      # Historical Phase 1 SPEC & Import/Export plan
 ├── lib/
 │   ├── main.dart                     # Bootstrap, portrait lock, LaunchSplashGate, ProviderScope
 │   ├── app.dart                      # CornerCutApp theme & route transitions
@@ -160,10 +161,8 @@ cornercut/
 │       ├── profile/                  # Profile, Settings, EditProfileDialog, SolveDetailSheet
 │       └── data_transfer/            # Multi-event importers, exporters, MediaStore save service, dialogs
 ├── test/                             # Unit, migration, repository, widget, and 360 dp @ 2.0x tests
-├── IMPORT-EXPORT-PLAN.md             # Multi-event Import & Export architecture & format spec
 ├── PRD.md                            # Product requirements & long-term vision
-├── SPEC.md                           # Functional specification
-└── UI-FLOW.md                        # Screen flow reference
+└── UI-FLOW.md                        # Current screen flow & visual design reference
 ```
 
 ---
@@ -177,8 +176,8 @@ cornercut/
 
 ### 1. Clone and install dependencies
 ```bash
-git clone https://github.com/manmit-s/chronospin.git
-cd chronospin
+git clone https://github.com/manmit-s/cornercut.git
+cd cornercut
 flutter pub get
 ```
 
@@ -226,7 +225,7 @@ CornerCut is intentionally evolving step by step without sacrificing offline tim
 | Stage | Status | Focus |
 | --- | --- | --- |
 | **1. Offline Multi-Event Core** | **Complete (Pre-release)** | 16 WCA events, TNoodle scrambles & SVG diagrams, launch splash & motion system, Home, History, Bests, Profile, dark glass UI |
-| **2. Data Portability** | **Complete (Pre-release)** | Multi-event Import & Export ([IMPORT-EXPORT-PLAN.md](IMPORT-EXPORT-PLAN.md)) for CornerCut JSON, csTimer, CubeDesk, Twisty Timer & CSV with `Downloads/CornerCut/backups/` saves |
+| **2. Data Portability** | **Complete (Pre-release)** | Multi-event Import & Export ([docs/archive/IMPORT-EXPORT-PLAN.md](docs/archive/IMPORT-EXPORT-PLAN.md)) for CornerCut JSON, csTimer, CubeDesk, Twisty Timer & CSV with `Downloads/CornerCut/backups/` saves |
 | **3. Accuracy & Polish** | **In progress** | Remaining audit fixes (e.g., WCA `Ao50`/`Ao100` 5% trimming, per-event Sub-X thresholds) & real-device testing |
 | **4. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
 | **5. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
