@@ -110,6 +110,7 @@ class _AppShellState extends State<AppShell> {
         bottomInset: AppShell.dockToastInset,
         child: Scaffold(
           backgroundColor: AppTheme.bg,
+          extendBody: true,
           body: IndexedStack(
             index: _activeTab.index,
             children: [
