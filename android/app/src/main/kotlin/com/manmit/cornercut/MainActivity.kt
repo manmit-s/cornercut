@@ -1,6 +1,9 @@
 package com.manmit.cornercut
 
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -23,6 +26,7 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_NEXT_SCRAMBLE = "nextScramble"
         private const val METHOD_DRAW_SCRAMBLE = "validateAndDrawScramble"
         private const val METHOD_SAVE_TO_BACKUPS = "saveToBackups"
+        private const val METHOD_OPEN_URL = "openUrl"
         private const val BACKUP_SUBDIR = "CornerCut/backups"
     }
 
@@ -103,6 +107,28 @@ class MainActivity : FlutterActivity() {
                         return@setMethodCallHandler
                     }
                     saveBackupFile(fileName, content, mimeType, result)
+                }
+
+                METHOD_OPEN_URL -> {
+                    val rawUrl = call.argument<String>("url")?.trim().orEmpty()
+                    val uri = Uri.parse(rawUrl)
+                    if (uri.scheme?.equals("https", ignoreCase = true) != true ||
+                        uri.host.isNullOrBlank()
+                    ) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                            addCategory(Intent.CATEGORY_BROWSABLE)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: ActivityNotFoundException) {
+                        result.success(false)
+                    } catch (_: Throwable) {
+                        result.success(false)
+                    }
                 }
 
                 else -> result.notImplemented()
