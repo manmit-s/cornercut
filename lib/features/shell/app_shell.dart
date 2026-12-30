@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
@@ -134,7 +132,6 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return PopScope<Object?>(
       key: const ValueKey('app_shell_pop_scope'),
       canPop: _activeTab == AppTab.home,
@@ -194,7 +191,6 @@ class _AppShellState extends State<AppShell> {
                 bottom: 0,
                 child: _FeatheredDockBackdrop(
                   bottomInset: bottomViewPadding,
-                  reduceMotion: reduceMotion,
                 ),
               ),
               Positioned(
@@ -236,66 +232,43 @@ class _KeepAliveTabState extends State<_KeepAliveTab>
   }
 }
 
-/// Progressive feathered backdrop blur + dark fade mask underneath the
-/// floating dock so scrolling content diffuses smoothly behind it.
+/// Smooth feathered obsidian gradient veil underneath the floating dock.
+///
+/// Uses a multi-stop cubic ease curve instead of stacked `ClipRect` blur
+/// bands so scrolling solve tiles dissolve seamlessly with zero horizontal
+/// seams, while `AppNavDock`'s own rounded `GlassPanel` provides the live
+/// frosted blur inside the pill.
 class _FeatheredDockBackdrop extends StatelessWidget {
   final double bottomInset;
-  final bool reduceMotion;
 
   const _FeatheredDockBackdrop({
     required this.bottomInset,
-    required this.reduceMotion,
   });
-
-  Widget _blurBand({
-    required double height,
-    required double sigma,
-  }) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: height,
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: const ColoredBox(color: Colors.transparent),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final totalHeight = bottomInset + 118.0;
+    final totalHeight = bottomInset + 132.0;
     return IgnorePointer(
       child: SizedBox(
         key: const ValueKey('dock_feathered_backdrop'),
         height: totalHeight,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (!reduceMotion) ...[
-              _blurBand(height: bottomInset + 102.0, sigma: 2.5),
-              _blurBand(height: bottomInset + 82.0, sigma: 6.5),
-              _blurBand(height: bottomInset + 60.0, sigma: 12.0),
-            ],
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.34, 0.68, 1.0],
-                  colors: [
-                    AppTheme.bg.withValues(alpha: 0.0),
-                    AppTheme.bg.withValues(alpha: 0.22),
-                    AppTheme.bg.withValues(alpha: 0.56),
-                    AppTheme.bg.withValues(alpha: 0.80),
-                  ],
-                ),
-              ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0.0, 0.16, 0.34, 0.52, 0.70, 0.86, 1.0],
+              colors: [
+                AppTheme.bg.withValues(alpha: 0.00),
+                AppTheme.bg.withValues(alpha: 0.04),
+                AppTheme.bg.withValues(alpha: 0.14),
+                AppTheme.bg.withValues(alpha: 0.30),
+                AppTheme.bg.withValues(alpha: 0.52),
+                AppTheme.bg.withValues(alpha: 0.74),
+                AppTheme.bg.withValues(alpha: 0.88),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
