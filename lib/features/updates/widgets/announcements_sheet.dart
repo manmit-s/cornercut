@@ -39,9 +39,35 @@ Future<void> showAnnouncementsSheet(BuildContext context) {
 
 /// Frosted sheet displaying available app updates and announcements from `meta.json`.
 class AnnouncementsSheet extends ConsumerWidget {
+  static const MethodChannel _platformChannel =
+      MethodChannel('com.manmit.cornercut/storage');
+
   const AnnouncementsSheet({super.key});
 
-  Future<void> _copyUrl(BuildContext context, String url) async {
+  Future<void> _openOrCopyUrl(BuildContext context, String url) async {
+    final uri = Uri.tryParse(url);
+    final isHttps =
+        uri != null && uri.scheme.toLowerCase() == 'https' && uri.hasAuthority;
+    if (!isHttps) {
+      return;
+    }
+
+    bool opened = false;
+    try {
+      opened = await _platformChannel.invokeMethod<bool>(
+            'openUrl',
+            {'url': url},
+          ) ??
+          false;
+    } on MissingPluginException {
+      opened = false;
+    } on PlatformException {
+      opened = false;
+    }
+
+    if (opened || !context.mounted) {
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: url));
     if (!context.mounted) {
       return;
@@ -132,7 +158,7 @@ class AnnouncementsSheet extends ConsumerWidget {
                 isRequired: data.isBelowMinimum,
                 onCopyUrl: meta.updateUrl == null
                     ? null
-                    : () => _copyUrl(context, meta.updateUrl!),
+                    : () => _openOrCopyUrl(context, meta.updateUrl!),
                 onDismiss: data.isBelowMinimum
                     ? null
                     : () => unawaited(controller.dismissUpdate()),
@@ -146,7 +172,7 @@ class AnnouncementsSheet extends ConsumerWidget {
                 announcement: announcements[i],
                 onCopyUrl: announcements[i].ctaUrl == null
                     ? null
-                    : () => _copyUrl(context, announcements[i].ctaUrl!),
+                    : () => _openOrCopyUrl(context, announcements[i].ctaUrl!),
                 onDismiss: announcements[i].dismissible
                     ? () => unawaited(
                           controller.dismissAnnouncement(announcements[i].id),
@@ -275,7 +301,7 @@ class _UpdateCard extends StatelessWidget {
                     height: 44,
                     tone: tone,
                     onPressed: onCopyUrl,
-                    child: const Text('Copy link'),
+                    child: const Text('Open update'),
                   ),
                 ),
               if (onCopyUrl != null && onDismiss != null)
@@ -370,7 +396,7 @@ class _AnnouncementCard extends StatelessWidget {
                       tone: GlassTone.neutral,
                       emphasized: false,
                       onPressed: onCopyUrl,
-                      child: Text(announcement.ctaLabel ?? 'Copy link'),
+                      child: Text(announcement.ctaLabel ?? 'Open link'),
                     ),
                   ),
                 if (onCopyUrl != null && onDismiss != null)

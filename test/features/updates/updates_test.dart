@@ -8,6 +8,7 @@ import 'package:cornercut/features/updates/data/app_meta_service.dart';
 import 'package:cornercut/features/updates/updates_providers.dart';
 import 'package:cornercut/features/updates/widgets/announcements_sheet.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,6 +162,43 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(find.text('Learn CFOP is live'), findsOneWidget);
+    } finally {
+      await _unmount(tester);
+    }
+  });
+
+  testWidgets('Open update calls native openUrl channel with HTTPS link', (
+    tester,
+  ) async {
+    const channel = MethodChannel('com.manmit.cornercut/storage');
+    String? openedUrl;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async {
+        if (call.method == 'openUrl') {
+          openedUrl = (call.arguments as Map)['url'] as String?;
+          return true;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    try {
+      final service = _FakeMetaService(_sampleMeta);
+      await _pumpHomeWithUpdates(tester, db: db, service: service);
+      await tester.tap(find.byKey(const ValueKey('home_updates_bell')));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.byKey(const ValueKey('updates_copy_url')));
+      await tester.pump();
+      expect(
+        openedUrl,
+        'https://github.com/manmit-s/cornercut/releases/latest',
+      );
     } finally {
       await _unmount(tester);
     }
