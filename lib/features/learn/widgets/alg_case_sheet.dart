@@ -7,10 +7,12 @@ import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/learn/learn_providers.dart';
 import 'package:cornercut/features/learn/widgets/alg_case_diagram.dart';
 import 'package:cornercut/features/learn/widgets/alg_editor_dialog.dart';
+import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,15 +43,46 @@ Future<void> showAlgCaseSheet(BuildContext context, PllCase pllCase) {
   );
 }
 
+/// Opens an OLL case's detail sheet as a frosted floating dialog.
+Future<void> showOllCaseSheet(BuildContext context, OllCase ollCase) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: const Color(0xB807090A),
+    builder: (dialogContext) {
+      final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.88;
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPadding,
+          vertical: AppTheme.space24,
+        ),
+        child: GlassPanel(
+          borderRadius: AppTheme.sheetRadius,
+          blur: true,
+          mintBottomRim: true,
+          constraints: BoxConstraints(maxWidth: 420, maxHeight: maxHeight),
+          child: AlgCaseSheet(ollCase: ollCase),
+        ),
+      );
+    },
+  );
+}
+
 /// Detail sheet for one algorithm case: diagram, learning status, algorithm
 /// variants (built-in + custom), live validation warnings, and notes.
 class AlgCaseSheet extends ConsumerStatefulWidget {
-  final PllCase pllCase;
+  final PllCase? pllCase;
+  final OllCase? ollCase;
 
   const AlgCaseSheet({
     super.key,
-    required this.pllCase,
-  });
+    this.pllCase,
+    this.ollCase,
+  }) : assert(
+          (pllCase != null) != (ollCase != null),
+          'Provide exactly one of pllCase or ollCase.',
+        );
 
   @override
   ConsumerState<AlgCaseSheet> createState() => _AlgCaseSheetState();
@@ -61,7 +94,18 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
   bool _noteDirty = false;
   String? _syncedNote;
 
-  String get _caseId => widget.pllCase.id;
+  bool get _isOll => widget.ollCase != null;
+  String get _caseId => _isOll ? widget.ollCase!.id : widget.pllCase!.id;
+  String get _caseLabel =>
+      _isOll ? widget.ollCase!.label : widget.pllCase!.label;
+  String get _groupLabel => _isOll
+      ? ollGroupLabel(widget.ollCase!.group)
+      : pllGroupLabel(widget.pllCase!.group);
+  String get _standardAlgorithm => _isOll
+      ? widget.ollCase!.standardAlgorithm
+      : widget.pllCase!.standardAlgorithm;
+  CubeNetState get _expectedState =>
+      _isOll ? widget.ollCase!.expectedState : widget.pllCase!.expectedState;
 
   @override
   void initState() {
@@ -193,6 +237,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     final algorithm = await showAlgEditorDialog(
       context,
       pllCase: widget.pllCase,
+      ollCase: widget.ollCase,
       title: 'Add custom algorithm',
     );
     if (algorithm == null || !mounted) {
@@ -224,8 +269,9 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     final algorithm = await showAlgEditorDialog(
       context,
       pllCase: widget.pllCase,
-      title: 'Customize ${widget.pllCase.label}',
-      initialAlgorithm: widget.pllCase.standardAlgorithm,
+      ollCase: widget.ollCase,
+      title: 'Customize $_caseLabel',
+      initialAlgorithm: _standardAlgorithm,
     );
     if (algorithm == null || !mounted) {
       return;
@@ -256,6 +302,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     final algorithm = await showAlgEditorDialog(
       context,
       pllCase: widget.pllCase,
+      ollCase: widget.ollCase,
       title: 'Edit custom algorithm',
       initialAlgorithm: custom.algorithm,
     );
@@ -330,15 +377,26 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     final customForCase = allCustom
         .where((custom) => custom.caseId == _caseId)
         .toList();
-    final resolved = resolveAlgForCase(
-      pllCase: widget.pllCase,
-      progress: progress,
-      customAlgs: customForCase,
-    );
-    final validation = AlgCubeState.validateAlgorithm(
-      algorithm: resolved.algorithm,
-      expectedState: widget.pllCase.expectedState,
-    );
+    final resolved = _isOll
+        ? resolveOllAlgForCase(
+            ollCase: widget.ollCase!,
+            progress: progress,
+            customAlgs: customForCase,
+          )
+        : resolveAlgForCase(
+            pllCase: widget.pllCase!,
+            progress: progress,
+            customAlgs: customForCase,
+          );
+    final validation = _isOll
+        ? AlgCubeState.validateOllAlgorithm(
+            algorithm: resolved.algorithm,
+            expectedState: _expectedState,
+          )
+        : AlgCubeState.validateAlgorithm(
+            algorithm: resolved.algorithm,
+            expectedState: _expectedState,
+          );
 
     String? selectedWarning;
     if (resolved.isCustom) {
@@ -375,7 +433,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
                           vertical: 8,
                         ),
                         child: Text(
-                          widget.pllCase.label,
+                          _caseLabel,
                           key: const ValueKey('case_sheet_title'),
                           style: AppTheme.titleStyle.copyWith(
                             fontSize: 26,
@@ -390,19 +448,21 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'PLL CASE',
+                              _isOll ? 'OLL CASE' : 'PLL CASE',
                               style: AppTheme.sectionLabelStyle.copyWith(
                                 fontSize: 10,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              pllGroupLabel(widget.pllCase.group),
+                              _groupLabel,
                               style: AppTheme.bodyStyle.copyWith(fontSize: 15),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Arrows show where pieces move to solve.',
+                              _isOll
+                                  ? 'Orient yellow face while keeping F2L.'
+                                  : 'Arrows show where pieces move to solve.',
                               style: AppTheme.labelStyle.copyWith(
                                 fontSize: 11.5,
                                 color: AppTheme.textTertiary,
@@ -419,7 +479,9 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
             Center(
               child: SizedBox(
                 height: 176,
-                child: AlgCaseDiagram(pllCase: widget.pllCase),
+                child: _isOll
+                    ? OllCaseDiagram(ollCase: widget.ollCase!)
+                    : AlgCaseDiagram(pllCase: widget.pllCase!),
               ),
             ),
             const SizedBox(height: AppTheme.space16),
@@ -505,7 +567,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
             _AlgorithmCard(
               key: const ValueKey('builtin_alg_card'),
               title: 'Built-in',
-              algorithm: widget.pllCase.standardAlgorithm,
+              algorithm: _standardAlgorithm,
               selected: !resolved.isCustom,
               onSelect: _selectBuiltIn,
               actions: [
@@ -516,8 +578,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
                   visualSize: 34,
                   iconSize: 15,
                   color: AppTheme.textMuted,
-                  onPressed: () =>
-                      _copyAlgorithm(widget.pllCase.standardAlgorithm),
+                  onPressed: () => _copyAlgorithm(_standardAlgorithm),
                 ),
                 GlassIconButton(
                   key: const ValueKey('customize_builtin_alg'),

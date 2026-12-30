@@ -217,4 +217,65 @@ void main() {
       );
     });
   });
+
+  group('OLL validation', () {
+    test('isOllSolved accepts solid yellow U with intact F2L regardless of PLL', () {
+      // T-perm leaves U yellow and F2L solved, even though LL is permuted.
+      final tPermState = AlgCubeState.solved().applyAlgorithm(
+        "R U R' U' R' F R2 U' R' U' R U R' F'",
+      );
+      expect(tPermState.isSolvedUpToRotation(), isFalse);
+      expect(tPermState.isOllSolved(), isTrue);
+
+      // Sune alone leaves U non-yellow -> NOT OLL solved.
+      final suneState = AlgCubeState.solved().applyAlgorithm("R U R' U R U2 R'");
+      expect(suneState.isOllSolved(), isFalse);
+
+      // Breaking F2L with R alone -> NOT OLL solved.
+      final brokenF2l = AlgCubeState.solved().applyAlgorithm('R');
+      expect(brokenF2l.isOllSolved(), isFalse);
+    });
+
+    test('isOllSolved handles algorithms ending with wide, slice, or cube rotations', () {
+      final setup = AlgCubeState.solved().applyAlgorithm(
+        AlgCubeState.invertAlgorithm("r U R' U' r' F R F'"),
+      );
+      expect(setup.isOllSolved(), isFalse);
+      final solved = setup.applyAlgorithm("r U R' U' r' F R F'");
+      expect(solved.isOllSolved(), isTrue);
+
+      // Trailing x rotation still has yellow top / white bottom after orienting.
+      final rotated = solved.applyAlgorithm('x');
+      expect(rotated.isOllSolved(), isTrue);
+    });
+
+    test('validateOllAlgorithm distinguishes syntax errors, unsolved, and valid OLL', () {
+      final suneCase = AlgCubeState.solved().applyAlgorithm(
+        AlgCubeState.invertAlgorithm("R U R' U R U2 R'"),
+      );
+
+      final syntaxErr = AlgCubeState.validateOllAlgorithm(
+        algorithm: 'Q2 U',
+        expectedState: suneCase.toNetState(),
+      );
+      expect(syntaxErr.isValidSyntax, isFalse);
+      expect(syntaxErr.solvesCase, isFalse);
+
+      final wrongAlg = AlgCubeState.validateOllAlgorithm(
+        algorithm: "R U R' U'",
+        expectedState: suneCase.toNetState(),
+      );
+      expect(wrongAlg.isValidSyntax, isTrue);
+      expect(wrongAlg.solvesCase, isFalse);
+      expect(wrongAlg.warning, isNotNull);
+
+      final rightAlg = AlgCubeState.validateOllAlgorithm(
+        algorithm: "R U R' U R U2 R'",
+        expectedState: suneCase.toNetState(),
+      );
+      expect(rightAlg.isValidSyntax, isTrue);
+      expect(rightAlg.solvesCase, isTrue);
+      expect(rightAlg.warning, isNull);
+    });
+  });
 }

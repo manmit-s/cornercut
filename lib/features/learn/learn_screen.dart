@@ -21,7 +21,8 @@ class LearnScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summary = ref.watch(pllProgressSummaryProvider);
+    final pllSummary = ref.watch(pllProgressSummaryProvider);
+    final ollSummary = ref.watch(ollProgressSummaryProvider);
 
     return AmbientBackdrop(
       topLeftMist: true,
@@ -75,7 +76,11 @@ class LearnScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppTheme.space16),
                 _PllSetCard(
-                  summary: summary,
+                  key: const ValueKey('learn_pll_card'),
+                  code: 'PLL',
+                  title: 'Permutation of the Last Layer',
+                  caption: '21 cases · edges, corners, G-perms',
+                  summary: pllSummary,
                   onOpen: () {
                     Navigator.of(context).push(
                       buildAppRoute(const AlgSetScreen()),
@@ -83,11 +88,17 @@ class LearnScreen extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: AppTheme.space12),
-                const _UpcomingSetCard(
-                  key: ValueKey('learn_oll_card'),
-                  label: 'OLL',
-                  subtitle: 'Orientation of the Last Layer',
-                  caseCount: '57 cases',
+                _PllSetCard(
+                  key: const ValueKey('learn_oll_card'),
+                  code: 'OLL',
+                  title: 'Orientation of the Last Layer',
+                  caption: '57 cases · dot, cross, shapes',
+                  summary: ollSummary,
+                  onOpen: () {
+                    Navigator.of(context).push(
+                      buildAppRoute(const OllSetScreen()),
+                    );
+                  },
                 ),
                 const SizedBox(height: AppTheme.space12),
                 const _UpcomingSetCard(
@@ -121,10 +132,17 @@ class LearnScreen extends ConsumerWidget {
 }
 
 class _PllSetCard extends StatelessWidget {
+  final String code;
+  final String title;
+  final String caption;
   final PllProgressSummary summary;
   final VoidCallback onOpen;
 
   const _PllSetCard({
+    super.key,
+    required this.code,
+    required this.title,
+    required this.caption,
     required this.summary,
     required this.onOpen,
   });
@@ -134,13 +152,12 @@ class _PllSetCard extends StatelessWidget {
     final percent = (summary.fraction * 100).round();
     return Semantics(
       button: true,
-      label: 'PLL, ${summary.total} cases, ${summary.mastered} mastered. '
-          'Open PLL browser.',
+      label: '$code, ${summary.total} cases, ${summary.mastered} mastered. '
+          'Open $code browser.',
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          key: const ValueKey('learn_pll_card'),
           borderRadius: BorderRadius.circular(18),
           onTap: onOpen,
           child: GlassPanel(
@@ -164,7 +181,7 @@ class _PllSetCard extends StatelessWidget {
                         vertical: 8,
                       ),
                       child: Text(
-                        'PLL',
+                        code,
                         style: AppTheme.titleStyle.copyWith(
                           fontSize: 22,
                           color: AppTheme.primary,
@@ -178,7 +195,7 @@ class _PllSetCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Permutation of the Last Layer',
+                            title,
                             style: AppTheme.bodyStyle.copyWith(
                               fontSize: 14,
                               height: 1.25,
@@ -186,7 +203,7 @@ class _PllSetCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '21 cases · edges, corners, G-perms',
+                            caption,
                             style: AppTheme.monoDeltaStyle.copyWith(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w500,

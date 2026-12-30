@@ -110,15 +110,17 @@ void main() {
       expect(find.text('OLL'), findsOneWidget);
       expect(find.text('F2L'), findsOneWidget);
       expect(find.text('ZBLL'), findsOneWidget);
-      expect(find.text('COMING NEXT'), findsNWidgets(2));
+      expect(find.text('COMING NEXT'), findsOneWidget);
       expect(find.text('SOON'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('learn_oll_card')));
+      await tester.tap(find.byKey(const ValueKey('learn_f2l_card')));
       await _pumpFrames(tester, 2);
       expect(find.byType(AlgSetScreen), findsNothing);
+      expect(find.byType(OllSetScreen), findsNothing);
       await tester.tap(find.byKey(const ValueKey('learn_zbll_card')));
       await _pumpFrames(tester, 2);
       expect(find.byType(AlgSetScreen), findsNothing);
+      expect(find.byType(OllSetScreen), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('learn_pll_card')));
       await _pumpFrames(tester, 5);

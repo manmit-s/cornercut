@@ -1,9 +1,40 @@
 import 'dart:math' as math;
 
 import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Diagram of an OLL case's yellow orientation pattern (top-down U face plus
+/// adjacent top-row strips). Oriented yellow stickers pop in bright yellow;
+/// non-yellow stickers render muted dark grey for instant recognition.
+class OllCaseDiagram extends StatelessWidget {
+  final OllCase ollCase;
+
+  const OllCaseDiagram({
+    super.key,
+    required this.ollCase,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '${ollCase.label} OLL orientation diagram.',
+      image: true,
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: CustomPaint(
+          key: ValueKey('alg_diagram_${ollCase.id}'),
+          painter: _AlgCaseDiagramPainter(
+            state: ollCase.expectedState,
+            ollMaskOnly: true,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Diagram of a PLL case's expected U-layer state with permutation arrows.
 ///
@@ -42,7 +73,9 @@ class AlgCaseDiagram extends StatelessWidget {
         child: CustomPaint(
           key: ValueKey('alg_diagram_${pllCase.id}'),
           painter: _AlgCaseDiagramPainter(
-            pllCase: pllCase,
+            state: pllCase.expectedState,
+            cornerCycles: pllCase.cornerCycles,
+            edgeCycles: pllCase.edgeCycles,
             showArrows: showArrows,
           ),
         ),
@@ -52,15 +85,26 @@ class AlgCaseDiagram extends StatelessWidget {
 }
 
 class _AlgCaseDiagramPainter extends CustomPainter {
-  final PllCase pllCase;
+  final CubeNetState state;
+  final List<List<String>> cornerCycles;
+  final List<List<String>> edgeCycles;
   final bool showArrows;
+  final bool ollMaskOnly;
 
   const _AlgCaseDiagramPainter({
-    required this.pllCase,
-    required this.showArrows,
+    required this.state,
+    this.cornerCycles = const [],
+    this.edgeCycles = const [],
+    this.showArrows = false,
+    this.ollMaskOnly = false,
   });
 
-  static Color _colorFor(CubeColor color) {
+  static Color _colorFor(CubeColor color, {required bool ollMaskOnly}) {
+    if (ollMaskOnly) {
+      return color == CubeColor.yellow
+          ? const Color(0xFFE7C229)
+          : const Color(0xFF2B3438);
+    }
     return switch (color) {
       CubeColor.white => const Color(0xFFEAE6DC),
       CubeColor.yellow => const Color(0xFFE7C229),
@@ -99,8 +143,6 @@ class _AlgCaseDiagramPainter extends CustomPainter {
     final gap = cell * 0.06;
     final uOrigin = origin + Offset(strip * cell, strip * cell);
 
-    final state = pllCase.expectedState;
-
     void drawSticker(Rect rect, CubeColor color) {
       final radius = Radius.circular(cell * 0.11);
       canvas.drawRRect(
@@ -110,7 +152,7 @@ class _AlgCaseDiagramPainter extends CustomPainter {
       final inner = rect.deflate(gap);
       canvas.drawRRect(
         RRect.fromRectAndRadius(inner, radius),
-        Paint()..color = _colorFor(color),
+        Paint()..color = _colorFor(color, ollMaskOnly: ollMaskOnly),
       );
     }
 
@@ -202,7 +244,7 @@ class _AlgCaseDiagramPainter extends CustomPainter {
       );
     }
 
-    for (final cycle in pllCase.cornerCycles) {
+    for (final cycle in cornerCycles) {
       _drawCycleArrows(
         canvas,
         cycle: cycle,
@@ -212,7 +254,7 @@ class _AlgCaseDiagramPainter extends CustomPainter {
         curvature: 0.2,
       );
     }
-    for (final cycle in pllCase.edgeCycles) {
+    for (final cycle in edgeCycles) {
       _drawCycleArrows(
         canvas,
         cycle: cycle,
@@ -317,7 +359,8 @@ class _AlgCaseDiagramPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AlgCaseDiagramPainter oldDelegate) {
-    return oldDelegate.pllCase.id != pllCase.id ||
-        oldDelegate.showArrows != showArrows;
+    return oldDelegate.state != state ||
+        oldDelegate.showArrows != showArrows ||
+        oldDelegate.ollMaskOnly != ollMaskOnly;
   }
 }

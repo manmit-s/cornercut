@@ -2,6 +2,7 @@ import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/learn/learn_providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,15 +11,21 @@ import 'package:material_ui/material_ui.dart';
 /// string, or `null` if the user cancelled.
 Future<String?> showAlgEditorDialog(
   BuildContext context, {
-  required PllCase pllCase,
+  PllCase? pllCase,
+  OllCase? ollCase,
   required String title,
   String initialAlgorithm = '',
 }) {
+  assert(
+    (pllCase != null) != (ollCase != null),
+    'Provide exactly one of pllCase or ollCase.',
+  );
   return showDialog<String>(
     context: context,
     barrierColor: const Color(0xB807090A),
     builder: (_) => AlgEditorDialog(
       pllCase: pllCase,
+      ollCase: ollCase,
       title: title,
       initialAlgorithm: initialAlgorithm,
     ),
@@ -30,16 +37,21 @@ Future<String?> showAlgEditorDialog(
 /// Syntax errors disable saving; valid algorithms that do not solve the case
 /// show an amber warning but can still be saved.
 class AlgEditorDialog extends StatefulWidget {
-  final PllCase pllCase;
+  final PllCase? pllCase;
+  final OllCase? ollCase;
   final String title;
   final String initialAlgorithm;
 
   const AlgEditorDialog({
     super.key,
-    required this.pllCase,
+    this.pllCase,
+    this.ollCase,
     required this.title,
     this.initialAlgorithm = '',
-  });
+  }) : assert(
+          (pllCase != null) != (ollCase != null),
+          'Provide exactly one of pllCase or ollCase.',
+        );
 
   @override
   State<AlgEditorDialog> createState() => _AlgEditorDialogState();
@@ -64,10 +76,26 @@ class _AlgEditorDialogState extends State<AlgEditorDialog> {
     if (raw.trim().isEmpty) {
       return null;
     }
+    final oll = widget.ollCase;
+    if (oll != null) {
+      return AlgCubeState.validateOllAlgorithm(
+        algorithm: raw,
+        expectedState: oll.expectedState,
+      );
+    }
     return AlgCubeState.validateAlgorithm(
       algorithm: raw,
-      expectedState: widget.pllCase.expectedState,
+      expectedState: widget.pllCase!.expectedState,
     );
+  }
+
+  String get _subtitle {
+    final oll = widget.ollCase;
+    if (oll != null) {
+      return '${oll.label} · ${ollGroupLabel(oll.group)}';
+    }
+    final pll = widget.pllCase!;
+    return 'PLL ${pll.label} · ${pllGroupLabel(pll.group)}';
   }
 
   void _save(AlgValidation validation) {
@@ -110,8 +138,7 @@ class _AlgEditorDialogState extends State<AlgEditorDialog> {
                         Text(widget.title, style: AppTheme.titleStyle),
                         const SizedBox(height: 4),
                         Text(
-                          'PLL ${widget.pllCase.label} · '
-                          '${pllGroupLabel(widget.pllCase.group)}',
+                          _subtitle,
                           style: AppTheme.monoDeltaStyle.copyWith(
                             color: AppTheme.primary,
                             fontSize: 12,
@@ -187,12 +214,14 @@ class _AlgEditorDialogState extends State<AlgEditorDialog> {
                           '(even with a final U turn).',
                 )
               else
-                const _ValidationPanel(
-                  key: ValueKey('alg_validation_ok'),
+                _ValidationPanel(
+                  key: const ValueKey('alg_validation_ok'),
                   tone: GlassTone.mint,
                   color: AppTheme.primary,
                   icon: CornerCutIconType.check,
-                  message: 'Solves this case.',
+                  message: widget.ollCase != null
+                      ? 'Orients this case.'
+                      : 'Solves this case.',
                 ),
               const SizedBox(height: AppTheme.space24),
               Row(

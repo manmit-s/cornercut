@@ -3,12 +3,307 @@ import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/learn/learn_providers.dart';
 import 'package:cornercut/features/learn/widgets/alg_case_diagram.dart';
 import 'package:cornercut/features/learn/widgets/alg_case_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// OLL algorithm browser: progress summary, search, shape filters, and a
+/// lazy responsive grid of all 57 cases with diagrams and learning status.
+class OllSetScreen extends ConsumerStatefulWidget {
+  const OllSetScreen({super.key});
+
+  @override
+  ConsumerState<OllSetScreen> createState() => _OllSetScreenState();
+}
+
+class _OllSetScreenState extends ConsumerState<OllSetScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  OllGroup? _group;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _group = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progressMap =
+        ref.watch(algProgressMapProvider).value ??
+        const <String, AlgProgress>{};
+    final allCustom = ref.watch(customAlgsProvider).value ?? const <CustomAlg>[];
+    final summary = ref.watch(ollProgressSummaryProvider);
+    final filtered = filterOllCases(
+      ollCases,
+      group: _group,
+      query: _query,
+    );
+
+    return AmbientBackdrop(
+      topLeftMist: true,
+      topRightMist: true,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          automaticallyImplyLeading: false,
+          leadingWidth: 58,
+          titleSpacing: 6,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: GlassIconButton(
+              icon: CornerCutIconType.arrowBack,
+              tooltip: 'Back',
+              visualSize: 38,
+              iconSize: 18,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          title: const Text('OLL'),
+        ),
+        body: SafeArea(
+          bottom: true,
+          child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.screenPadding,
+                  AppTheme.space8,
+                  AppTheme.screenPadding,
+                  AppTheme.space8,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    _PllSummaryCard(
+                      eyebrow: 'ORIENTATION OF LAST LAYER',
+                      summary: summary,
+                    ),
+                    const SizedBox(height: AppTheme.space12),
+                    TextField(
+                      key: const ValueKey('oll_search_field'),
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      textInputAction: TextInputAction.search,
+                      style: AppTheme.bodyStyle.copyWith(fontSize: 14),
+                      decoration: glassInputDecoration(
+                        hintText: 'Search OLL number or algorithm',
+                        prefixIcon: const Center(
+                          widthFactor: 1,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: 12, right: 8),
+                            child: CornerCutIcon(
+                              CornerCutIconType.search,
+                              color: AppTheme.textTertiary,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                          minHeight: 38,
+                        ),
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                key: const ValueKey('clear_oll_search'),
+                                tooltip: 'Clear search',
+                                icon: const CornerCutIcon(
+                                  CornerCutIconType.close,
+                                  size: 16,
+                                  color: AppTheme.textMuted,
+                                ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.space12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _GroupChip(
+                            key: const ValueKey('oll_filter_all'),
+                            label: 'All',
+                            selected: _group == null,
+                            onTap: () => setState(() => _group = null),
+                          ),
+                          for (final group in OllGroup.values) ...[
+                            const SizedBox(width: AppTheme.space8),
+                            _GroupChip(
+                              key: ValueKey('oll_filter_${group.name}'),
+                              label: ollGroupLabel(group),
+                              selected: _group == group,
+                              onTap: () => setState(() => _group = group),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.space12),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 2),
+                      child: Text(
+                        '${filtered.length} of ${ollCases.length} cases',
+                        style: AppTheme.monoDeltaStyle.copyWith(
+                          color: AppTheme.textTertiary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (filtered.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.screenPadding,
+                    0,
+                    AppTheme.screenPadding,
+                    AppTheme.space32,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: GlassPanel(
+                      key: const ValueKey('oll_no_results'),
+                      borderRadius: AppTheme.cornerRadius,
+                      blur: true,
+                      padding: const EdgeInsets.all(AppTheme.space24),
+                      child: Column(
+                        children: [
+                          Text(
+                            'No OLL cases match.',
+                            textAlign: TextAlign.center,
+                            style: AppTheme.bodyStyle,
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                          Text(
+                            'Try a different search or shape filter.',
+                            textAlign: TextAlign.center,
+                            style: AppTheme.labelStyle,
+                          ),
+                          const SizedBox(height: AppTheme.space16),
+                          GlassActionButton(
+                            key: const ValueKey('clear_oll_filters'),
+                            tone: GlassTone.neutral,
+                            height: AppTheme.minTouchTarget,
+                            expand: false,
+                            onPressed: _clearFilters,
+                            child: const Text('Clear filters'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = AppTheme.space12;
+                    final width = constraints.crossAxisExtent -
+                        AppTheme.screenPadding * 2;
+                    final columns = width >= 620 ? 3 : 2;
+                    final rowCount = (filtered.length / columns).ceil();
+                    return SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.screenPadding,
+                        0,
+                        AppTheme.screenPadding,
+                        AppTheme.space32,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: rowCount,
+                        itemBuilder: (context, rowIndex) {
+                          final start = rowIndex * columns;
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: rowIndex + 1 < rowCount ? spacing : 0,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (int col = 0; col < columns; col++) ...[
+                                  if (col > 0)
+                                    const SizedBox(width: spacing),
+                                  Expanded(
+                                    child: start + col < filtered.length
+                                        ? _buildOllCard(
+                                            context,
+                                            ollCase: filtered[start + col],
+                                            progressMap: progressMap,
+                                            allCustom: allCustom,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOllCard(
+    BuildContext context, {
+    required OllCase ollCase,
+    required Map<String, AlgProgress> progressMap,
+    required List<CustomAlg> allCustom,
+  }) {
+    final progress = progressMap[ollCase.id] ?? AlgProgress.empty(ollCase.id);
+    final caseCustoms =
+        allCustom.where((custom) => custom.caseId == ollCase.id).toList();
+    final resolved = resolveOllAlgForCase(
+      ollCase: ollCase,
+      progress: progress,
+      customAlgs: caseCustoms,
+    );
+    final selectedValidation = resolved.isCustom
+        ? AlgCubeState.validateOllAlgorithm(
+            algorithm: resolved.algorithm,
+            expectedState: ollCase.expectedState,
+          )
+        : null;
+    final hasWarning = resolved.isCustom &&
+        (selectedValidation == null ||
+            !selectedValidation.isValidSyntax ||
+            !selectedValidation.solvesCase);
+
+    return _PllCaseCard(
+      key: ValueKey('oll_case_${ollCase.id}'),
+      label: ollCase.label,
+      groupText: ollGroupLabel(ollCase.group),
+      setName: 'OLL',
+      diagram: OllCaseDiagram(ollCase: ollCase),
+      status: progress.status,
+      isCustom: resolved.isCustom,
+      hasWarning: hasWarning,
+      onTap: () => showOllCaseSheet(context, ollCase),
+    );
+  }
+}
 
 /// PLL algorithm browser: progress summary, search, family filters, and a
 /// responsive grid of all 21 cases with diagrams and learning status.
@@ -86,7 +381,10 @@ class _AlgSetScreenState extends ConsumerState<AlgSetScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _PllSummaryCard(summary: summary),
+                _PllSummaryCard(
+                  eyebrow: 'PERMUTATION OF LAST LAYER',
+                  summary: summary,
+                ),
                 const SizedBox(height: AppTheme.space12),
                 TextField(
                   key: const ValueKey('pll_search_field'),
@@ -238,7 +536,10 @@ class _AlgSetScreenState extends ConsumerState<AlgSetScreen> {
                                           !selectedValidation.solvesCase);
                                   return _PllCaseCard(
                                     key: ValueKey('pll_case_${pllCase.id}'),
-                                    pllCase: pllCase,
+                                    label: pllCase.label,
+                                    groupText: pllGroupLabel(pllCase.group),
+                                    setName: 'PLL',
+                                    diagram: AlgCaseDiagram(pllCase: pllCase),
                                     status: progress.status,
                                     isCustom: resolved.isCustom,
                                     hasWarning: hasWarning,
@@ -262,9 +563,13 @@ class _AlgSetScreenState extends ConsumerState<AlgSetScreen> {
 }
 
 class _PllSummaryCard extends StatelessWidget {
+  final String eyebrow;
   final PllProgressSummary summary;
 
-  const _PllSummaryCard({required this.summary});
+  const _PllSummaryCard({
+    required this.eyebrow,
+    required this.summary,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +590,7 @@ class _PllSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PERMUTATION OF LAST LAYER',
+                      eyebrow,
                       style: AppTheme.sectionLabelStyle.copyWith(
                         fontSize: 10,
                         letterSpacing: 0.8,
@@ -428,7 +733,10 @@ class _GroupChip extends StatelessWidget {
 }
 
 class _PllCaseCard extends StatelessWidget {
-  final PllCase pllCase;
+  final String label;
+  final String groupText;
+  final String setName;
+  final Widget diagram;
   final AlgProgressStatus status;
   final bool isCustom;
   final bool hasWarning;
@@ -436,7 +744,10 @@ class _PllCaseCard extends StatelessWidget {
 
   const _PllCaseCard({
     super.key,
-    required this.pllCase,
+    required this.label,
+    required this.groupText,
+    required this.setName,
+    required this.diagram,
     required this.status,
     required this.isCustom,
     required this.hasWarning,
@@ -472,7 +783,7 @@ class _PllCaseCard extends StatelessWidget {
     final statusColor = _statusColor(status);
     final statusLabel = _statusLabel(status);
     final semanticLabel =
-        '${pllCase.label} PLL case, $statusLabel'
+        '$label $setName case, $statusLabel'
         '${isCustom ? ', custom algorithm selected' : ''}'
         '${hasWarning ? ', selected algorithm warning' : ''}. '
         'Tap for details.';
@@ -503,7 +814,7 @@ class _PllCaseCard extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          pllCase.label,
+                          label,
                           style: AppTheme.titleStyle.copyWith(
                             fontSize: 21,
                             color: AppTheme.textPrimary,
@@ -543,7 +854,7 @@ class _PllCaseCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                AlgCaseDiagram(pllCase: pllCase),
+                diagram,
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -569,7 +880,7 @@ class _PllCaseCard extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
                         child: Text(
-                          pllGroupLabel(pllCase.group),
+                          groupText,
                           maxLines: 1,
                           style: AppTheme.monoDeltaStyle.copyWith(
                             fontSize: 9.5,

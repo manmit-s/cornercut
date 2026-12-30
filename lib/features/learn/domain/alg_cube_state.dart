@@ -169,6 +169,86 @@ class AlgCubeState {
     return colors.length == 6;
   }
 
+  /// True when the yellow top face is solid and the bottom two layers (white
+  /// cross + all 4 F2L slots) are completely solved, ignoring U-layer
+  /// permutation and whole-cube orientation.
+  bool isOllSolved() {
+    final s = List<CubeColor>.from(_stickers);
+    if (s[4] == CubeColor.yellow) {
+      // Already yellow-up.
+    } else if (s[31] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'x', 2);
+    } else if (s[22] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'x', 1);
+    } else if (s[49] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'x', 3);
+    } else if (s[40] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'z', 1);
+    } else if (s[13] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'z', 3);
+    } else {
+      return false;
+    }
+
+    if (s[31] != CubeColor.white) {
+      return false;
+    }
+    for (int i = 0; i < 9; i++) {
+      if (s[i] != CubeColor.yellow) {
+        return false;
+      }
+      if (s[27 + i] != CubeColor.white) {
+        return false;
+      }
+    }
+    for (final offset in const [9, 18, 36, 45]) {
+      final center = s[offset + 4];
+      for (int i = 3; i < 9; i++) {
+        if (s[offset + i] != center) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /// Validates syntax and whether [algorithm] orients the last layer while
+  /// preserving F2L from [expectedState].
+  static AlgValidation validateOllAlgorithm({
+    required String algorithm,
+    required CubeNetState expectedState,
+  }) {
+    final parsed = parseAlgorithm(algorithm);
+    if (!parsed.isValid) {
+      return AlgValidation(
+        isValidSyntax: false,
+        solvesCase: false,
+        error: parsed.error,
+      );
+    }
+
+    final stickers = List<CubeColor>.from(expectedState.stickers);
+    _applyMoves(stickers, parsed.moves!);
+    final result = AlgCubeState._(stickers);
+
+    if (result.isOllSolved()) {
+      return AlgValidation(
+        isValidSyntax: true,
+        solvesCase: true,
+        normalized: parsed.normalized,
+      );
+    }
+
+    return AlgValidation(
+      isValidSyntax: true,
+      solvesCase: false,
+      normalized: parsed.normalized,
+      warning:
+          'Not oriented: this algorithm does not orient the yellow layer while '
+          'keeping F2L intact.',
+    );
+  }
+
   /// Validates syntax and whether [algorithm] solves [expectedState].
   ///
   /// When [allowPostAuf] is true, a trailing U-layer adjustment (any U turn)
