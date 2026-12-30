@@ -2,6 +2,7 @@ import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/data/repositories/settings_repository.dart';
 import 'package:cornercut/data/repositories/solve_repository.dart';
 import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
@@ -213,6 +214,55 @@ void main() {
       final settingsAfterReturn = await db.select(db.settings).getSingle();
       expect(settingsAfterReturn.lastStreakCelebratedDate, localDateKey(now));
       expect(settingsAfterReturn.lastStreakCelebratedCount, 1);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
+
+  testWidgets('tapping streak pill replays StreakSplashOverlay when streak > 0', (
+    tester,
+  ) async {
+    try {
+      await repo.saveSolve(
+        rawMs: 12000,
+        penalty: SolvePenalty.none,
+        scramble: 'R U',
+        createdAt: now.subtract(const Duration(minutes: 5)),
+      );
+      await SettingsRepository(db).markStreakCelebrated(localDateKey(now), 1);
+
+      await _pumpHome(tester, db: db, now: now);
+      expect(find.byType(StreakSplashOverlay), findsNothing);
+
+      await tester.tap(find.text('1 day streak'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(StreakSplashOverlay), findsOneWidget);
+
+      // Tap to skip once past initial guard.
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.tap(find.byType(StreakSplashOverlay));
+      await tester.pump();
+      expect(find.byType(StreakSplashOverlay), findsNothing);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
+
+  testWidgets('tapping streak pill at 0 days shows gentle toast instead of splash', (
+    tester,
+  ) async {
+    try {
+      await _pumpHome(tester, db: db, now: now);
+      expect(find.byType(StreakSplashOverlay), findsNothing);
+
+      await tester.tap(find.text('0 day streak'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(StreakSplashOverlay), findsNothing);
+      expect(find.text('Complete a solve to light your streak.'), findsOneWidget);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(Duration.zero);
