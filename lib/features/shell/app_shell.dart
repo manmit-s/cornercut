@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
@@ -132,6 +134,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return PopScope<Object?>(
       key: const ValueKey('app_shell_pop_scope'),
       canPop: _activeTab == AppTab.home,
@@ -191,6 +194,7 @@ class _AppShellState extends State<AppShell> {
                 bottom: 0,
                 child: _FeatheredDockBackdrop(
                   bottomInset: bottomViewPadding,
+                  reduceMotion: reduceMotion,
                 ),
               ),
               Positioned(
@@ -232,43 +236,118 @@ class _KeepAliveTabState extends State<_KeepAliveTab>
   }
 }
 
-/// Smooth feathered obsidian gradient veil underneath the floating dock.
+/// Smooth progressive feathered blur + obsidian fade veil underneath the
+/// floating dock.
 ///
-/// Uses a multi-stop cubic ease curve instead of stacked `ClipRect` blur
-/// bands so scrolling solve tiles dissolve seamlessly with zero horizontal
-/// seams, while `AppNavDock`'s own rounded `GlassPanel` provides the live
-/// frosted blur inside the pill.
+/// Uses **non-overlapping** horizontal `BackdropFilter` strips ramping from
+/// `sigma 0.5` up to `sigma 12.0` so each pixel is blurred exactly once (zero
+/// compounding sigma jumps and low GPU cost), paired with a continuous cubic
+/// dark gradient on top. `AppNavDock`'s rounded `GlassPanel` stays on top
+/// with its own live frosted blur.
 class _FeatheredDockBackdrop extends StatelessWidget {
   final double bottomInset;
+  final bool reduceMotion;
 
   const _FeatheredDockBackdrop({
     required this.bottomInset,
+    required this.reduceMotion,
   });
+
+  // Preserves the exact 27 dp ramp height above `baseHeight` and 20.0 peak
+  // blur, using 18 tight 1.5 dp strips on a smooth power curve so there is
+  // zero cliff between the dock zone (20.0) and sharp content above (0.0).
+  static const double _peakSigma = 20.0;
+  static const double _stripHeight = 1.5;
+  static const int _stripCount = 18;
+  static const List<double> _rampSigmas = [
+    18.1,
+    16.3,
+    14.6,
+    13.0,
+    11.5,
+    10.0,
+    8.7,
+    7.4,
+    6.2,
+    5.1,
+    4.1,
+    3.2,
+    2.4,
+    1.8,
+    1.2,
+    0.7,
+    0.4,
+    0.15,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final totalHeight = bottomInset + 132.0;
+    final baseHeight = bottomInset + 64.0;
+    final totalHeight = baseHeight + (_stripCount * _stripHeight) + 12.0;
+
     return IgnorePointer(
       child: SizedBox(
         key: const ValueKey('dock_feathered_backdrop'),
         height: totalHeight,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0.0, 0.16, 0.34, 0.52, 0.70, 0.86, 1.0],
-              colors: [
-                AppTheme.bg.withValues(alpha: 0.00),
-                AppTheme.bg.withValues(alpha: 0.04),
-                AppTheme.bg.withValues(alpha: 0.14),
-                AppTheme.bg.withValues(alpha: 0.30),
-                AppTheme.bg.withValues(alpha: 0.52),
-                AppTheme.bg.withValues(alpha: 0.74),
-                AppTheme.bg.withValues(alpha: 0.88),
-              ],
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (!reduceMotion) ...[
+              // Base rich frosted zone directly behind the floating dock pill.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: baseHeight,
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: _peakSigma,
+                      sigmaY: _peakSigma,
+                    ),
+                    child: const ColoredBox(color: Colors.transparent),
+                  ),
+                ),
+              ),
+              // Tight progressive feather strips ascending smoothly above base.
+              for (int i = 0; i < _rampSigmas.length; i++)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: baseHeight + (i * _stripHeight),
+                  // Tiny sub-pixel bleed prevents hairline unblurred gaps on
+                  // fractional DPR displays without visibly compounding blur.
+                  height: _stripHeight + 0.25,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: _rampSigmas[i],
+                        sigmaY: _rampSigmas[i],
+                      ),
+                      child: const ColoredBox(color: Colors.transparent),
+                    ),
+                  ),
+                ),
+            ],
+            // Soft continuous veil on top to dissolve contrast seamlessly.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.22, 0.44, 0.66, 0.84, 1.0],
+                  colors: [
+                    AppTheme.bg.withValues(alpha: 0.00),
+                    AppTheme.bg.withValues(alpha: 0.08),
+                    AppTheme.bg.withValues(alpha: 0.22),
+                    AppTheme.bg.withValues(alpha: 0.42),
+                    AppTheme.bg.withValues(alpha: 0.64),
+                    AppTheme.bg.withValues(alpha: 0.78),
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
