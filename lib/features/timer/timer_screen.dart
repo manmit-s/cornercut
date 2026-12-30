@@ -378,18 +378,23 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     final scrambleAsync = ref.watch(scrambleControllerProvider);
     final activeNewestFirst =
         ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
+    final summary = ref.watch(activeStatsSummaryProvider);
     final allSolvesAsync = ref.watch(allActiveSolvesStreamProvider);
     final settingsAsync = ref.watch(settingsStreamProvider);
-    final chronological = activeNewestFirst.reversed.toList();
-    final statSolves = chronological.map((s) => s.toStatSolve()).toList();
-    final summary = StatsCalculator.computeSummary(statSolves);
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final isRunning = viewState.phase == TimerPhase.running;
+    final isIdle = viewState.phase == TimerPhase.idle;
+    final isArmed = viewState.phase == TimerPhase.holding ||
+        viewState.phase == TimerPhase.ready;
 
     final lastSolve = viewState.lastSolve;
     bool isNewBest = false;
     bool isPbAo5 = false;
     bool isPbAo12 = false;
     int? ao5DeltaCs;
-    if (lastSolve != null) {
+    if (isIdle && lastSolve != null) {
+      final chronological = activeNewestFirst.reversed.toList();
       final savedId = lastSolve.savedSolve?.id;
       final idx = savedId == null
           ? -1
@@ -439,11 +444,6 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         ? PbTier.single
         : (isPbAo5 ? PbTier.ao5 : (isPbAo12 ? PbTier.ao12 : null));
 
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final isRunning = viewState.phase == TimerPhase.running;
-    final isIdle = viewState.phase == TimerPhase.idle;
-    final isArmed = viewState.phase == TimerPhase.holding ||
-        viewState.phase == TimerPhase.ready;
     final scrambleText = scrambleAsync.value;
     final commentText = lastSolve?.savedSolve?.comment;
     final chromeOpacity = isRunning ? 0.0 : (isArmed ? 0.28 : 1.0);
