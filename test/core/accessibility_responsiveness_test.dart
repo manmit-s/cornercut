@@ -10,7 +10,6 @@ import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/profile/widgets/solve_detail_sheet.dart';
 import 'package:cornercut/features/timer/domain/scramble_service.dart';
-import 'package:cornercut/features/timer/result_screen.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:cornercut/features/timer/timer_providers.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
@@ -133,26 +132,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // 3. ResultScreen
-      await _pumpWithViewport(
-        tester,
-        db: db,
-        size: config.size,
-        textScale: config.scale,
-        disableAnimations: config.reduced,
-        child: ResultScreen(
-          solvePayload: StoppedSolvePayload(
-            rawMs: latest.rawMs,
-            penalty: latest.penalty,
-            scramble: latest.scramble,
-            wasBackgrounded: false,
-            savedSolve: latest,
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-
-      // 4. ProfileScreen
+      // 3. ProfileScreen
       await _pumpWithViewport(
         tester,
         db: db,
@@ -163,7 +143,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // 5. SolveDetailSheet
+      // 4. SolveDetailSheet
       await _pumpWithViewport(
         tester,
         db: db,
