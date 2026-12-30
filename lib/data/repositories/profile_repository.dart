@@ -13,6 +13,43 @@ const int kMaxAvatarSizeBytes = 2 * 1024 * 1024;
 /// Maximum allowed size in bytes for a picked local banner image (4 MB).
 const int kMaxBannerSizeBytes = 4 * 1024 * 1024;
 
+const Set<String> _reservedUsernames = {
+  'admin',
+  'administrator',
+  'cornercut',
+  'mod',
+  'moderator',
+  'official',
+  'support',
+  'system',
+};
+
+/// Validates a local `@handle` format without claiming global uniqueness.
+///
+/// Returns `null` when valid, or a short inline error message otherwise.
+/// Blank input is treated as optional (`null`) unless [allowEmpty] is false.
+String? validateUsernameFormat(String raw, {bool allowEmpty = true}) {
+  final stripped = raw.trim().replaceFirst(RegExp(r'^@+'), '').toLowerCase();
+  if (stripped.isEmpty) {
+    return allowEmpty ? null : 'Enter a handle (3–20 characters).';
+  }
+  if (stripped.length < 3 || stripped.length > 20) {
+    return 'Handle must be 3–20 characters.';
+  }
+  if (!RegExp(r'^[a-z0-9._]+$').hasMatch(stripped)) {
+    return 'Use only lowercase letters, numbers, dots, or underscores.';
+  }
+  if (stripped.startsWith('.') ||
+      stripped.endsWith('.') ||
+      stripped.contains('..')) {
+    return 'Handle cannot start, end, or repeat dots.';
+  }
+  if (_reservedUsernames.contains(stripped)) {
+    return 'That handle is reserved.';
+  }
+  return null;
+}
+
 /// Normalizes a raw username into a lowercase handle without leading `@` or spaces.
 String normalizeUsername(String raw) {
   final cleaned = raw

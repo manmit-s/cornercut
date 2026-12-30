@@ -4,6 +4,7 @@ import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/data/repositories/profile_repository.dart';
 import 'package:cornercut/features/profile/profile_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,7 +98,18 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
     if (_isBusy) {
       return;
     }
-    setState(() => _isBusy = true);
+    final rawUsername = _usernameController.text;
+    final normalized =
+        rawUsername.trim().isEmpty ? '' : normalizeUsername(rawUsername);
+    final handleError = validateUsernameFormat(normalized, allowEmpty: true);
+    if (handleError != null) {
+      setState(() => _errorMessage = handleError);
+      return;
+    }
+    setState(() {
+      _errorMessage = null;
+      _isBusy = true;
+    });
     try {
       await ref.read(profileRepositoryProvider).updateProfileDetails(
             displayName: _nameController.text,

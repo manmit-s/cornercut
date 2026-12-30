@@ -11,6 +11,12 @@ class Settings extends Table {
       integer().withDefault(const Constant(0))();
   TextColumn get activeEvent => text().withDefault(const Constant('333'))();
   TextColumn get focusEvent => text().withDefault(const Constant('333'))();
+  BoolColumn get onboardingCompleted =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get dismissedAnnouncementIds =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get cachedMetaJson => text().nullable()();
+  IntColumn get lastMetaFetchMs => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};

@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -71,6 +71,45 @@ class AppDatabase extends _$AppDatabase {
               'CREATE INDEX IF NOT EXISTS idx_custom_algs_case_id '
               'ON custom_algs (case_id)',
             );
+          }
+          if (from < 8) {
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.onboardingCompleted,
+            );
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.dismissedAnnouncementIds,
+            );
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.cachedMetaJson,
+            );
+            await _addColumnIfMissing(
+              migrator,
+              settings,
+              settings.lastMetaFetchMs,
+            );
+            // Skip onboarding automatically for existing users who already
+            // have solves or a customized profile display name.
+            final solveCountRows = await customSelect(
+              'SELECT COUNT(*) AS cnt FROM solves',
+            ).get();
+            final hasSolves =
+                (solveCountRows.singleOrNull?.read<int>('cnt') ?? 0) > 0;
+            final customProfileRows = await customSelect(
+              "SELECT COUNT(*) AS cnt FROM profiles WHERE display_name != 'Cuber'",
+            ).get();
+            final hasCustomProfile =
+                (customProfileRows.singleOrNull?.read<int>('cnt') ?? 0) > 0;
+            if (hasSolves || hasCustomProfile) {
+              await customStatement(
+                'UPDATE settings SET onboarding_completed = 1',
+              );
+            }
           }
         },
         beforeOpen: (details) async {

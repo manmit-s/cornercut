@@ -17,6 +17,8 @@ import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
 import 'package:cornercut/features/launch/launch_splash_overlay.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/timer/timer_screen.dart';
+import 'package:cornercut/features/updates/updates_providers.dart';
+import 'package:cornercut/features/updates/widgets/announcements_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
@@ -169,6 +171,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return 'GOOD EVENING';
   }
 
+  bool _didScheduleUpdatesCheck = false;
+
   void _openProfile(BuildContext context) {
     Navigator.of(context).push(buildAppRoute(const ProfileScreen()));
   }
@@ -201,6 +205,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         settingsAsync.hasValue) {
       _maybeTriggerStreakSplash(data, settingsAsync.requireValue);
     }
+    if (!_didScheduleUpdatesCheck &&
+        widget.isActive &&
+        !launchActive &&
+        settingsAsync.hasValue) {
+      _didScheduleUpdatesCheck = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          scheduleUpdatesRefresh(ref);
+        }
+      });
+    }
+    final updatesData = ref.watch(updatesViewDataProvider);
     final now = ref.watch(homeNowProvider)().toLocal();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasStreak = data.streakDays > 0;
@@ -292,9 +308,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                       ),
                                     ),
                                     const SizedBox(width: AppTheme.space12),
-                                    _ProfileAvatarButton(
-                                      profile: data.profile,
-                                      onTap: () => _openProfile(context),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        _UpdatesBellButton(
+                                          unreadCount: updatesData.unreadCount,
+                                          isCritical:
+                                              updatesData.hasCriticalUnread,
+                                          onTap: () =>
+                                              showAnnouncementsSheet(context),
+                                        ),
+                                        const SizedBox(width: AppTheme.space8),
+                                        _ProfileAvatarButton(
+                                          profile: data.profile,
+                                          onTap: () => _openProfile(context),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -733,6 +764,57 @@ class _GoalGlowSweepWrapperState extends State<_GoalGlowSweepWrapper>
 }
 
 /// Profile avatar button with breathing luminous electric-mint halo ring.
+class _UpdatesBellButton extends StatelessWidget {
+  final int unreadCount;
+  final bool isCritical;
+  final VoidCallback onTap;
+
+  const _UpdatesBellButton({
+    required this.unreadCount,
+    required this.isCritical,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasUnread = unreadCount > 0;
+    final dotColor = isCritical ? AppTheme.duel : AppTheme.primary;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        GlassIconButton(
+          key: const ValueKey('home_updates_bell'),
+          icon: CornerCutIconType.bell,
+          tooltip: hasUnread
+              ? 'Updates ($unreadCount unread)'
+              : 'Updates',
+          visualSize: 40,
+          iconSize: 19,
+          color: hasUnread ? AppTheme.textPrimary : AppTheme.textMuted,
+          onPressed: onTap,
+        ),
+        if (hasUnread)
+          Positioned(
+            top: 8,
+            right: 6,
+            child: IgnorePointer(
+              child: Container(
+                key: const ValueKey('home_updates_unread_dot'),
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppTheme.bg, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _ProfileAvatarButton extends StatelessWidget {
   final Profile profile;
   final VoidCallback onTap;
