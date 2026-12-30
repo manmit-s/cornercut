@@ -28,6 +28,7 @@ class GlassPanel extends StatelessWidget {
   final bool topBottomGlow;
   final bool diagonalSheen;
   final bool blur;
+  final double blurSigma;
   final double? width;
   final double? height;
   final BoxConstraints? constraints;
@@ -44,6 +45,7 @@ class GlassPanel extends StatelessWidget {
     this.topBottomGlow = false,
     this.diagonalSheen = true,
     this.blur = false,
+    this.blurSigma = 12,
     this.width,
     this.height,
     this.constraints,
@@ -240,7 +242,7 @@ class GlassPanel extends StatelessWidget {
       surface = ClipRRect(
         borderRadius: radius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
           child: surface,
         ),
       );
