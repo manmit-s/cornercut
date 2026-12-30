@@ -2,6 +2,7 @@ import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/learn/learn_providers.dart';
@@ -13,12 +14,16 @@ Future<String?> showAlgEditorDialog(
   BuildContext context, {
   PllCase? pllCase,
   OllCase? ollCase,
+  F2lCase? f2lCase,
   required String title,
   String initialAlgorithm = '',
 }) {
   assert(
-    (pllCase != null) != (ollCase != null),
-    'Provide exactly one of pllCase or ollCase.',
+    (pllCase != null ? 1 : 0) +
+            (ollCase != null ? 1 : 0) +
+            (f2lCase != null ? 1 : 0) ==
+        1,
+    'Provide exactly one of pllCase, ollCase, or f2lCase.',
   );
   return showDialog<String>(
     context: context,
@@ -26,6 +31,7 @@ Future<String?> showAlgEditorDialog(
     builder: (_) => AlgEditorDialog(
       pllCase: pllCase,
       ollCase: ollCase,
+      f2lCase: f2lCase,
       title: title,
       initialAlgorithm: initialAlgorithm,
     ),
@@ -39,6 +45,7 @@ Future<String?> showAlgEditorDialog(
 class AlgEditorDialog extends StatefulWidget {
   final PllCase? pllCase;
   final OllCase? ollCase;
+  final F2lCase? f2lCase;
   final String title;
   final String initialAlgorithm;
 
@@ -46,11 +53,15 @@ class AlgEditorDialog extends StatefulWidget {
     super.key,
     this.pllCase,
     this.ollCase,
+    this.f2lCase,
     required this.title,
     this.initialAlgorithm = '',
   }) : assert(
-          (pllCase != null) != (ollCase != null),
-          'Provide exactly one of pllCase or ollCase.',
+          (pllCase != null ? 1 : 0) +
+                  (ollCase != null ? 1 : 0) +
+                  (f2lCase != null ? 1 : 0) ==
+              1,
+          'Provide exactly one of pllCase, ollCase, or f2lCase.',
         );
 
   @override
@@ -76,6 +87,13 @@ class _AlgEditorDialogState extends State<AlgEditorDialog> {
     if (raw.trim().isEmpty) {
       return null;
     }
+    final f2l = widget.f2lCase;
+    if (f2l != null) {
+      return AlgCubeState.validateF2lAlgorithm(
+        algorithm: raw,
+        expectedState: f2l.expectedState,
+      );
+    }
     final oll = widget.ollCase;
     if (oll != null) {
       return AlgCubeState.validateOllAlgorithm(
@@ -90,6 +108,10 @@ class _AlgEditorDialogState extends State<AlgEditorDialog> {
   }
 
   String get _subtitle {
+    final f2l = widget.f2lCase;
+    if (f2l != null) {
+      return '${f2l.label} · ${f2lGroupLabel(f2l.group)}';
+    }
     final oll = widget.ollCase;
     if (oll != null) {
       return '${oll.label} · ${ollGroupLabel(oll.group)}';

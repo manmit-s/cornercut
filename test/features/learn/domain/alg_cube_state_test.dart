@@ -278,4 +278,55 @@ void main() {
       expect(rightAlg.warning, isNull);
     });
   });
+
+  group('F2L validation', () {
+    test('isF2lSolved ignores U layer but checks cross and all 4 F2L slots', () {
+      // Any LL alg (Sune, T-perm) leaves cross + all 4 F2L slots solved.
+      final sune = AlgCubeState.solved().applyAlgorithm("R U R' U R U2 R'");
+      expect(sune.isOllSolved(), isFalse);
+      expect(sune.isF2lSolved(), isTrue);
+
+      // Sexy move breaks FR pair -> NOT F2L solved.
+      final brokenFr = AlgCubeState.solved().applyAlgorithm("R U R' U'");
+      expect(brokenFr.isF2lSolved(), isFalse);
+
+      // Breaking FL slot -> NOT F2L solved.
+      final brokenFl = AlgCubeState.solved().applyAlgorithm("L' U' L");
+      expect(brokenFl.isF2lSolved(), isFalse);
+
+      // Trailing y rotation still resolves to canonical (D=W, F=G, R=O).
+      final rotated = sune.applyAlgorithm("y'");
+      expect(rotated.isF2lSolved(), isTrue);
+    });
+
+    test('validateF2lAlgorithm distinguishes syntax errors, unsolved, and valid F2L', () {
+      final basicInsert = AlgCubeState.solved().applyAlgorithm(
+        AlgCubeState.invertAlgorithm("R U R'"),
+      );
+      expect(basicInsert.isF2lSolved(), isFalse);
+
+      final syntaxErr = AlgCubeState.validateF2lAlgorithm(
+        algorithm: 'Z9 U',
+        expectedState: basicInsert.toNetState(),
+      );
+      expect(syntaxErr.isValidSyntax, isFalse);
+      expect(syntaxErr.solvesCase, isFalse);
+
+      final wrongAlg = AlgCubeState.validateF2lAlgorithm(
+        algorithm: 'U',
+        expectedState: basicInsert.toNetState(),
+      );
+      expect(wrongAlg.isValidSyntax, isTrue);
+      expect(wrongAlg.solvesCase, isFalse);
+      expect(wrongAlg.warning, isNotNull);
+
+      final rightAlg = AlgCubeState.validateF2lAlgorithm(
+        algorithm: "R U R'",
+        expectedState: basicInsert.toNetState(),
+      );
+      expect(rightAlg.isValidSyntax, isTrue);
+      expect(rightAlg.solvesCase, isTrue);
+      expect(rightAlg.warning, isNull);
+    });
+  });
 }

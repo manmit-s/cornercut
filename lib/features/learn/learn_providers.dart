@@ -1,5 +1,6 @@
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,6 +75,15 @@ class PllProgressSummary {
     );
   }
 
+  factory PllProgressSummary.fromF2lProgressMap(
+    Map<String, AlgProgress> progressMap,
+  ) {
+    return PllProgressSummary.forCaseIds(
+      f2lCases.map((c) => c.id),
+      progressMap,
+    );
+  }
+
   /// Fraction of cases marked mastered (0..1).
   double get fraction => total == 0 ? 0 : mastered / total;
 }
@@ -89,6 +99,24 @@ final ollProgressSummaryProvider = Provider<PllProgressSummary>((ref) {
       ref.watch(algProgressMapProvider).value ?? const <String, AlgProgress>{};
   return PllProgressSummary.fromOllProgressMap(progressMap);
 });
+
+final f2lProgressSummaryProvider = Provider<PllProgressSummary>((ref) {
+  final progressMap =
+      ref.watch(algProgressMapProvider).value ?? const <String, AlgProgress>{};
+  return PllProgressSummary.fromF2lProgressMap(progressMap);
+});
+
+/// Short human-readable label for an F2L filter chip.
+String f2lGroupLabel(F2lGroup group) {
+  return switch (group) {
+    F2lGroup.basic => 'Basic',
+    F2lGroup.topSide => 'Side U',
+    F2lGroup.whiteUp => 'White Up',
+    F2lGroup.cornerInSlot => 'Corner In',
+    F2lGroup.edgeInSlot => 'Edge In',
+    F2lGroup.bothInSlot => 'Both In',
+  };
+}
 
 /// Short human-readable label for a PLL family filter chip.
 String pllGroupLabel(PllGroup group) {
@@ -189,6 +217,43 @@ List<PllCase> filterPllCases(
     }
     return pllCase.label.toLowerCase().contains(normalizedQuery) ||
         pllCase.standardAlgorithm.toLowerCase().contains(normalizedQuery);
+  }).toList();
+}
+
+/// Resolves which algorithm is active for [f2lCase].
+ResolvedAlg resolveF2lAlgForCase({
+  required F2lCase f2lCase,
+  required AlgProgress progress,
+  required List<CustomAlg> customAlgs,
+}) {
+  final selectedId = progress.selectedAlgId;
+  if (selectedId != null) {
+    for (final custom in customAlgs) {
+      if (custom.id == selectedId && custom.caseId == f2lCase.id) {
+        return ResolvedAlg(algorithm: custom.algorithm, custom: custom);
+      }
+    }
+  }
+  return ResolvedAlg(algorithm: f2lCase.standardAlgorithm);
+}
+
+/// Filters F2L cases by optional [group] and case-insensitive [query].
+List<F2lCase> filterF2lCases(
+  List<F2lCase> cases, {
+  F2lGroup? group,
+  String query = '',
+}) {
+  final normalizedQuery = query.trim().toLowerCase();
+  return cases.where((f2lCase) {
+    if (group != null && f2lCase.group != group) {
+      return false;
+    }
+    if (normalizedQuery.isEmpty) {
+      return true;
+    }
+    return f2lCase.label.toLowerCase().contains(normalizedQuery) ||
+        f2lCase.number.toString() == normalizedQuery ||
+        f2lCase.standardAlgorithm.toLowerCase().contains(normalizedQuery);
   }).toList();
 }
 

@@ -3,6 +3,7 @@ import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/learn/learn_providers.dart';
@@ -10,6 +11,300 @@ import 'package:cornercut/features/learn/widgets/alg_case_diagram.dart';
 import 'package:cornercut/features/learn/widgets/alg_case_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// F2L algorithm browser: progress summary, search, group filters, and a
+/// lazy responsive grid of all 41 cases with isometric diagrams.
+class F2lSetScreen extends ConsumerStatefulWidget {
+  const F2lSetScreen({super.key});
+
+  @override
+  ConsumerState<F2lSetScreen> createState() => _F2lSetScreenState();
+}
+
+class _F2lSetScreenState extends ConsumerState<F2lSetScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  F2lGroup? _group;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _group = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progressMap =
+        ref.watch(algProgressMapProvider).value ??
+        const <String, AlgProgress>{};
+    final allCustom = ref.watch(customAlgsProvider).value ?? const <CustomAlg>[];
+    final summary = ref.watch(f2lProgressSummaryProvider);
+    final filtered = filterF2lCases(
+      f2lCases,
+      group: _group,
+      query: _query,
+    );
+
+    return AmbientBackdrop(
+      topLeftMist: true,
+      topRightMist: true,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          automaticallyImplyLeading: false,
+          leadingWidth: 58,
+          titleSpacing: 6,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: GlassIconButton(
+              icon: CornerCutIconType.arrowBack,
+              tooltip: 'Back',
+              visualSize: 38,
+              iconSize: 18,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          title: const Text('F2L'),
+        ),
+        body: SafeArea(
+          bottom: true,
+          child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.screenPadding,
+                  AppTheme.space8,
+                  AppTheme.screenPadding,
+                  AppTheme.space8,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    _PllSummaryCard(
+                      eyebrow: 'FIRST TWO LAYERS · FR SLOT',
+                      summary: summary,
+                    ),
+                    const SizedBox(height: AppTheme.space12),
+                    TextField(
+                      key: const ValueKey('f2l_search_field'),
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      textInputAction: TextInputAction.search,
+                      style: AppTheme.bodyStyle.copyWith(fontSize: 14),
+                      decoration: glassInputDecoration(
+                        hintText: 'Search F2L number or algorithm',
+                        prefixIcon: const Center(
+                          widthFactor: 1,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: 12, right: 8),
+                            child: CornerCutIcon(
+                              CornerCutIconType.search,
+                              color: AppTheme.textTertiary,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                          minHeight: 38,
+                        ),
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                key: const ValueKey('clear_f2l_search'),
+                                tooltip: 'Clear search',
+                                icon: const CornerCutIcon(
+                                  CornerCutIconType.close,
+                                  size: 16,
+                                  color: AppTheme.textMuted,
+                                ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.space12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _GroupChip(
+                            key: const ValueKey('f2l_filter_all'),
+                            label: 'All',
+                            selected: _group == null,
+                            onTap: () => setState(() => _group = null),
+                          ),
+                          for (final group in F2lGroup.values) ...[
+                            const SizedBox(width: AppTheme.space8),
+                            _GroupChip(
+                              key: ValueKey('f2l_filter_${group.name}'),
+                              label: f2lGroupLabel(group),
+                              selected: _group == group,
+                              onTap: () => setState(() => _group = group),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.space12),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 2),
+                      child: Text(
+                        '${filtered.length} of ${f2lCases.length} cases',
+                        style: AppTheme.monoDeltaStyle.copyWith(
+                          color: AppTheme.textTertiary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (filtered.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.screenPadding,
+                    0,
+                    AppTheme.screenPadding,
+                    AppTheme.space32,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: GlassPanel(
+                      key: const ValueKey('f2l_no_results'),
+                      borderRadius: AppTheme.cornerRadius,
+                      blur: true,
+                      padding: const EdgeInsets.all(AppTheme.space24),
+                      child: Column(
+                        children: [
+                          Text(
+                            'No F2L cases match.',
+                            textAlign: TextAlign.center,
+                            style: AppTheme.bodyStyle,
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                          Text(
+                            'Try a different search or group filter.',
+                            textAlign: TextAlign.center,
+                            style: AppTheme.labelStyle,
+                          ),
+                          const SizedBox(height: AppTheme.space16),
+                          GlassActionButton(
+                            key: const ValueKey('clear_f2l_filters'),
+                            tone: GlassTone.neutral,
+                            height: AppTheme.minTouchTarget,
+                            expand: false,
+                            onPressed: _clearFilters,
+                            child: const Text('Clear filters'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = AppTheme.space12;
+                    final width = constraints.crossAxisExtent -
+                        AppTheme.screenPadding * 2;
+                    final columns = width >= 620 ? 3 : 2;
+                    final rowCount = (filtered.length / columns).ceil();
+                    return SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.screenPadding,
+                        0,
+                        AppTheme.screenPadding,
+                        AppTheme.space32,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: rowCount,
+                        itemBuilder: (context, rowIndex) {
+                          final start = rowIndex * columns;
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: rowIndex + 1 < rowCount ? spacing : 0,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (int col = 0; col < columns; col++) ...[
+                                  if (col > 0)
+                                    const SizedBox(width: spacing),
+                                  Expanded(
+                                    child: start + col < filtered.length
+                                        ? _buildF2lCard(
+                                            context,
+                                            f2lCase: filtered[start + col],
+                                            progressMap: progressMap,
+                                            allCustom: allCustom,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildF2lCard(
+    BuildContext context, {
+    required F2lCase f2lCase,
+    required Map<String, AlgProgress> progressMap,
+    required List<CustomAlg> allCustom,
+  }) {
+    final progress = progressMap[f2lCase.id] ?? AlgProgress.empty(f2lCase.id);
+    final caseCustoms =
+        allCustom.where((custom) => custom.caseId == f2lCase.id).toList();
+    final resolved = resolveF2lAlgForCase(
+      f2lCase: f2lCase,
+      progress: progress,
+      customAlgs: caseCustoms,
+    );
+    final selectedValidation = resolved.isCustom
+        ? AlgCubeState.validateF2lAlgorithm(
+            algorithm: resolved.algorithm,
+            expectedState: f2lCase.expectedState,
+          )
+        : null;
+    final hasWarning = resolved.isCustom &&
+        (selectedValidation == null ||
+            !selectedValidation.isValidSyntax ||
+            !selectedValidation.solvesCase);
+
+    return _PllCaseCard(
+      key: ValueKey('f2l_case_${f2lCase.id}'),
+      label: f2lCase.label,
+      groupText: f2lGroupLabel(f2lCase.group),
+      setName: 'F2L',
+      diagram: F2lCaseDiagram(f2lCase: f2lCase),
+      status: progress.status,
+      isCustom: resolved.isCustom,
+      hasWarning: hasWarning,
+      onTap: () => showF2lCaseSheet(context, f2lCase),
+    );
+  }
+}
 
 /// OLL algorithm browser: progress summary, search, shape filters, and a
 /// lazy responsive grid of all 57 cases with diagrams and learning status.

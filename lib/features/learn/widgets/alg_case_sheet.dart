@@ -7,6 +7,7 @@ import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
 import 'package:cornercut/features/learn/learn_providers.dart';
@@ -69,19 +70,50 @@ Future<void> showOllCaseSheet(BuildContext context, OllCase ollCase) {
   );
 }
 
+/// Opens an F2L case's detail sheet as a frosted floating dialog.
+Future<void> showF2lCaseSheet(BuildContext context, F2lCase f2lCase) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: const Color(0xB807090A),
+    builder: (dialogContext) {
+      final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.88;
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPadding,
+          vertical: AppTheme.space24,
+        ),
+        child: GlassPanel(
+          borderRadius: AppTheme.sheetRadius,
+          blur: true,
+          mintBottomRim: true,
+          constraints: BoxConstraints(maxWidth: 420, maxHeight: maxHeight),
+          child: AlgCaseSheet(f2lCase: f2lCase),
+        ),
+      );
+    },
+  );
+}
+
 /// Detail sheet for one algorithm case: diagram, learning status, algorithm
 /// variants (built-in + custom), live validation warnings, and notes.
 class AlgCaseSheet extends ConsumerStatefulWidget {
   final PllCase? pllCase;
   final OllCase? ollCase;
+  final F2lCase? f2lCase;
 
   const AlgCaseSheet({
     super.key,
     this.pllCase,
     this.ollCase,
+    this.f2lCase,
   }) : assert(
-          (pllCase != null) != (ollCase != null),
-          'Provide exactly one of pllCase or ollCase.',
+          (pllCase != null ? 1 : 0) +
+                  (ollCase != null ? 1 : 0) +
+                  (f2lCase != null ? 1 : 0) ==
+              1,
+          'Provide exactly one of pllCase, ollCase, or f2lCase.',
         );
 
   @override
@@ -95,17 +127,26 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
   String? _syncedNote;
 
   bool get _isOll => widget.ollCase != null;
-  String get _caseId => _isOll ? widget.ollCase!.id : widget.pllCase!.id;
-  String get _caseLabel =>
-      _isOll ? widget.ollCase!.label : widget.pllCase!.label;
-  String get _groupLabel => _isOll
-      ? ollGroupLabel(widget.ollCase!.group)
-      : pllGroupLabel(widget.pllCase!.group);
-  String get _standardAlgorithm => _isOll
-      ? widget.ollCase!.standardAlgorithm
-      : widget.pllCase!.standardAlgorithm;
-  CubeNetState get _expectedState =>
-      _isOll ? widget.ollCase!.expectedState : widget.pllCase!.expectedState;
+  bool get _isF2l => widget.f2lCase != null;
+  String get _caseId => _isF2l
+      ? widget.f2lCase!.id
+      : (_isOll ? widget.ollCase!.id : widget.pllCase!.id);
+  String get _caseLabel => _isF2l
+      ? widget.f2lCase!.label
+      : (_isOll ? widget.ollCase!.label : widget.pllCase!.label);
+  String get _groupLabel => _isF2l
+      ? f2lGroupLabel(widget.f2lCase!.group)
+      : (_isOll
+            ? ollGroupLabel(widget.ollCase!.group)
+            : pllGroupLabel(widget.pllCase!.group));
+  String get _standardAlgorithm => _isF2l
+      ? widget.f2lCase!.standardAlgorithm
+      : (_isOll
+            ? widget.ollCase!.standardAlgorithm
+            : widget.pllCase!.standardAlgorithm);
+  CubeNetState get _expectedState => _isF2l
+      ? widget.f2lCase!.expectedState
+      : (_isOll ? widget.ollCase!.expectedState : widget.pllCase!.expectedState);
 
   @override
   void initState() {
@@ -238,6 +279,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
       context,
       pllCase: widget.pllCase,
       ollCase: widget.ollCase,
+      f2lCase: widget.f2lCase,
       title: 'Add custom algorithm',
     );
     if (algorithm == null || !mounted) {
@@ -270,6 +312,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
       context,
       pllCase: widget.pllCase,
       ollCase: widget.ollCase,
+      f2lCase: widget.f2lCase,
       title: 'Customize $_caseLabel',
       initialAlgorithm: _standardAlgorithm,
     );
@@ -303,6 +346,7 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
       context,
       pllCase: widget.pllCase,
       ollCase: widget.ollCase,
+      f2lCase: widget.f2lCase,
       title: 'Edit custom algorithm',
       initialAlgorithm: custom.algorithm,
     );
@@ -377,26 +421,37 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     final customForCase = allCustom
         .where((custom) => custom.caseId == _caseId)
         .toList();
-    final resolved = _isOll
-        ? resolveOllAlgForCase(
-            ollCase: widget.ollCase!,
+    final resolved = _isF2l
+        ? resolveF2lAlgForCase(
+            f2lCase: widget.f2lCase!,
             progress: progress,
             customAlgs: customForCase,
           )
-        : resolveAlgForCase(
-            pllCase: widget.pllCase!,
-            progress: progress,
-            customAlgs: customForCase,
-          );
-    final validation = _isOll
-        ? AlgCubeState.validateOllAlgorithm(
+        : (_isOll
+              ? resolveOllAlgForCase(
+                  ollCase: widget.ollCase!,
+                  progress: progress,
+                  customAlgs: customForCase,
+                )
+              : resolveAlgForCase(
+                  pllCase: widget.pllCase!,
+                  progress: progress,
+                  customAlgs: customForCase,
+                ));
+    final validation = _isF2l
+        ? AlgCubeState.validateF2lAlgorithm(
             algorithm: resolved.algorithm,
             expectedState: _expectedState,
           )
-        : AlgCubeState.validateAlgorithm(
-            algorithm: resolved.algorithm,
-            expectedState: _expectedState,
-          );
+        : (_isOll
+              ? AlgCubeState.validateOllAlgorithm(
+                  algorithm: resolved.algorithm,
+                  expectedState: _expectedState,
+                )
+              : AlgCubeState.validateAlgorithm(
+                  algorithm: resolved.algorithm,
+                  expectedState: _expectedState,
+                ));
 
     String? selectedWarning;
     if (resolved.isCustom) {
@@ -448,7 +503,9 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _isOll ? 'OLL CASE' : 'PLL CASE',
+                              _isF2l
+                                  ? 'F2L CASE'
+                                  : (_isOll ? 'OLL CASE' : 'PLL CASE'),
                               style: AppTheme.sectionLabelStyle.copyWith(
                                 fontSize: 10,
                               ),
@@ -460,9 +517,11 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _isOll
-                                  ? 'Orient yellow face while keeping F2L.'
-                                  : 'Arrows show where pieces move to solve.',
+                              _isF2l
+                                  ? 'Solve FR pair without breaking cross or slots.'
+                                  : (_isOll
+                                        ? 'Orient yellow face while keeping F2L.'
+                                        : 'Arrows show where pieces move to solve.'),
                               style: AppTheme.labelStyle.copyWith(
                                 fontSize: 11.5,
                                 color: AppTheme.textTertiary,
@@ -479,9 +538,11 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
             Center(
               child: SizedBox(
                 height: 176,
-                child: _isOll
-                    ? OllCaseDiagram(ollCase: widget.ollCase!)
-                    : AlgCaseDiagram(pllCase: widget.pllCase!),
+                child: _isF2l
+                    ? F2lCaseDiagram(f2lCase: widget.f2lCase!)
+                    : (_isOll
+                          ? OllCaseDiagram(ollCase: widget.ollCase!)
+                          : AlgCaseDiagram(pllCase: widget.pllCase!)),
               ),
             ),
             const SizedBox(height: AppTheme.space16),

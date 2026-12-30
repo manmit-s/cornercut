@@ -23,6 +23,7 @@ class LearnScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pllSummary = ref.watch(pllProgressSummaryProvider);
     final ollSummary = ref.watch(ollProgressSummaryProvider);
+    final f2lSummary = ref.watch(f2lProgressSummaryProvider);
 
     return AmbientBackdrop(
       topLeftMist: true,
@@ -101,11 +102,17 @@ class LearnScreen extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: AppTheme.space12),
-                const _UpcomingSetCard(
-                  key: ValueKey('learn_f2l_card'),
-                  label: 'F2L',
-                  subtitle: 'First Two Layers',
-                  caseCount: '41 cases',
+                _PllSetCard(
+                  key: const ValueKey('learn_f2l_card'),
+                  code: 'F2L',
+                  title: 'First Two Layers',
+                  caption: '41 cases · FR slot pairs & inserts',
+                  summary: f2lSummary,
+                  onOpen: () {
+                    Navigator.of(context).push(
+                      buildAppRoute(const F2lSetScreen()),
+                    );
+                  },
                 ),
                 const SizedBox(height: AppTheme.space12),
                 const _ZbllTeaserCard(),
@@ -309,82 +316,6 @@ class _HubProgressBar extends StatelessWidget {
             ),
             child: const SizedBox(height: 8),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UpcomingSetCard extends StatelessWidget {
-  final String label;
-  final String subtitle;
-  final String caseCount;
-
-  const _UpcomingSetCard({
-    super.key,
-    required this.label,
-    required this.subtitle,
-    required this.caseCount,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '$label, $caseCount, coming next',
-      child: GlassPanel(
-        borderRadius: 16,
-        tone: GlassTone.neutral,
-        diagonalSheen: false,
-        padding: const EdgeInsets.all(AppTheme.space16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      label,
-                      style: AppTheme.titleStyle.copyWith(
-                        fontSize: 20,
-                        color: AppTheme.textMuted,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppTheme.space8),
-                GlassPanel(
-                  borderRadius: 999,
-                  tone: GlassTone.neutral,
-                  diagonalSheen: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  child: Text(
-                    'COMING NEXT',
-                    style: AppTheme.monoDeltaStyle.copyWith(
-                      fontSize: 9.5,
-                      color: AppTheme.textMuted,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTheme.space8),
-            Text(
-              '$subtitle · $caseCount',
-              style: AppTheme.labelStyle.copyWith(
-                fontSize: 12.5,
-                color: AppTheme.textTertiary,
-                height: 1.35,
-              ),
-            ),
-          ],
         ),
       ),
     );

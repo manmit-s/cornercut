@@ -249,6 +249,82 @@ class AlgCubeState {
     );
   }
 
+  /// True when the white cross and all 4 F2L slots (FL, FR, BL, BR) are solved,
+  /// ignoring the entire yellow top layer and whole-cube orientation.
+  bool isF2lSolved() {
+    final s = List<CubeColor>.from(_stickers);
+    if (s[4] == CubeColor.yellow) {
+      // Already yellow-up.
+    } else if (s[31] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'x', 2);
+    } else if (s[22] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'x', 1);
+    } else if (s[49] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'x', 3);
+    } else if (s[40] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'z', 1);
+    } else if (s[13] == CubeColor.yellow) {
+      _applyRotationTurns(s, 'z', 3);
+    } else {
+      return false;
+    }
+
+    if (s[31] != CubeColor.white) {
+      return false;
+    }
+    for (int i = 0; i < 9; i++) {
+      if (s[27 + i] != CubeColor.white) {
+        return false;
+      }
+    }
+    for (final offset in const [9, 18, 36, 45]) {
+      final center = s[offset + 4];
+      for (int i = 3; i < 9; i++) {
+        if (s[offset + i] != center) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /// Validates syntax and whether [algorithm] solves the target F2L pair
+  /// while keeping the white cross and all other F2L slots intact.
+  static AlgValidation validateF2lAlgorithm({
+    required String algorithm,
+    required CubeNetState expectedState,
+  }) {
+    final parsed = parseAlgorithm(algorithm);
+    if (!parsed.isValid) {
+      return AlgValidation(
+        isValidSyntax: false,
+        solvesCase: false,
+        error: parsed.error,
+      );
+    }
+
+    final stickers = List<CubeColor>.from(expectedState.stickers);
+    _applyMoves(stickers, parsed.moves!);
+    final result = AlgCubeState._(stickers);
+
+    if (result.isF2lSolved()) {
+      return AlgValidation(
+        isValidSyntax: true,
+        solvesCase: true,
+        normalized: parsed.normalized,
+      );
+    }
+
+    return AlgValidation(
+      isValidSyntax: true,
+      solvesCase: false,
+      normalized: parsed.normalized,
+      warning:
+          'Not solved: this algorithm does not solve the FR pair while keeping '
+          'the cross and other F2L slots intact.',
+    );
+  }
+
   /// Validates syntax and whether [algorithm] solves [expectedState].
   ///
   /// When [allowPostAuf] is true, a trailing U-layer adjustment (any U turn)
