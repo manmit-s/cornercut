@@ -1,53 +1,43 @@
-import 'package:cornercut/app.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/features/bests/bests_screen.dart';
 import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_screen.dart';
-import 'package:cornercut/features/shell/stats_screen.dart';
-import 'package:cornercut/features/timer/timer_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Persistent tabs hosted inside [AppShell].
 enum AppTab {
   home,
-  stats,
+  history,
+  bests,
 }
 
 /// Declarative dock entry so future tabs (e.g. Learn, Friends) can be added to
 /// the list without rewriting [AppNavDock].
 class NavDockItem {
-  final String id;
+  final AppTab tab;
   final String label;
   final CornerCutIconType icon;
-  final AppTab? tab;
-  final bool isCenterAction;
 
-  const NavDockItem.tab({
-    required AppTab this.tab,
+  const NavDockItem({
+    required this.tab,
     required this.label,
     required this.icon,
-  })  : id = label,
-        isCenterAction = false;
-
-  const NavDockItem.action({
-    required this.id,
-    required this.label,
-    required this.icon,
-    this.isCenterAction = false,
-  }) : tab = null;
+  });
 }
 
-/// Root navigation shell with a frosted glass bottom dock (`Home | Solve | Stats`).
+/// Root navigation shell with a frosted glass bottom dock (`Home | History | Bests`).
 ///
-/// - `Home` and `Stats` stay mounted in an `IndexedStack` with per-tab
-///   `TickerMode` so state persists while hidden animations pause.
-/// - `Solve` is a raised centre action that pushes full-screen [TimerScreen]
-///   above the shell (dock hidden).
+/// - Each tab stays mounted in an `IndexedStack` with per-tab `TickerMode` so
+///   scroll position, filters, and search queries persist while hidden
+///   animations pause.
+/// - `History` and `Bests` omit Back buttons when embedded; `History` pushed
+///   from `TimerScreen` keeps its Back button, swipe-back, and has no dock.
 class AppShell extends StatefulWidget {
   /// Vertical clearance reserved for the dock above the bottom system inset.
-  static const double dockToastInset = 86.0;
+  static const double dockToastInset = 76.0;
 
   const AppShell({super.key});
 
@@ -57,21 +47,20 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   static const List<NavDockItem> _dockItems = [
-    NavDockItem.tab(
+    NavDockItem(
       tab: AppTab.home,
       label: 'Home',
       icon: CornerCutIconType.home,
     ),
-    NavDockItem.action(
-      id: 'solve',
-      label: 'Solve',
-      icon: CornerCutIconType.timer,
-      isCenterAction: true,
+    NavDockItem(
+      tab: AppTab.history,
+      label: 'History',
+      icon: CornerCutIconType.history,
     ),
-    NavDockItem.tab(
-      tab: AppTab.stats,
-      label: 'Stats',
-      icon: CornerCutIconType.stats,
+    NavDockItem(
+      tab: AppTab.bests,
+      label: 'Bests',
+      icon: CornerCutIconType.bests,
     ),
   ];
 
@@ -79,7 +68,6 @@ class _AppShellState extends State<AppShell> {
       HistorySelectionController();
 
   AppTab _activeTab = AppTab.home;
-  StatsSegment _statsSegment = StatsSegment.history;
 
   @override
   void dispose() {
@@ -91,22 +79,18 @@ class _AppShellState extends State<AppShell> {
     if (_activeTab == next) {
       return;
     }
-    _historySelectionController.exit();
+    // Never leave multi-select active in a hidden History view.
+    if (_activeTab == AppTab.history) {
+      _historySelectionController.exit();
+    }
     setState(() => _activeTab = next);
-  }
-
-  void _openTimer() {
-    _historySelectionController.exit();
-    Navigator.of(context).push(buildAppRoute(const TimerScreen()));
   }
 
   void _handlePopInvoked(bool didPop, Object? _) {
     if (didPop) {
       return;
     }
-    if (_activeTab == AppTab.stats &&
-        _statsSegment == StatsSegment.history &&
-        _historySelectionController.isActive) {
+    if (_activeTab == AppTab.history && _historySelectionController.isActive) {
       _historySelectionController.exit();
       return;
     }
@@ -134,14 +118,15 @@ class _AppShellState extends State<AppShell> {
                 child: HomeScreen(isActive: _activeTab == AppTab.home),
               ),
               TickerMode(
-                enabled: _activeTab == AppTab.stats,
-                child: StatsScreen(
-                  isActive: _activeTab == AppTab.stats,
+                enabled: _activeTab == AppTab.history,
+                child: HistoryScreen(
+                  embedded: true,
                   selectionController: _historySelectionController,
-                  onSegmentChanged: (segment) {
-                    _statsSegment = segment;
-                  },
                 ),
+              ),
+              TickerMode(
+                enabled: _activeTab == AppTab.bests,
+                child: const BestsScreen(embedded: true),
               ),
             ],
           ),
@@ -149,11 +134,6 @@ class _AppShellState extends State<AppShell> {
             items: _dockItems,
             activeTab: _activeTab,
             onTabSelected: _selectTab,
-            onActionTap: (id) {
-              if (id == 'solve') {
-                _openTimer();
-              }
-            },
           ),
         ),
       ),
@@ -166,14 +146,12 @@ class AppNavDock extends StatelessWidget {
   final List<NavDockItem> items;
   final AppTab activeTab;
   final ValueChanged<AppTab> onTabSelected;
-  final ValueChanged<String> onActionTap;
 
   const AppNavDock({
     super.key,
     required this.items,
     required this.activeTab,
     required this.onTabSelected,
-    required this.onActionTap,
   });
 
   @override
@@ -192,46 +170,27 @@ class AppNavDock extends StatelessWidget {
           heightFactor: 1.0,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                GlassPanel(
-                  borderRadius: 22,
-                  blur: true,
-                  mintBottomRim: true,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space8,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    children: [
-                      for (final item in items)
-                        Expanded(
-                          child: item.isCenterAction
-                              ? _CenterActionDockButton(
-                                  item: item,
-                                  reduceMotion: reduceMotion,
-                                  onTap: () => onActionTap(item.id),
-                                )
-                              : _TabDockButton(
-                                  item: item,
-                                  selected: item.tab == activeTab,
-                                  reduceMotion: reduceMotion,
-                                  onTap: () {
-                                    final tab = item.tab;
-                                    if (tab != null) {
-                                      onTabSelected(tab);
-                                    } else {
-                                      onActionTap(item.id);
-                                    }
-                                  },
-                                ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+            child: GlassPanel(
+              borderRadius: 22,
+              blur: true,
+              mintBottomRim: true,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.space8,
+                vertical: 5,
+              ),
+              child: Row(
+                children: [
+                  for (final item in items)
+                    Expanded(
+                      child: _TabDockButton(
+                        item: item,
+                        selected: item.tab == activeTab,
+                        reduceMotion: reduceMotion,
+                        onTap: () => onTabSelected(item.tab),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -273,7 +232,7 @@ class _TabDockButton extends StatelessWidget {
             curve: AppTheme.motionEaseOut,
             constraints: const BoxConstraints(
               minWidth: AppTheme.minTouchTarget,
-              minHeight: 54,
+              minHeight: 52,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             decoration: selected
@@ -309,93 +268,6 @@ class _TabDockButton extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CenterActionDockButton extends StatefulWidget {
-  final NavDockItem item;
-  final bool reduceMotion;
-  final VoidCallback onTap;
-
-  const _CenterActionDockButton({
-    required this.item,
-    required this.reduceMotion,
-    required this.onTap,
-  });
-
-  @override
-  State<_CenterActionDockButton> createState() =>
-      _CenterActionDockButtonState();
-}
-
-class _CenterActionDockButtonState extends State<_CenterActionDockButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      button: true,
-      label: widget.item.label,
-      excludeSemantics: true,
-      child: Transform.translate(
-        offset: const Offset(0, -10),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
-          child: AnimatedScale(
-            scale: widget.reduceMotion ? 1.0 : (_pressed ? 0.94 : 1.0),
-            duration: Duration(milliseconds: _pressed ? 65 : 130),
-            curve: AppTheme.motionSnap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: AppTheme.minTouchTarget,
-                minHeight: 54,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  GlassPanel(
-                    borderRadius: 18,
-                    tone: GlassTone.mint,
-                    emphasized: true,
-                    topBottomGlow: true,
-                    blur: true,
-                    width: 48,
-                    height: 44,
-                    child: Center(
-                      child: CornerCutIcon(
-                        widget.item.icon,
-                        size: 22,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      widget.item.label,
-                      maxLines: 1,
-                      style: AppTheme.labelStyle.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primary,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

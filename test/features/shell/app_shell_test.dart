@@ -13,7 +13,6 @@ import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
 import 'package:cornercut/features/profile/profile_screen.dart';
 import 'package:cornercut/features/shell/app_shell.dart';
-import 'package:cornercut/features/shell/stats_screen.dart';
 import 'package:cornercut/features/timer/domain/scramble_service.dart';
 import 'package:cornercut/features/timer/scramble_providers.dart';
 import 'package:cornercut/features/timer/timer_providers.dart';
@@ -120,26 +119,29 @@ void main() {
     await db.close();
   });
 
-  testWidgets('dock renders Home, Solve, and Stats with labels and 48dp targets', (
+  testWidgets('dock renders Home, History, and Bests with labels and 48dp targets', (
     tester,
   ) async {
     try {
       await _pumpShell(tester, db: db, now: fixedNow);
 
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Solve'), findsOneWidget);
-      expect(find.text('Stats'), findsOneWidget);
+      expect(find.text('History'), findsOneWidget);
+      expect(find.text('Bests'), findsOneWidget);
+      expect(find.text('Solve'), findsNothing);
+      expect(find.text('Stats'), findsNothing);
       expect(find.text('Learn'), findsNothing);
       expect(find.text('Friends'), findsNothing);
 
       // Verify >= 48dp tap targets for every dock item.
-      for (final label in ['Home', 'Solve', 'Stats']) {
+      for (final label in ['Home', 'History', 'Bests']) {
         final size = tester.getSize(find.bySemanticsLabel(label));
         expect(size.width, greaterThanOrEqualTo(48));
         expect(size.height, greaterThanOrEqualTo(48));
       }
 
-      // Home keeps Duels teaser and Profile avatar, removes History/Bests cards.
+      // Home keeps Start solving hero, Duels teaser, and Profile avatar; no old cards.
+      expect(find.text('Start solving'), findsOneWidget);
       expect(find.text('Duels'), findsOneWidget);
       expect(find.bySemanticsLabel('Profile'), findsOneWidget);
       expect(find.text('All solves'), findsNothing);
@@ -156,7 +158,7 @@ void main() {
     }
   });
 
-  testWidgets('Stats switches between embedded History and Bests with no Back button and keeps state', (
+  testWidgets('History and Bests tabs are embedded with no Back button, pause hidden animations, and keep state', (
     tester,
   ) async {
     try {
@@ -174,15 +176,14 @@ void main() {
 
       await _pumpShell(tester, db: db, now: fixedNow);
 
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(StatsScreen), findsOneWidget);
       expect(find.byType(HistoryScreen), findsOneWidget);
       expect(find.bySemanticsLabel('Back'), findsNothing);
 
-      // Hidden Home tab animations paused; active Stats/History animations run.
+      // Hidden Home tab animations paused.
       final homeTicker = tester.widget<TickerMode>(
         find
             .ancestor(
@@ -197,23 +198,26 @@ void main() {
       await tester.enterText(find.byType(TextField), 'PLL');
       await tester.pump();
 
-      // Switch to Bests segment -> no Back button, Bests active.
-      await tester.tap(find.text('Bests'));
+      // Switch to Bests tab -> no Back button, Bests active, History paused.
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(BestsScreen), findsOneWidget);
       expect(find.bySemanticsLabel('Back'), findsNothing);
       expect(find.text('BEST SINGLE'), findsOneWidget);
 
-      // Switch to Home and back to Stats -> selected segment (Bests) preserved.
-      await tester.tap(find.bySemanticsLabel('Home'));
-      await tester.pump();
-      await tester.tap(find.bySemanticsLabel('Stats'));
-      await tester.pump();
-      expect(find.text('BEST SINGLE'), findsOneWidget);
+      final historyTicker = tester.widget<TickerMode>(
+        find
+            .ancestor(
+              of: find.byType(HistoryScreen, skipOffstage: false),
+              matching: find.byType(TickerMode, skipOffstage: false),
+            )
+            .first,
+      );
+      expect(historyTicker.enabled, isFalse);
 
       // Switch back to History -> search query preserved.
-      await tester.tap(find.text('History'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller?.text, 'PLL');
@@ -222,7 +226,7 @@ void main() {
     }
   });
 
-  testWidgets('Solve pushes full-screen Timer without dock, and new solves appear in Stats immediately', (
+  testWidgets('new solves from Timer appear in History and Bests without restart', (
     tester,
   ) async {
     final clock = _FakeClock();
@@ -235,8 +239,9 @@ void main() {
 
       await _pumpShell(tester, db: db, now: fixedNow, clock: clock);
 
-      // Tap raised centre Solve action.
-      await tester.tap(find.bySemanticsLabel('Solve'));
+      // Open Timer via Home's Start solving hero card -> dock hidden.
+      await tester.ensureVisible(find.text('Start solving'));
+      await tester.tap(find.text('Start solving'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byType(TimerScreen), findsOneWidget);
@@ -258,18 +263,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
 
-      // Pop back to shell -> Stats immediately shows 9.45 without restart.
+      // Pop back to shell -> History and Bests immediately show 9.45.
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byType(AppNavDock), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('9.45'), findsWidgets);
 
-      await tester.tap(find.text('Bests'));
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('9.45'), findsWidgets);
@@ -278,7 +283,7 @@ void main() {
     }
   });
 
-  testWidgets('changing event updates Stats History and Bests', (tester) async {
+  testWidgets('changing event updates History and Bests tabs', (tester) async {
     try {
       await repo.saveSolve(
         event: '333',
@@ -300,7 +305,7 @@ void main() {
       );
 
       await _pumpShell(tester, db: db, now: fixedNow);
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -314,7 +319,7 @@ void main() {
       expect(find.text('4.22'), findsWidgets);
       expect(find.text('13.33'), findsNothing);
 
-      await tester.tap(find.text('Bests'));
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('4.22'), findsWidgets);
@@ -340,7 +345,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       // 2. Embedded History empty state
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('Start solving'));
@@ -352,7 +357,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       // 3. Embedded Bests empty state
-      await tester.tap(find.text('Bests'));
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('Start solving'));
@@ -364,7 +369,7 @@ void main() {
     }
   });
 
-  testWidgets('Back exits History selection first, then returns Stats -> Home, and switching exits selection', (
+  testWidgets('Back exits History selection first, then returns to Home, and switching tabs exits selection', (
     tester,
   ) async {
     try {
@@ -380,7 +385,7 @@ void main() {
       );
 
       await _pumpShell(tester, db: db, now: fixedNow);
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -390,22 +395,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
       expect(find.text('1 selected'), findsOneWidget);
 
-      // First Back exits selection mode, stays on Stats/History.
+      // First Back exits selection mode, stays on History.
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       expect(find.text('1 selected'), findsNothing);
-      expect(find.byType(StatsScreen), findsOneWidget);
+      expect(find.byType(HistoryScreen), findsOneWidget);
 
       // Re-enter selection, switch to Bests -> selection automatically exits.
       await tester.longPress(find.text('11.10').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       expect(find.text('1 selected'), findsOneWidget);
-      await tester.tap(find.text('Bests'));
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      await tester.tap(find.text('History'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       expect(find.text('1 selected'), findsNothing);
@@ -424,20 +429,22 @@ void main() {
       );
       expect(popScope.canPop, isTrue);
 
-      // On Stats (without selection), Back returns to Home.
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      // On Bests, Back returns to Home.
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
-      final popScopeOnStats = tester.widget<PopScope<Object?>>(
+      final popScopeOnBests = tester.widget<PopScope<Object?>>(
         find.byKey(const ValueKey('app_shell_pop_scope')),
       );
-      expect(popScopeOnStats.canPop, isFalse);
+      expect(popScopeOnBests.canPop, isFalse);
       await tester.binding.handlePopRoute();
       await tester.pump();
       final homeTicker = tester.widget<TickerMode>(
-        find.ancestor(
-          of: find.byType(HomeScreen),
-          matching: find.byType(TickerMode),
-        ).first,
+        find
+            .ancestor(
+              of: find.byType(HomeScreen, skipOffstage: false),
+              matching: find.byType(TickerMode, skipOffstage: false),
+            )
+            .first,
       );
       expect(homeTicker.enabled, isTrue);
     } finally {
@@ -450,11 +457,11 @@ void main() {
   ) async {
     try {
       await _pumpShell(tester, db: db, now: fixedNow);
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Save a solve while Home tab is hidden behind Stats.
+      // Save a solve while Home tab is hidden behind History.
       await repo.saveSolve(
         rawMs: 12500,
         penalty: SolvePenalty.none,
@@ -476,7 +483,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(StreakSplashOverlay), findsOneWidget);
       final settingsAfterVisible = await db.select(db.settings).getSingle();
-      expect(settingsAfterVisible.lastStreakCelebratedDate, localDateKey(fixedNow));
+      expect(
+        settingsAfterVisible.lastStreakCelebratedDate,
+        localDateKey(fixedNow),
+      );
     } finally {
       await _unmount(tester);
     }
@@ -517,11 +527,11 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.bySemanticsLabel('Stats'));
+      await tester.tap(find.bySemanticsLabel('History'));
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Bests'));
+      await tester.tap(find.bySemanticsLabel('Bests'));
       await tester.pump();
       expect(tester.takeException(), isNull);
     } finally {

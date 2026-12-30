@@ -70,9 +70,9 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - **Subtle UI polish:** Liquid electric-mint `DAILY FOCUS` tube with a one-shot 100% goal rim glow sweep, staggered Profile entrance, Bests gleam accents, smooth History state transitions, and full reduced-motion support (`MediaQuery.disableAnimationsOf`).
 
 ### Navigation Shell & Bottom Dock
-- Persistent frosted glass bottom dock: **`Home` | `Solve` (raised centre action) | `Stats`**, backed by a declarative item list so future destinations can be added cleanly.
-- `Home` and `Stats` stay mounted in an `IndexedStack` with per-tab `TickerMode` so scroll position, filters, search queries, and selected segment persist while hidden animations pause.
-- **`Solve`** pushes full-screen `TimerScreen` above the dock; **`Stats`** pairs embedded `History` and `Bests` (no Back buttons when embedded; Back and swipe-back stay intact when `History` is pushed from `Timer`).
+- Persistent frosted glass bottom dock: **`Home` | `History` | `Bests`**, backed by a declarative item list so future destinations can be added cleanly.
+- All three tabs stay mounted in an `IndexedStack` with per-tab `TickerMode` so scroll position, filters, and search queries persist while hidden animations pause.
+- Embedded `History` and `Bests` tabs omit Back buttons; `TimerScreen` opens full-screen above the dock from Home's `Start solving` card (and `History` pushed from `Timer` keeps its Back button, swipe-back, and has no dock).
 - Root-overlay `CornerCutToast` automatically clears the dock via `BottomDockScope`.
 
 ### Home Launchpad
@@ -81,7 +81,7 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - Dominant emerald glass **`Start solving`** hero card and coral **`Duels · SOON`** Arena teaser.
 
 ### Dedicated History Explorer
-- Clean header with compact **puzzle selector pill** and Start Timer action (no Back button when embedded inside `Stats`; keeps the frosted Back button and swipe-back when pushed from `Timer`).
+- Clean header with compact **puzzle selector pill** and Start Timer action (no Back button as a dock tab; keeps the frosted Back button and swipe-back when pushed from `Timer`).
 - Frosted telemetry strip (`AO5`, `AO12`, `BEST`, `MEAN`, `SOLVES`) and a glowing **`TREND · LAST 30`** sparkline with layered PB markers.
 - Search by comment or scramble, semantic filter chips (`All`, `PB`, `+2`, `DNF`, `Notes`), and a **`< X` / `> X`** time-cutoff filter dialog with input validation and quick presets.
 - **Multi-select & bulk delete:** Long-press any solve to select multiple solves and delete them at once with Undo.
@@ -160,7 +160,7 @@ cornercut/
 │   │   └── repositories/             # SolveRepository (atomic import/batch ops), ProfileRepository, SettingsRepository
 │   └── features/
 │       ├── launch/                   # 3s "You Are" + R U R' U' cold-launch splash overlay
-│       ├── shell/                    # AppShell (Home | Solve | Stats dock) & StatsScreen
+│       ├── shell/                    # AppShell (Home | History | Bests glass dock)
 │       ├── home/                     # Editorial launchpad, liquid Daily Focus tube, 3D cube, streak splash
 │       ├── timer/                    # State machine, per-event TNoodle queues, 2D net & SVG diagrams, PB overlays
 │       ├── history/                  # Sparkline, search, filters, multi-select, glass empty state, swipe-back

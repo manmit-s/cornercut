@@ -108,7 +108,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('Stats tab Bests segment shows BestsScreen instead of ProfileScreen', (
+  testWidgets('Bests dock tab shows BestsScreen instead of ProfileScreen', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -127,10 +127,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    await tester.tap(find.bySemanticsLabel('Stats'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Bests'));
+    await tester.tap(find.bySemanticsLabel('Bests'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
