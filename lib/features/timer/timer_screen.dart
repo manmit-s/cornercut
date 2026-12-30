@@ -5,7 +5,6 @@ import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
@@ -646,26 +645,16 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                                                 GestureDetector(
                                                   onTap: () => controller
                                                       .retryLastSolveSave(),
-                                                  child: Container(
+                                                  child: GlassPanel(
+                                                    tone: GlassTone.coral,
+                                                    borderRadius:
+                                                        AppTheme.chipRadius,
+                                                    diagonalSheen: false,
                                                     padding: const EdgeInsets
                                                         .symmetric(
                                                       horizontal:
                                                           AppTheme.space12,
                                                       vertical: 6,
-                                                    ),
-                                                    decoration: BoxDecoration(
-                                                      color: AppTheme.coralWash,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                        AppTheme.chipRadius,
-                                                      ),
-                                                      border: Border.all(
-                                                        color: AppTheme.duel
-                                                            .withValues(
-                                                          alpha: 0.55,
-                                                        ),
-                                                        width: 1,
-                                                      ),
                                                     ),
                                                     child: Text(
                                                       "Couldn't save solve. Tap to retry.",
@@ -1121,7 +1110,7 @@ class _CustomScrambleDialogState extends ConsumerState<_CustomScrambleDialog> {
                   const SizedBox(width: AppTheme.space8),
                   SizedBox(
                     width: 96,
-                    child: ChunkyButton(
+                    child: GlassActionButton(
                       height: AppTheme.minTouchTarget,
                       onPressed: _validating ? null : _apply,
                       child: const Text('Apply'),
@@ -1203,7 +1192,7 @@ class _CommentDialogState extends State<_CommentDialog> {
                 const SizedBox(width: AppTheme.space8),
                 SizedBox(
                   width: 96,
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
                     onPressed: () =>
                         Navigator.of(context).pop(_controller.text),

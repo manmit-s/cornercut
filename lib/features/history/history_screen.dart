@@ -5,7 +5,6 @@ import 'package:cornercut/app.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/stats_calculator.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
@@ -303,16 +302,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           child: _selectionMode
               ? SafeArea(
                   key: const ValueKey('history_selection_bar'),
-                  child: Container(
+                  child: GlassPanel(
+                    borderRadius: 0,
+                    blur: true,
+                    diagonalSheen: false,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppTheme.screenPadding,
                       vertical: AppTheme.space12,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: AppTheme.surfaceRaised,
-                      border: Border(
-                        top: BorderSide(color: AppTheme.borderStrong, width: 1),
-                      ),
                     ),
                     child: Row(
                       children: [
@@ -327,22 +323,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         const SizedBox(width: AppTheme.space12),
                         SizedBox(
                           width: 118,
-                          child: ChunkyButton(
+                          child: GlassActionButton(
                             height: AppTheme.minTouchTarget,
-                            variant: ChunkyButtonVariant.danger,
+                            tone: GlassTone.coral,
                             onPressed: activeSelectedCount == 0
                                 ? null
                                 : () => _deleteSelected(visibleIds),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 CornerCutIcon(
                                   CornerCutIconType.delete,
                                   size: 17,
-                                  color: AppTheme.onSemantic,
+                                  color: activeSelectedCount == 0
+                                      ? AppTheme.textMuted
+                                      : AppTheme.duel,
                                 ),
-                                SizedBox(width: 6),
-                                Text('Delete'),
+                                const SizedBox(width: 6),
+                                const Text('Delete'),
                               ],
                             ),
                           ),
@@ -545,14 +543,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.all(AppTheme.screenPadding),
                       sliver: SliverToBoxAdapter(
-                        child: Container(
+                        child: GlassPanel(
+                          borderRadius: AppTheme.cornerRadius,
+                          blur: true,
                           padding: const EdgeInsets.all(AppTheme.space24),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.cornerRadius),
-                            border: Border.all(color: AppTheme.border, width: 1),
-                          ),
                           child: Column(
                             children: [
                               Text(
@@ -566,8 +560,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 style: AppTheme.labelStyle,
                               ),
                               const SizedBox(height: AppTheme.space16),
-                              ChunkyButton(
-                                variant: ChunkyButtonVariant.secondary,
+                              GlassActionButton(
+                                tone: GlassTone.neutral,
                                 height: AppTheme.minTouchTarget,
                                 expand: false,
                                 onPressed: _clearFilters,
@@ -1292,11 +1286,12 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: ChunkyButton(
+                    child: GlassActionButton(
                       height: 44,
-                      variant: _operator == HistoryTimeOperator.lessThan
-                          ? ChunkyButtonVariant.selected
-                          : ChunkyButtonVariant.secondary,
+                      tone: _operator == HistoryTimeOperator.lessThan
+                          ? GlassTone.mint
+                          : GlassTone.neutral,
+                      emphasized: _operator == HistoryTimeOperator.lessThan,
                       onPressed: () {
                         setState(() => _operator = HistoryTimeOperator.lessThan);
                       },
@@ -1305,11 +1300,12 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                   ),
                   const SizedBox(width: AppTheme.space8),
                   Expanded(
-                    child: ChunkyButton(
+                    child: GlassActionButton(
                       height: 44,
-                      variant: _operator == HistoryTimeOperator.greaterThan
-                          ? ChunkyButtonVariant.selected
-                          : ChunkyButtonVariant.secondary,
+                      tone: _operator == HistoryTimeOperator.greaterThan
+                          ? GlassTone.mint
+                          : GlassTone.neutral,
+                      emphasized: _operator == HistoryTimeOperator.greaterThan,
                       onPressed: () {
                         setState(
                           () => _operator = HistoryTimeOperator.greaterThan,
@@ -1398,7 +1394,7 @@ class _TimeFilterDialogState extends State<_TimeFilterDialog> {
                   const SizedBox(width: AppTheme.space8),
                   SizedBox(
                     width: 96,
-                    child: ChunkyButton(
+                    child: GlassActionButton(
                       height: AppTheme.minTouchTarget,
                       onPressed: _apply,
                       child: const Text('Apply'),

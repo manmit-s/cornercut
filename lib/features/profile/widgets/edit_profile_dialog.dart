@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cornercut/core/theme/app_theme.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
@@ -296,7 +295,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
                 ),
                 const SizedBox(width: AppTheme.space8),
                 Expanded(
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
                     onPressed: _isBusy ? null : _saveProfile,
                     child: const Text('Save'),

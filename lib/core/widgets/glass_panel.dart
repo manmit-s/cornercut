@@ -801,6 +801,9 @@ class GlassActionButton extends StatefulWidget {
   final double height;
   final double borderRadius;
   final bool expand;
+  final bool emphasized;
+  final Color? inkColor;
+  final String? semanticsLabel;
 
   const GlassActionButton({
     super.key,
@@ -810,6 +813,9 @@ class GlassActionButton extends StatefulWidget {
     this.height = 50,
     this.borderRadius = 14,
     this.expand = true,
+    this.emphasized = true,
+    this.inkColor,
+    this.semanticsLabel,
   });
 
   @override
@@ -829,16 +835,22 @@ class _GlassActionButtonState extends State<GlassActionButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final inkColor = switch (widget.tone) {
-      GlassTone.mint => enabled ? AppTheme.primary : AppTheme.textMuted,
-      GlassTone.coral => enabled ? AppTheme.duel : AppTheme.textMuted,
-      GlassTone.amber => enabled ? AppTheme.streak : AppTheme.textMuted,
-      GlassTone.neutral => enabled ? AppTheme.textPrimary : AppTheme.textMuted,
-    };
+    final inkColor = !enabled
+        ? AppTheme.textMuted
+        : (widget.inkColor ??
+            switch (widget.tone) {
+              GlassTone.mint => AppTheme.primary,
+              GlassTone.coral => AppTheme.duel,
+              GlassTone.amber => AppTheme.streak,
+              GlassTone.neutral => widget.emphasized
+                  ? AppTheme.textPrimary
+                  : AppTheme.textMuted,
+            });
 
     return Semantics(
       button: true,
       enabled: enabled,
+      label: widget.semanticsLabel,
       child: AnimatedScale(
         scale: reduceMotion ? 1.0 : (_pressed && enabled ? 0.96 : 1.0),
         duration: Duration(milliseconds: _pressed ? 65 : 130),
@@ -855,8 +867,10 @@ class _GlassActionButtonState extends State<GlassActionButton> {
             child: GlassPanel(
               borderRadius: widget.borderRadius,
               tone: enabled ? widget.tone : GlassTone.neutral,
-              emphasized: enabled,
-              topBottomGlow: enabled && widget.tone == GlassTone.mint,
+              emphasized: enabled && widget.emphasized,
+              topBottomGlow: enabled &&
+                  widget.emphasized &&
+                  widget.tone == GlassTone.mint,
               blur: true,
               height: widget.height,
               width: widget.expand ? double.infinity : null,

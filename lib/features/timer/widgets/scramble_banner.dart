@@ -1,6 +1,5 @@
 import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
-import 'package:cornercut/core/widgets/chunky_button.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
@@ -183,8 +182,8 @@ class ScrambleBanner extends ConsumerWidget {
               style: AppTheme.bodyStyle,
             ),
             const SizedBox(height: AppTheme.space12),
-            ChunkyButton(
-              variant: ChunkyButtonVariant.secondary,
+            GlassActionButton(
+              tone: GlassTone.coral,
               height: AppTheme.minTouchTarget,
               expand: false,
               onPressed: () {
@@ -302,20 +301,13 @@ class ScrambleBanner extends ConsumerWidget {
                         );
 
                         if (overflows) {
-                          final overflowPrompt = Container(
+                          final overflowPrompt = GlassPanel(
                             width: double.infinity,
+                            borderRadius: AppTheme.chipRadius,
+                            diagonalSheen: false,
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppTheme.space12,
                               vertical: AppTheme.space8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceRaised,
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.chipRadius),
-                              border: Border.all(
-                                color: AppTheme.borderStrong,
-                                width: 1,
-                              ),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -479,20 +471,13 @@ class _LargeScrambleBanner extends StatelessWidget {
                 maxLines: maxLines,
               );
               final textWidget = overflows
-                  ? Container(
+                  ? GlassPanel(
                       width: double.infinity,
+                      borderRadius: AppTheme.chipRadius,
+                      diagonalSheen: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppTheme.space12,
                         vertical: AppTheme.space8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceRaised,
-                        borderRadius:
-                            BorderRadius.circular(AppTheme.chipRadius),
-                        border: Border.all(
-                          color: AppTheme.borderStrong,
-                          width: 1,
-                        ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -794,7 +779,7 @@ class _EnlargedScrambleTextDialog extends StatelessWidget {
                 const SizedBox(width: AppTheme.space8),
                 SizedBox(
                   width: 96,
-                  child: ChunkyButton(
+                  child: GlassActionButton(
                     height: AppTheme.minTouchTarget,
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Done'),
