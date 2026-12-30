@@ -19,6 +19,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Controller letting an embedding shell observe and explicitly exit
+/// `HistoryScreen` multi-select mode without relying on nested `PopScope`s.
+class HistorySelectionController extends ChangeNotifier {
+  bool _isActive = false;
+  VoidCallback? _onExit;
+
+  bool get isActive => _isActive;
+
+  void _attach(VoidCallback onExit) {
+    _onExit = onExit;
+  }
+
+  void _detach(VoidCallback onExit) {
+    if (_onExit == onExit) {
+      _onExit = null;
+    }
+    if (_isActive) {
+      _isActive = false;
+    }
+  }
+
+  void _setActive(bool active) {
+    if (_isActive == active) {
+      return;
+    }
+    _isActive = active;
+    notifyListeners();
+  }
+
+  /// Exits selection mode immediately if currently active.
+  void exit() {
+    if (!_isActive) {
+      return;
+    }
+    _onExit?.call();
+  }
+}
+
 /// Dedicated History screen inspired by compact 3-column solve grids,
 /// elevated with a live trend sparkline, comment search, semantic filters,
 /// day summaries, and grid/list views.
@@ -26,7 +64,19 @@ class HistoryScreen extends ConsumerStatefulWidget {
   /// When true, a right swipe on the body pops back to the underlying `TimerScreen`.
   final bool openedFromTimer;
 
-  const HistoryScreen({super.key, this.openedFromTimer = false});
+  /// When true, hides the Back button, disables swipe-back/nested `PopScope`,
+  /// and delegates Back-button exit to [selectionController].
+  final bool embedded;
+
+  /// Optional controller used by `AppShell` to observe/exit multi-select mode.
+  final HistorySelectionController? selectionController;
+
+  const HistoryScreen({
+    super.key,
+    this.openedFromTimer = false,
+    this.embedded = false,
+    this.selectionController,
+  });
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -52,6 +102,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   void _handleSwipeBackUpdate(DragUpdateDetails details) {
+    if (widget.embedded) {
+      return;
+    }
     final start = _swipeBackStart;
     if (start == null || _swipeBackTriggered) {
       return;
@@ -66,6 +119,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   void _handleSwipeBackEnd(DragEndDetails details) {
+    if (widget.embedded) {
+      _swipeBackStart = null;
+      return;
+    }
     if (_swipeBackStart != null &&
         !_swipeBackTriggered &&
         (details.primaryVelocity ?? 0) >= 360) {
@@ -76,7 +133,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    widget.selectionController?._attach(_exitSelectionMode);
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectionController != widget.selectionController) {
+      oldWidget.selectionController?._detach(_exitSelectionMode);
+      widget.selectionController?._attach(_exitSelectionMode);
+      widget.selectionController?._setActive(_selectionMode);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.selectionController?._detach(_exitSelectionMode);
     _searchController.dispose();
     super.dispose();
   }
@@ -88,13 +162,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         _selectedIds.add(initialId);
       }
     });
+    widget.selectionController?._setActive(true);
   }
 
   void _exitSelectionMode() {
+    if (!_selectionMode && _selectedIds.isEmpty) {
+      widget.selectionController?._setActive(false);
+      return;
+    }
     setState(() {
       _selectionMode = false;
       _selectedIds.clear();
     });
+    widget.selectionController?._setActive(false);
   }
 
   void _toggleSelection(String id) {
@@ -108,6 +188,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         _selectedIds.add(id);
       }
     });
+    widget.selectionController?._setActive(_selectionMode);
   }
 
   void _toggleSelectAll(List<Solve> visibleSolves) {
@@ -199,14 +280,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final allVisibleSelected =
         visibleIds.isNotEmpty && activeSelectedCount == visibleIds.length;
 
-    return PopScope(
-      canPop: !_selectionMode,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _selectionMode) {
-          _exitSelectionMode();
-        }
-      },
-      child: AmbientBackdrop(
+    final content = AmbientBackdrop(
         topLeftMist: true,
         topRightMist: true,
         child: Scaffold(
@@ -214,6 +288,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           appBar: _selectionMode
               ? AppBar(
                   backgroundColor: Colors.transparent,
+                  automaticallyImplyLeading: false,
                   leadingWidth: 58,
                   titleSpacing: 6,
                   leading: Padding(
@@ -251,18 +326,21 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 )
               : AppBar(
                   backgroundColor: Colors.transparent,
-                  leadingWidth: 58,
-                  titleSpacing: 6,
-                  leading: Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: GlassIconButton(
-                      icon: CornerCutIconType.arrowBack,
-                      tooltip: 'Back',
-                      visualSize: 38,
-                      iconSize: 18,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
+                  automaticallyImplyLeading: false,
+                  leadingWidth: widget.embedded ? 0 : 58,
+                  titleSpacing: widget.embedded ? AppTheme.screenPadding : 6,
+                  leading: widget.embedded
+                      ? null
+                      : Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: GlassIconButton(
+                            icon: CornerCutIconType.arrowBack,
+                            tooltip: 'Back',
+                            visualSize: 38,
+                            iconSize: 18,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        ),
                   title: const Text('History'),
                   actions: [
                     const Center(
@@ -355,21 +433,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
         body: GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: widget.openedFromTimer && !_selectionMode
-              ? _handleSwipeBackStart
-              : null,
-          onHorizontalDragUpdate: widget.openedFromTimer && !_selectionMode
-              ? _handleSwipeBackUpdate
-              : null,
-          onHorizontalDragEnd: widget.openedFromTimer && !_selectionMode
-              ? _handleSwipeBackEnd
-              : null,
-          onHorizontalDragCancel: widget.openedFromTimer && !_selectionMode
-              ? () {
-                  _swipeBackStart = null;
-                  _swipeBackTriggered = false;
-                }
-              : null,
+          onHorizontalDragStart:
+              widget.openedFromTimer && !widget.embedded && !_selectionMode
+                  ? _handleSwipeBackStart
+                  : null,
+          onHorizontalDragUpdate:
+              widget.openedFromTimer && !widget.embedded && !_selectionMode
+                  ? _handleSwipeBackUpdate
+                  : null,
+          onHorizontalDragEnd:
+              widget.openedFromTimer && !widget.embedded && !_selectionMode
+                  ? _handleSwipeBackEnd
+                  : null,
+          onHorizontalDragCancel:
+              widget.openedFromTimer && !widget.embedded && !_selectionMode
+                  ? () {
+                      _swipeBackStart = null;
+                      _swipeBackTriggered = false;
+                    }
+                  : null,
           child: SafeArea(
         child: data.totalSolves == 0
             ? _EmptyHistoryView(
@@ -613,7 +695,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
         ),
         ),
-      ),
+      );
+    if (widget.embedded) {
+      return content;
+    }
+    return PopScope(
+      canPop: !_selectionMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectionMode) {
+          _exitSelectionMode();
+        }
+      },
+      child: content,
     );
   }
 
@@ -1840,7 +1933,7 @@ class _EmptyHistoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppTheme.screenPadding),
         child: GlassPanel(
           borderRadius: 20,

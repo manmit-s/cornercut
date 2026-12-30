@@ -18,7 +18,10 @@ import 'package:material_ui/material_ui.dart';
 /// Dedicated Records / Bests screen showcasing personal record ladder,
 /// Sub-X barriers, pace distribution, PB single progression, and consistency.
 class BestsScreen extends ConsumerWidget {
-  const BestsScreen({super.key});
+  /// When true, hides the Back button (e.g. when embedded in the Stats tab).
+  final bool embedded;
+
+  const BestsScreen({super.key, this.embedded = false});
 
   String _formatDuration(int totalMs) {
     final totalSec = totalMs ~/ 1000;
@@ -182,18 +185,21 @@ class BestsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          leadingWidth: 58,
-          titleSpacing: 6,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: GlassIconButton(
-              icon: CornerCutIconType.arrowBack,
-              tooltip: 'Back',
-              visualSize: 38,
-              iconSize: 18,
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          ),
+          automaticallyImplyLeading: false,
+          leadingWidth: embedded ? 0 : 58,
+          titleSpacing: embedded ? AppTheme.screenPadding : 6,
+          leading: embedded
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: GlassIconButton(
+                    icon: CornerCutIconType.arrowBack,
+                    tooltip: 'Back',
+                    visualSize: 38,
+                    iconSize: 18,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
           title: const Text('Bests'),
           actions: const [
             Padding(
@@ -1139,12 +1145,20 @@ class _CleanRateCard extends StatelessWidget {
                   color: AppTheme.textTertiary,
                 ),
               ),
-              Text(
-                'OK $okPct% · +2 $plus2Pct% · DNF $dnfPct%',
-                style: AppTheme.monoDeltaStyle.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textMuted,
+              const SizedBox(width: AppTheme.space8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'OK $okPct% · +2 $plus2Pct% · DNF $dnfPct%',
+                    maxLines: 1,
+                    style: AppTheme.monoDeltaStyle.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1215,7 +1229,7 @@ class _EmptyBestsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppTheme.screenPadding),
         child: GlassPanel(
           borderRadius: 20,

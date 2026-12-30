@@ -11,8 +11,6 @@ import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/app_settings.dart';
 import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
-import 'package:cornercut/features/bests/bests_screen.dart';
-import 'package:cornercut/features/history/history_screen.dart';
 import 'package:cornercut/features/home/home_providers.dart';
 import 'package:cornercut/features/home/widgets/self_solving_cube.dart';
 import 'package:cornercut/features/home/widgets/streak_splash_overlay.dart';
@@ -27,7 +25,11 @@ import 'package:material_ui/material_ui.dart';
 /// Daily Focus glass card, dominant Start solving hero tile, and
 /// Quick Access bento.
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  /// False while this tab is hidden inside an `IndexedStack`, preventing the
+  /// streak splash from firing behind another tab.
+  final bool isActive;
+
+  const HomeScreen({super.key, this.isActive = true});
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -75,7 +77,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
     final launchActive = LaunchSplashScope.isActiveOf(context);
-    if (!isCurrentRoute || launchActive) {
+    if (!widget.isActive || !isCurrentRoute || launchActive) {
       return;
     }
     final now = ref.read(homeNowProvider)();
@@ -101,7 +103,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (!mounted) {
         return;
       }
-      if (!(ModalRoute.of(context)?.isCurrent ?? true) ||
+      if (!widget.isActive ||
+          !(ModalRoute.of(context)?.isCurrent ?? true) ||
           LaunchSplashScope.isActiveOf(context, listen: false)) {
         return;
       }
@@ -158,14 +161,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return 'GOOD EVENING';
   }
 
-  void _openHistory(BuildContext context) {
-    Navigator.of(context).push(buildAppRoute(const HistoryScreen()));
-  }
-
-  void _openBests(BuildContext context) {
-    Navigator.of(context).push(buildAppRoute(const BestsScreen()));
-  }
-
   void _openProfile(BuildContext context) {
     Navigator.of(context).push(buildAppRoute(const ProfileScreen()));
   }
@@ -191,7 +186,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Subscribing to ModalRoute ensures Home rebuilds immediately when popped back into view.
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
     final launchActive = LaunchSplashScope.isActiveOf(context);
-    if (isCurrentRoute && !launchActive && solvesReady && settingsAsync.hasValue) {
+    if (widget.isActive &&
+        isCurrentRoute &&
+        !launchActive &&
+        solvesReady &&
+        settingsAsync.hasValue) {
       _maybeTriggerStreakSplash(data, settingsAsync.requireValue);
     }
     final now = ref.watch(homeNowProvider)().toLocal();
@@ -580,7 +579,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           ),
                           const SizedBox(height: AppTheme.space24),
 
-                          // 5. Quick Access bento: 2 aligned utility cards + 1 full-width Arena card
+                          // 5. Upcoming Arena teaser (History & Bests live in Stats tab)
                           _stagger(
                             3,
                             Column(
@@ -592,46 +591,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                     bottom: AppTheme.space12,
                                   ),
                                   child: Text(
-                                    'QUICK ACCESS',
+                                    'ARENA',
                                     style: AppTheme.sectionLabelStyle,
                                   ),
                                 ),
-                                IntrinsicHeight(
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(
-                                        child: _CompactAccessCard(
-                                          title: 'History',
-                                          subtitle: 'All solves',
-                                          icon: const CornerCutIcon(
-                                            CornerCutIconType.history,
-                                            size: 21,
-                                            color: AppTheme.textPrimary,
-                                          ),
-                                          tone: GlassTone.neutral,
-                                          onTap: () => _openHistory(context),
-                                        ),
-                                      ),
-                                      const SizedBox(width: AppTheme.space12),
-                                      Expanded(
-                                        child: _CompactAccessCard(
-                                          title: 'Bests',
-                                          subtitle: 'Records',
-                                          icon: const CornerCutIcon(
-                                            CornerCutIconType.bests,
-                                            size: 21,
-                                            color: AppTheme.primary,
-                                          ),
-                                          tone: GlassTone.mint,
-                                          onTap: () => _openBests(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: AppTheme.space12),
                                 _ArenaTeaserBanner(
                                   onTap: () => _showDuelsComingSoon(context),
                                 ),
@@ -1496,79 +1459,6 @@ class _TactileGlassPressState extends State<_TactileGlassPress> {
           child: widget.child,
         ),
       ),
-    );
-  }
-}
-
-/// Sleek frosted glass action card used in the paired History / Bests row.
-class _CompactAccessCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final Widget icon;
-  final GlassTone tone;
-  final VoidCallback onTap;
-
-  const _CompactAccessCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.tone,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isMint = tone == GlassTone.mint;
-    return _TactileGlassPress(
-      onTap: onTap,
-      child: GlassPanel(
-          borderRadius: 18,
-          tone: GlassTone.neutral,
-          mintBottomRim: false,
-          constraints: const BoxConstraints(minHeight: 72),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.space12,
-            vertical: AppTheme.space12,
-          ),
-          child: Row(
-            children: [
-              GlassPanel(
-                borderRadius: 12,
-                tone: tone,
-                emphasized: isMint,
-                diagonalSheen: false,
-                width: 42,
-                height: 42,
-                child: Center(child: icon),
-              ),
-              const SizedBox(width: AppTheme.space12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.bodyStyle.copyWith(fontSize: 14.5),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.labelStyle.copyWith(
-                        fontSize: 11,
-                        color: AppTheme.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
     );
   }
 }
