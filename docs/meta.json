@@ -3,7 +3,7 @@
   "latestVersionCode": 2,
   "latestVersionName": "1.0.1",
   "minSupportedVersionCode": 1,
-  "updateUrl": "https://github.com/manmit-s/cornercut/releases/latest",
+  "updateUrl": "https://manmit-s.github.io/cornercut/",
   "updateNotes": "CornerCut v1.0.1 adds 444 verified CFOP algorithms across PLL, OLL, and F2L, a 1080x1350 shareable profile card, updated Ao50/Ao100 trimming, per-event Sub-X barriers, and JSON v2 backups.",
   "announcements": [
     {
