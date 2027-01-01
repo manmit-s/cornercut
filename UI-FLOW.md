@@ -112,7 +112,7 @@ Back navigation:
 
 ### Bests (`lib/features/bests/bests_screen.dart`)
 - **Per-event records:** `BEST SINGLE` hero card (opens `SolveDetailSheet`), `BEST AO5` with inline bracketed dropped solves, and `BEST MO3` / `AO12` / `AO50` / `AO100` cards opening tappable average window dialogs. Under the common timer convention (not a WCA rule), `Ao50` trims 3 from each end and `Ao100` trims 5 from each end (`Ao5`/`Ao12` trim 1); more DNFs than the trim count yields `DNF`.
-- **Insights:** `Sub-X Barriers`, p90 tail-clamped time distribution histogram, tappable `PB Single Progression` ledger, and consistency/volume strip (`σ`, longest streak, best day, total solving time, clean-rate bar).
+- **Insights:** Per-event `Sub-X Barriers` (hidden for `FMC` until move-count entry exists), p90 tail-clamped time distribution histogram, tappable `PB Single Progression` ledger, and consistency/volume strip (`σ`, longest streak, best day, total solving time, clean-rate bar).
 
 ### Profile & Settings (`lib/features/profile/profile_screen.dart`)
 - Customizable cover banner, overlapping avatar, display name, `@username`, compact `EventPickerPill`, unified streak & total solve counts, 2×2 `STATS` snapshot, and `WCA STATS · SOON` card.

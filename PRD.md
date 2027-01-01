@@ -27,7 +27,7 @@ Flutter, Android first. iOS is possible later.
 | Phase | Status | Features | Ready to move on when |
 | --- | --- | --- | --- |
 | **1. Offline Multi-Event Core** | **Shipped (`v1.0.0`)** | 16 official WCA events, TNoodle `0.20.0` scrambles & diagrams, full-screen Timer with inline results, 4-tab dock (`Home \| History \| Bests \| Learn`), 119 verified CFOP cases (PLL/OLL/F2L), local Profile, dark glass UI, launch splash & motion system | All acceptance checks and remaining accuracy polish pass on a real phone |
-| **2. Data Portability** | **Shipped (`v1.0.0`, v2 in `v1.0.1`)** | Multi-event Import & Export (CornerCut JSON v2 with Learn & opt-in profile, v1 compatible, csTimer JSON/CSV, CubeDesk JSON, Twisty Timer TXT/CSV) with per-puzzle selection and `Downloads/CornerCut/backups/` saves | Verified across real third-party timer exports |
+| **2. Data Portability** | **Shipped (`v1.0.0`, v2 in `v1.0.1`)** | Multi-event Import & Export (CornerCut JSON v2 with Learn & opt-in profile, v1 compatible, ID-less penalty-mismatch protection keeping local penalty by default, csTimer JSON/CSV, CubeDesk JSON, Twisty Timer TXT/CSV) with per-puzzle selection and `Downloads/CornerCut/backups/` saves | Verified across real third-party timer exports |
 | **3. Accounts & Sync** | **Upcoming** | Sign-in, cloud sync, conflict-safe backup (local DB stays source of truth) | Data survives reinstall and syncs without duplicates |
 | **4. Community** | **Planned** | Follow cubers, scramble of the day, leaderboards | Reporting, blocking, and account deletion work |
 | **5. Async Duels & Engagement** | **Planned** | 1v1 non-live (async) same-scramble races, "Cubing Unwrapped", WCA ID stat linking | Races resolve fairly when one player is offline |
