@@ -9,8 +9,14 @@ import 'package:uuid/uuid.dart';
 class SolveRepository {
   final AppDatabase _db;
   final Uuid _uuid;
+  final DateTime Function() _now;
 
-  SolveRepository(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+  SolveRepository(
+    this._db, {
+    Uuid? uuid,
+    DateTime Function()? now,
+  })  : _uuid = uuid ?? const Uuid(),
+        _now = now ?? DateTime.now;
 
   /// Watches all non-deleted solves across **all** events, ordered newest first.
   Stream<List<Solve>> watchAllActiveSolves() {
@@ -87,7 +93,7 @@ class SolveRepository {
     String? comment,
     DateTime? createdAt,
   }) async {
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     final createdUtc = (createdAt ?? nowUtc).toUtc();
     final normalizedComment = _normalizeComment(comment);
     final solve = Solve(
@@ -125,7 +131,7 @@ class SolveRepository {
       return null;
     }
 
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         penalty: Value(penalty),
@@ -143,7 +149,7 @@ class SolveRepository {
     }
 
     final normalized = _normalizeComment(comment);
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         comment: Value(normalized),
@@ -159,7 +165,7 @@ class SolveRepository {
 
   /// Soft-deletes a solve by setting `deletedAt` to UTC now.
   Future<void> softDeleteSolve(String id) async {
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         deletedAt: Value(nowUtc),
@@ -174,7 +180,7 @@ class SolveRepository {
     if (idList.isEmpty) {
       return;
     }
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await _db.transaction(() async {
       for (int i = 0; i < idList.length; i += 500) {
         final end = (i + 500) < idList.length ? i + 500 : idList.length;
@@ -191,7 +197,7 @@ class SolveRepository {
 
   /// Restores a previously soft-deleted solve for Undo support.
   Future<void> restoreSolve(String id) async {
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         deletedAt: const Value(null),
@@ -206,7 +212,7 @@ class SolveRepository {
     if (idList.isEmpty) {
       return;
     }
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await _db.transaction(() async {
       for (int i = 0; i < idList.length; i += 500) {
         final end = (i + 500) < idList.length ? i + 500 : idList.length;
