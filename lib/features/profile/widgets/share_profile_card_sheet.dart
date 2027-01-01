@@ -12,7 +12,6 @@ import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/home/home_providers.dart';
-import 'package:cornercut/features/updates/domain/app_meta.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,6 +171,8 @@ class _ShareProfileCardSheetState extends ConsumerState<ShareProfileCardSheet> {
 
     final avatarPath = profile.avatarPath;
     final hasAvatar = avatarPath != null && File(avatarPath).existsSync();
+    final bannerPath = profile.bannerPath;
+    final hasBanner = bannerPath != null && File(bannerPath).existsSync();
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -248,6 +249,7 @@ class _ShareProfileCardSheetState extends ConsumerState<ShareProfileCardSheet> {
                           totalSolves: allSolvesNewestFirst.length,
                           showHandle: _showHandle,
                           avatarFile: hasAvatar ? File(avatarPath) : null,
+                          bannerFile: hasBanner ? File(bannerPath) : null,
                         ),
                       ),
                     ),
@@ -400,6 +402,7 @@ class ProfileCardCanvas extends StatelessWidget {
   final int totalSolves;
   final bool showHandle;
   final File? avatarFile;
+  final File? bannerFile;
 
   const ProfileCardCanvas({
     super.key,
@@ -410,6 +413,7 @@ class ProfileCardCanvas extends StatelessWidget {
     required this.totalSolves,
     required this.showHandle,
     this.avatarFile,
+    this.bannerFile,
   });
 
   @override
@@ -435,6 +439,38 @@ class ProfileCardCanvas extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
+            // Optional profile banner header faded smoothly into obsidian canvas
+            if (bannerFile != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 158,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.file(
+                      bannerFile!,
+                      fit: BoxFit.cover,
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x990A0C0E),
+                            Color(0x550A0C0E),
+                            Color(0xD90A0C0E),
+                            Color(0xFF0A0C0E),
+                          ],
+                          stops: [0.0, 0.32, 0.78, 1.0],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             // Soft ambient emerald mist blooms (no BackdropFilter for reliable capture)
             const DecoratedBox(
               decoration: BoxDecoration(
@@ -763,9 +799,9 @@ class ProfileCardCanvas extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'cornercut v$kAppVersionName',
+                        'manmit-s.github.io/cornercut',
                         style: AppTheme.monoDeltaStyle.copyWith(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w500,
                           color: AppTheme.textTertiary,
                         ),

@@ -132,6 +132,13 @@ void main() {
         ),
         findsOneWidget, // Ao5 of 10.0, 10.5, 11.0, 11.5, 12.0
       );
+      expect(
+        find.descendant(
+          of: find.byType(ProfileCardCanvas),
+          matching: find.text('manmit-s.github.io/cornercut'),
+        ),
+        findsOneWidget,
+      );
 
       // Toggle @handle OFF -> removed from card canvas completely.
       final handleToggle = find.byKey(const ValueKey('share_card_handle_toggle'));
