@@ -238,8 +238,22 @@ export default function PrivacyPolicyPage() {
               </p>
               <ul className="list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-ink-muted">
                 <li>
-                  <strong className="text-ink">Export:</strong> Save backups
-                  anytime from <span className="text-ink">Profile → Settings → Export solves</span>.
+                  <strong className="text-ink">No automatic OS backups:</strong>{" "}
+                  Android Auto Backup (cloud backup) and device-to-device
+                  transfer are both disabled in the app manifest so your solves,
+                  notes, and Learn data are not copied silently to Google Drive
+                  or another device.
+                </li>
+                <li>
+                  <strong className="text-ink">Export:</strong> Save manual
+                  backups anytime from{" "}
+                  <span className="text-ink">
+                    Profile → Settings → Export solves
+                  </span>
+                  . CornerCut JSON v2 backups can include solves, Learn
+                  progress, custom algorithms, and your display name /{" "}
+                  <code className="font-mono text-[13px] text-ink">@handle</code>{" "}
+                  (avatar and banner image files are never included).
                 </li>
                 <li>
                   <strong className="text-ink">Delete solves:</strong> Delete
