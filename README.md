@@ -114,7 +114,7 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 
 ### Design System & Engineering
 - **Smoked-obsidian glass UI:** Custom `GlassPanel`, `GlassIconButton`, `GlassActionButton`, `AmbientBackdrop`, and `glassInputDecoration` primitives featuring translucent gradients, double-beveled specular hairline rims, selective `BackdropFilter` blur on hero/modal surfaces only (keeping dense grids fast), and zero pure black (`#000000`) or pure white (`#FFFFFF`).
-- **Custom vector iconography:** **36 bespoke** 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs — zero Material `Icons.*` usages remain in `lib/`.
+- **Custom vector iconography:** **37 bespoke** 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs — zero Material `Icons.*` usages remain in `lib/`.
 - **Root-overlay `CornerCutToast`:** Slide/fade/scale floating notifications with a live draining countdown bar, swipe-down dismiss, and deterministic auto-dismiss even with an `Undo` action.
 - **Adaptive Android launcher icon:** Supersampled chamfered 3×3 CornerCut emblem with API 26+ adaptive icon layers.
 - **Exact arithmetic & 15k-solve performance:** Raw solve times are stored in integer milliseconds; averages and means use zero-allocation `Int32List` loops with integer centisecond half-up rounding, truncating singles to hundredths before `+2`, counting `DNF` as worst, and rounding values over 10 minutes to whole seconds. History day sections flatten into a single lazy `SliverList.builder`, and `activeStatsSummaryProvider` caches summaries so 15,000+ solves scroll smoothly at 120 Hz.
@@ -185,7 +185,7 @@ cornercut/
 │   │   ├── models/                   # WcaEvent catalog (16 events) & scramble formatting
 │   │   ├── theme/                    # Design tokens, color palette, typography, ThemeData
 │   │   ├── utils/                    # Time formatter, StatsCalculator, haptics/semantics
-│   │   └── widgets/                  # GlassPanel, EventPickerSheet, CornerCutIcon (36 glyphs), Toast, StreakFlame
+│   │   └── widgets/                  # GlassPanel, EventPickerSheet, CornerCutIcon (37 glyphs), Toast, StreakFlame
 │   ├── data/
 │   │   ├── database/                 # Drift AppDatabase (v8), generated code, idempotent migrations
 │   │   ├── models/                   # Solve, Profile, AppSettings, AlgProgress, CustomAlg
@@ -272,7 +272,7 @@ CornerCut is intentionally evolving step by step without sacrificing offline tim
 | **2. Data Portability** | **Complete (`v1.0.0`, v2 in `v1.0.1`)** | Multi-event Import & Export ([docs/archive/IMPORT-EXPORT-PLAN.md](docs/archive/IMPORT-EXPORT-PLAN.md)) for CornerCut JSON v2 (solves + optional Learn & profile text, v1 compatible), csTimer, CubeDesk, Twisty Timer & CSV with `Downloads/CornerCut/backups/` saves |
 | **3. Learn CFOP & 120 Hz Perf** | **Complete** | Floating 4-tab dock (`sigma: 22` pill frost + gradient veil), lazy History slivers, zero-alloc stats, and 119 verified **PLL / OLL / F2L** cases with custom algs & procedural diagrams |
 | **4. Release, Updates & Web** | **Complete** | Signed `v1.0.0` release CI/CD (`release.yml`), editorial onboarding, static `docs/meta.json` announcements, Next.js GitHub Pages site & Privacy Policy |
-| **5. Accuracy & Polish** | **In progress** | Common timer convention `Ao50`/`Ao100` trim (3/5 per end, not a WCA rule), per-event `Sub-X` barriers (hidden for `FMC`), ID-less penalty-mismatch dedup (local kept by default), Android Auto Backup & D2D transfer disabled, and open Android 12 / 60 Hz dock lag profiling |
+| **5. Accuracy & Polish** | **In progress** | Common timer convention `Ao50`/`Ao100` trim (3/5 per end, not a WCA rule), per-event `Sub-X` barriers (hidden for `FMC`), shareable `1080×1350` profile card PNG, ID-less penalty-mismatch dedup (local kept by default), Android Auto Backup & D2D transfer disabled, and open Android 12 / 60 Hz dock lag profiling |
 | **6. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
 | **7. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
 | **8. Live 1v1 Duels & Expansion** | **Later** | Real-time 1v1 duels, WCA ID stat linking, ZBLL expansion, Google Play Store launch |

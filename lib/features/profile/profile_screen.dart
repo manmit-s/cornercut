@@ -10,6 +10,7 @@ import 'package:cornercut/features/data_transfer/widgets/export_solves_dialog.da
 import 'package:cornercut/features/data_transfer/widgets/import_solves_dialog.dart';
 import 'package:cornercut/features/profile/profile_providers.dart';
 import 'package:cornercut/features/profile/widgets/edit_profile_dialog.dart';
+import 'package:cornercut/features/profile/widgets/share_profile_card_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
@@ -171,6 +172,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                       visualSize: 42,
                       iconSize: 20,
                       onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+
+                  // Floating top-right share profile card button
+                  Positioned(
+                    top: topInset + AppTheme.space8,
+                    right: AppTheme.space12,
+                    child: GlassIconButton(
+                      key: const ValueKey('profile_share_card_button'),
+                      icon: CornerCutIconType.share,
+                      tooltip: 'Share profile card',
+                      visualSize: 42,
+                      iconSize: 19,
+                      onPressed: () => showShareProfileCardSheet(context),
                     ),
                   ),
 

@@ -9,7 +9,7 @@ Current screen architecture, navigation flows, visual tokens, and motion referen
 - **Surface layering:** Translucent glass panels (`GlassPanel`, `GlassIconButton`, `GlassActionButton`) over `AmbientBackdrop`, with subtle double-beveled hairline rims and selective `BackdropFilter` blur on hero/modal surfaces only (keeping dense grids fast). Zero pure black (`#000000`) or pure white (`#FFFFFF`).
 - **Timer purity:** The whole screen is the touch area. While solving, all scrambles, diagrams, stats, and hints fade out so only the clock remains.
 - **Cubers' notation:** Dropped solves in an average sit in brackets, e.g. `(9.00) 10.00 10.01 10.01 (15.00)`. `+2` shows a trailing `+`, e.g. `14.34+`. Times over 10 minutes round half-up to whole seconds, e.g. `10:05`.
-- **Custom iconography:** 36 bespoke 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs (no Material `Icons.*` in `lib/`).
+- **Custom iconography:** 37 bespoke 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs (no Material `Icons.*` in `lib/`).
 
 ## 2. Design Tokens (`lib/core/theme/app_theme.dart`)
 
@@ -115,7 +115,7 @@ Back navigation:
 - **Insights:** Per-event `Sub-X Barriers` (hidden for `FMC` until move-count entry exists), p90 tail-clamped time distribution histogram, tappable `PB Single Progression` ledger, and consistency/volume strip (`σ`, longest streak, best day, total solving time, clean-rate bar).
 
 ### Profile & Settings (`lib/features/profile/profile_screen.dart`)
-- Customizable cover banner, overlapping avatar, display name, `@username`, compact `EventPickerPill`, unified streak & total solve counts, 2×2 `STATS` snapshot, and `WCA STATS · SOON` card.
+- Customizable cover banner, overlapping avatar, display name, `@username`, compact `EventPickerPill`, unified streak & total solve counts, 2×2 `STATS` snapshot, `WCA STATS · SOON` card, and a `Share` button opening the **`1080×1350` PNG profile card** preview (with event picker and `@handle` visibility toggle).
 - **`SETTINGS`:** `Inspection` toggle, `PB to chase` event selector, `Import solves` dialog, and `Export solves` dialog (both offer per-puzzle selection with `Select all` / `Deselect all`).
 
 ### Floating Modals
