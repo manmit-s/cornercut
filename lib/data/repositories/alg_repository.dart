@@ -1,5 +1,6 @@
 import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -40,23 +41,33 @@ class AlgRepository {
     await _updateProgress(caseId, note: Value<String?>(normalized));
   }
 
-  /// Selects a custom algorithm for [caseId], or `null` for the built-in.
-  Future<void> selectAlg(String caseId, String? customAlgId) async {
-    if (customAlgId != null) {
+  /// Selects a built-in alternative (`builtin:<caseId>:<n>`), a custom
+  /// algorithm UUID for [caseId], or `null` for the primary built-in.
+  Future<void> selectAlg(String caseId, String? algId) async {
+    if (algId != null && !isBuiltInAlgId(algId)) {
       final custom = await (_db.select(_db.customAlgs)
             ..where(
-              (t) => t.id.equals(customAlgId) & t.deletedAt.isNull(),
+              (t) => t.id.equals(algId) & t.deletedAt.isNull(),
             ))
           .getSingleOrNull();
       if (custom == null || custom.caseId != caseId) {
         throw ArgumentError.value(
-          customAlgId,
-          'customAlgId',
+          algId,
+          'algId',
           'Custom algorithm not found for case $caseId.',
         );
       }
     }
-    await _updateProgress(caseId, selectedAlgId: Value<String?>(customAlgId));
+    if (algId != null &&
+        isBuiltInAlgId(algId) &&
+        !algId.startsWith('builtin:$caseId:')) {
+      throw ArgumentError.value(
+        algId,
+        'algId',
+        'Built-in algorithm does not belong to case $caseId.',
+      );
+    }
+    await _updateProgress(caseId, selectedAlgId: Value<String?>(algId));
   }
 
   /// Watches all active custom algorithms, oldest first.
@@ -347,9 +358,14 @@ class AlgRepository {
         String? resolvedAlgId;
         final rawSelected = c.selectedAlgId;
         if (rawSelected != null && rawSelected.isNotEmpty) {
-          final mappedId = algIdMap[rawSelected] ?? rawSelected;
-          if (activeAlgsById[mappedId] == caseId) {
-            resolvedAlgId = mappedId;
+          if (isBuiltInAlgId(rawSelected) &&
+              rawSelected.startsWith('builtin:$caseId:')) {
+            resolvedAlgId = rawSelected;
+          } else {
+            final mappedId = algIdMap[rawSelected] ?? rawSelected;
+            if (activeAlgsById[mappedId] == caseId) {
+              resolvedAlgId = mappedId;
+            }
           }
         }
 

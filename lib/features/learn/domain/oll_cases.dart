@@ -1,3 +1,4 @@
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 
 /// OLL case families used for the Learn filter chips.
@@ -26,6 +27,8 @@ class OllCase {
   final String label;
   final OllGroup group;
   final String standardAlgorithm;
+  final String standardTag;
+  final List<BuiltInAlg> alternativeAlgorithms;
   final CubeNetState expectedState;
 
   const OllCase({
@@ -34,8 +37,16 @@ class OllCase {
     required this.label,
     required this.group,
     required this.standardAlgorithm,
+    this.standardTag = 'Standard',
+    this.alternativeAlgorithms = const [],
     required this.expectedState,
   });
+
+  /// Primary standard algorithm followed by all curated built-in alternatives.
+  List<BuiltInAlg> get allBuiltInAlgorithms => [
+        BuiltInAlg(id: null, algorithm: standardAlgorithm, tag: standardTag),
+        ...alternativeAlgorithms,
+      ];
 }
 
 /// Builds an OLL [CubeNetState] from an independent top-down yellow mask.

@@ -301,5 +301,33 @@ void main() {
       expect(second.skipped, 2);
       expect((await repo.getProgress('T')).note, 'incoming note');
     });
+
+    test('persists and imports valid builtin: IDs and rejects wrong-case builtin: IDs', () async {
+      await repo.selectAlg('T', 'builtin:T:1');
+      expect((await repo.getProgress('T')).selectedAlgId, 'builtin:T:1');
+
+      expect(
+        () => repo.selectAlg('T', 'builtin:H:1'),
+        throwsArgumentError,
+      );
+
+      final res = await repo.importLearnProgress([
+        AlgProgress(
+          caseId: 'Ua',
+          status: AlgProgressStatus.learning,
+          selectedAlgId: 'builtin:Ua:2',
+          updatedAt: DateTime.utc(2026, 12, 10),
+        ),
+        AlgProgress(
+          caseId: 'Ub',
+          status: AlgProgressStatus.learning,
+          selectedAlgId: 'builtin:WRONG:1',
+          updatedAt: DateTime.utc(2026, 12, 10),
+        ),
+      ]);
+      expect(res.applied, 2);
+      expect((await repo.getProgress('Ua')).selectedAlgId, 'builtin:Ua:2');
+      expect((await repo.getProgress('Ub')).selectedAlgId, isNull);
+    });
   });
 }

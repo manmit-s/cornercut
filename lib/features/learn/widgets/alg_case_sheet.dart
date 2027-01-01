@@ -7,6 +7,7 @@ import 'package:cornercut/core/widgets/glass_panel.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
@@ -144,6 +145,11 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
       : (_isOll
             ? widget.ollCase!.standardAlgorithm
             : widget.pllCase!.standardAlgorithm);
+  List<BuiltInAlg> get _builtInOptions => _isF2l
+      ? widget.f2lCase!.allBuiltInAlgorithms
+      : (_isOll
+            ? widget.ollCase!.allBuiltInAlgorithms
+            : widget.pllCase!.allBuiltInAlgorithms);
   CubeNetState get _expectedState => _isF2l
       ? widget.f2lCase!.expectedState
       : (_isOll ? widget.ollCase!.expectedState : widget.pllCase!.expectedState);
@@ -262,9 +268,9 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     );
   }
 
-  Future<void> _selectBuiltIn() async {
+  Future<void> _selectBuiltIn([String? algId]) async {
     await _runAction(
-      () => ref.read(algRepositoryProvider).selectAlg(_caseId, null),
+      () => ref.read(algRepositoryProvider).selectAlg(_caseId, algId),
     );
   }
 
@@ -307,14 +313,14 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
     );
   }
 
-  Future<void> _customizeBuiltIn() async {
+  Future<void> _customizeBuiltIn([String? sourceAlgorithm]) async {
     final algorithm = await showAlgEditorDialog(
       context,
       pllCase: widget.pllCase,
       ollCase: widget.ollCase,
       f2lCase: widget.f2lCase,
       title: 'Customize $_caseLabel',
-      initialAlgorithm: _standardAlgorithm,
+      initialAlgorithm: sourceAlgorithm ?? _standardAlgorithm,
     );
     if (algorithm == null || !mounted) {
       return;
@@ -625,33 +631,52 @@ class _AlgCaseSheetState extends ConsumerState<AlgCaseSheet> {
               ],
             ),
             const SizedBox(height: AppTheme.space8),
-            _AlgorithmCard(
-              key: const ValueKey('builtin_alg_card'),
-              title: 'Built-in',
-              algorithm: _standardAlgorithm,
-              selected: !resolved.isCustom,
-              onSelect: _selectBuiltIn,
-              actions: [
-                GlassIconButton(
-                  key: const ValueKey('copy_builtin_alg'),
-                  icon: CornerCutIconType.copy,
-                  tooltip: 'Copy built-in algorithm',
-                  visualSize: 34,
-                  iconSize: 15,
-                  color: AppTheme.textMuted,
-                  onPressed: () => _copyAlgorithm(_standardAlgorithm),
-                ),
-                GlassIconButton(
-                  key: const ValueKey('customize_builtin_alg'),
-                  icon: CornerCutIconType.edit,
-                  tooltip: 'Customize built-in algorithm',
-                  visualSize: 34,
-                  iconSize: 15,
-                  color: AppTheme.textMuted,
-                  onPressed: _customizeBuiltIn,
-                ),
-              ],
-            ),
+            for (int i = 0; i < _builtInOptions.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppTheme.space8),
+              _AlgorithmCard(
+                key: _builtInOptions[i].isPrimary
+                    ? const ValueKey('builtin_alg_card')
+                    : ValueKey('builtin_alg_${_builtInOptions[i].id}'),
+                title: _builtInOptions[i].isPrimary ? 'Built-in' : 'Alt $i',
+                tag: _builtInOptions[i].tag,
+                algorithm: _builtInOptions[i].algorithm,
+                selected: !resolved.isCustom &&
+                    resolved.builtInId == _builtInOptions[i].id,
+                onSelect: () => _selectBuiltIn(_builtInOptions[i].id),
+                actions: [
+                  GlassIconButton(
+                    key: _builtInOptions[i].isPrimary
+                        ? const ValueKey('copy_builtin_alg')
+                        : ValueKey('copy_builtin_alg_${_builtInOptions[i].id}'),
+                    icon: CornerCutIconType.copy,
+                    tooltip: _builtInOptions[i].isPrimary
+                        ? 'Copy built-in algorithm'
+                        : 'Copy alternative algorithm',
+                    visualSize: 34,
+                    iconSize: 15,
+                    color: AppTheme.textMuted,
+                    onPressed: () =>
+                        _copyAlgorithm(_builtInOptions[i].algorithm),
+                  ),
+                  GlassIconButton(
+                    key: _builtInOptions[i].isPrimary
+                        ? const ValueKey('customize_builtin_alg')
+                        : ValueKey(
+                            'customize_builtin_alg_${_builtInOptions[i].id}',
+                          ),
+                    icon: CornerCutIconType.edit,
+                    tooltip: _builtInOptions[i].isPrimary
+                        ? 'Customize built-in algorithm'
+                        : 'Customize alternative algorithm',
+                    visualSize: 34,
+                    iconSize: 15,
+                    color: AppTheme.textMuted,
+                    onPressed: () =>
+                        _customizeBuiltIn(_builtInOptions[i].algorithm),
+                  ),
+                ],
+              ),
+            ],
             for (int i = 0; i < customForCase.length; i++) ...[
               const SizedBox(height: AppTheme.space8),
               _AlgorithmCard(
@@ -852,6 +877,7 @@ class _WarningBanner extends StatelessWidget {
 
 class _AlgorithmCard extends StatelessWidget {
   final String title;
+  final String? tag;
   final String algorithm;
   final bool selected;
   final VoidCallback onSelect;
@@ -860,6 +886,7 @@ class _AlgorithmCard extends StatelessWidget {
   const _AlgorithmCard({
     super.key,
     required this.title,
+    this.tag,
     required this.algorithm,
     required this.selected,
     required this.onSelect,
@@ -915,20 +942,55 @@ class _AlgorithmCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppTheme.space8),
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        style: AppTheme.labelStyle.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: selected
-                              ? AppTheme.primary
-                              : AppTheme.textPrimary,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.labelStyle.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: selected
+                                  ? AppTheme.primary
+                                  : AppTheme.textPrimary,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (tag != null && tag!.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppTheme.mintWash
+                                  : AppTheme.surfaceRaised,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: selected
+                                    ? AppTheme.primary.withValues(alpha: 0.45)
+                                    : AppTheme.borderStrong,
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              tag!,
+                              maxLines: 1,
+                              style: AppTheme.monoDeltaStyle.copyWith(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: selected
+                                    ? AppTheme.primary
+                                    : AppTheme.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   ...actions,

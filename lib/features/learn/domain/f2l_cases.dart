@@ -1,3 +1,4 @@
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 
 /// F2L case families used for the Learn filter chips.
@@ -28,6 +29,8 @@ class F2lCase {
   final F2lEdgeSlot edgeSlot;
   final String edgeGreenFace;
   final String standardAlgorithm;
+  final String standardTag;
+  final List<BuiltInAlg> alternativeAlgorithms;
   final CubeNetState expectedState;
 
   const F2lCase({
@@ -40,8 +43,16 @@ class F2lCase {
     required this.edgeSlot,
     required this.edgeGreenFace,
     required this.standardAlgorithm,
+    this.standardTag = 'Standard',
+    this.alternativeAlgorithms = const [],
     required this.expectedState,
   });
+
+  /// Primary standard algorithm followed by all curated built-in alternatives.
+  List<BuiltInAlg> get allBuiltInAlgorithms => [
+        BuiltInAlg(id: null, algorithm: standardAlgorithm, tag: standardTag),
+        ...alternativeAlgorithms,
+      ];
 }
 
 // Face offsets in CubeNetState: U=0, R=9, F=18, D=27, L=36, B=45.
