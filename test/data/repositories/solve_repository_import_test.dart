@@ -112,5 +112,20 @@ void main() {
       ),
       isFalse,
     );
+
+    final baseKey = solveBaseFingerprint(
+      event: '333',
+      rawMs: 12000,
+      scramble: 'R   U',
+      createdAt: t,
+    );
+    expect(keys.byBaseFingerprint[baseKey]?.id, 'a');
+    expect(keys.byBaseFingerprint[baseKey]?.penalty, SolvePenalty.none);
+
+    final updated = await repo.updatePenalties([
+      (id: 'a', penalty: SolvePenalty.plus2),
+    ]);
+    expect(updated, 1);
+    expect((await repo.getSolveById('a'))?.penalty, SolvePenalty.plus2);
   });
 }

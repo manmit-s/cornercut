@@ -59,6 +59,20 @@ String normalizeScrambleForFingerprint(String scramble) {
   return scramble.trim().replaceAll(RegExp(r'\s+'), ' ');
 }
 
+/// Builds a penalty-agnostic identity key `(event, rawMs, createdAtSec,
+/// normalizedScramble)` so ID-less imports never duplicate a solve whose
+/// penalty was edited locally.
+String solveBaseFingerprint({
+  required String event,
+  required int rawMs,
+  required String scramble,
+  required DateTime createdAt,
+}) {
+  final sec = createdAt.toUtc().millisecondsSinceEpoch ~/ 1000;
+  final normScramble = normalizeScrambleForFingerprint(scramble);
+  return '$event|$rawMs|$sec|$normScramble';
+}
+
 /// Builds a cross-event deduplication key matching `(event, rawMs, penalty,
 /// normalizedScramble, createdAtSec)` so identical scrambles in distinct events
 /// (e.g. `333` vs `333oh`) never collide.

@@ -348,4 +348,79 @@ void main() {
       await tester.pump(Duration.zero);
     }
   });
+
+  testWidgets('ID-less re-import after penalty edit never duplicates and keeps local penalty by default', (
+    tester,
+  ) async {
+    // User already imported this solve and edited its penalty locally to +2.
+    await repo.saveSolve(
+      id: 'local-1',
+      event: '333',
+      rawMs: 11200,
+      penalty: SolvePenalty.plus2,
+      scramble: "R U R' U'",
+      createdAt: DateTime.fromMillisecondsSinceEpoch(1735390000 * 1000, isUtc: true),
+    );
+
+    // Same csTimer file still has penalty 0 (ok), plus one genuinely new solve.
+    fakeFiles.nextPick = const PickedTransferFile(
+      name: 'cstimer_reimport.txt',
+      content: '''
+{
+  "session1": [
+    [[0, 11200], "R U R' U'", "edited", 1735390000],
+    [[0, 12500], "F2 L2", "new", 1735390060]
+  ],
+  "properties": {
+    "sessionData": "{\\"1\\":{\\"name\\":\\"Main 3x3\\",\\"opt\\":{\\"scrType\\":\\"333\\"}}}"
+  }
+}
+''',
+    );
+
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            transferFileServiceProvider.overrideWithValue(fakeFiles),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => ElevatedButton(
+                  onPressed: () => startImportSolvesFlow(context, ref),
+                  child: const Text('Open Import'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Import'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+      await tester.pumpAndSettle();
+
+      // Shows opt-in toggle defaulting OFF; only the 1 new solve is queued.
+      expect(find.text('Update penalties from backup'), findsOneWidget);
+      expect(find.text('Import 1 solve'), findsOneWidget);
+
+      await tester.tap(find.text('Import 1 solve'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final solves = await repo.getAllActiveSolves();
+      expect(solves.length, 2); // NO duplicate created
+      final local = solves.firstWhere((s) => s.id == 'local-1');
+      expect(local.penalty, SolvePenalty.plus2); // local penalty preserved
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
 }

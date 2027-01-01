@@ -227,15 +227,46 @@ class SolveRepository {
     });
   }
 
-  /// Returns cross-event deduplication fingerprints and exact IDs for active solves
-  /// across **all** WCA events (uses zero SQL bind parameters for 50k+ scalability).
-  Future<({Set<String> ids, Set<String> fingerprints})>
-      getExistingImportKeys() async {
+  /// Updates penalties on multiple solves inside a single transaction.
+  Future<int> updatePenalties(
+    List<({String id, SolvePenalty penalty})> updates,
+  ) async {
+    if (updates.isEmpty) {
+      return 0;
+    }
+    final nowUtc = _now().toUtc();
+    return _db.transaction(() async {
+      var changed = 0;
+      for (final u in updates) {
+        final count = await (_db.update(_db.solves)
+              ..where((t) => t.id.equals(u.id)))
+            .write(
+          SolvesCompanion(
+            penalty: Value(u.penalty),
+            updatedAt: Value(nowUtc),
+          ),
+        );
+        changed += count;
+      }
+      return changed;
+    });
+  }
+
+  /// Returns cross-event deduplication fingerprints, exact IDs, and
+  /// penalty-agnostic base keys for active solves across **all** WCA events
+  /// (uses zero SQL bind parameters for 50k+ scalability).
+  Future<
+      ({
+        Set<String> ids,
+        Set<String> fingerprints,
+        Map<String, ({String id, SolvePenalty penalty})> byBaseFingerprint,
+      })> getExistingImportKeys() async {
     final rows = await (_db.select(_db.solves)
           ..where((t) => t.deletedAt.isNull()))
         .get();
     final ids = <String>{};
     final fingerprints = <String>{};
+    final byBaseFingerprint = <String, ({String id, SolvePenalty penalty})>{};
     for (final row in rows) {
       ids.add(row.id);
       fingerprints.add(
@@ -247,8 +278,22 @@ class SolveRepository {
           createdAt: row.createdAt,
         ),
       );
+      final baseFp = solveBaseFingerprint(
+        event: row.event,
+        rawMs: row.rawMs,
+        scramble: row.scramble,
+        createdAt: row.createdAt,
+      );
+      byBaseFingerprint.putIfAbsent(
+        baseFp,
+        () => (id: row.id, penalty: row.penalty),
+      );
     }
-    return (ids: ids, fingerprints: fingerprints);
+    return (
+      ids: ids,
+      fingerprints: fingerprints,
+      byBaseFingerprint: byBaseFingerprint,
+    );
   }
 
   /// Atomically batch-inserts [solves] inside a single SQLite transaction using
