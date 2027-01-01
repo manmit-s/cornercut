@@ -9,8 +9,14 @@ import 'package:uuid/uuid.dart';
 class SolveRepository {
   final AppDatabase _db;
   final Uuid _uuid;
+  final DateTime Function() _now;
 
-  SolveRepository(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+  SolveRepository(
+    this._db, {
+    Uuid? uuid,
+    DateTime Function()? now,
+  })  : _uuid = uuid ?? const Uuid(),
+        _now = now ?? DateTime.now;
 
   /// Watches all non-deleted solves across **all** events, ordered newest first.
   Stream<List<Solve>> watchAllActiveSolves() {
@@ -87,7 +93,7 @@ class SolveRepository {
     String? comment,
     DateTime? createdAt,
   }) async {
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     final createdUtc = (createdAt ?? nowUtc).toUtc();
     final normalizedComment = _normalizeComment(comment);
     final solve = Solve(
@@ -125,7 +131,7 @@ class SolveRepository {
       return null;
     }
 
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         penalty: Value(penalty),
@@ -143,7 +149,7 @@ class SolveRepository {
     }
 
     final normalized = _normalizeComment(comment);
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         comment: Value(normalized),
@@ -159,7 +165,7 @@ class SolveRepository {
 
   /// Soft-deletes a solve by setting `deletedAt` to UTC now.
   Future<void> softDeleteSolve(String id) async {
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         deletedAt: Value(nowUtc),
@@ -174,7 +180,7 @@ class SolveRepository {
     if (idList.isEmpty) {
       return;
     }
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await _db.transaction(() async {
       for (int i = 0; i < idList.length; i += 500) {
         final end = (i + 500) < idList.length ? i + 500 : idList.length;
@@ -191,7 +197,7 @@ class SolveRepository {
 
   /// Restores a previously soft-deleted solve for Undo support.
   Future<void> restoreSolve(String id) async {
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await (_db.update(_db.solves)..where((t) => t.id.equals(id))).write(
       SolvesCompanion(
         deletedAt: const Value(null),
@@ -206,7 +212,7 @@ class SolveRepository {
     if (idList.isEmpty) {
       return;
     }
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     await _db.transaction(() async {
       for (int i = 0; i < idList.length; i += 500) {
         final end = (i + 500) < idList.length ? i + 500 : idList.length;
@@ -221,15 +227,46 @@ class SolveRepository {
     });
   }
 
-  /// Returns cross-event deduplication fingerprints and exact IDs for active solves
-  /// across **all** WCA events (uses zero SQL bind parameters for 50k+ scalability).
-  Future<({Set<String> ids, Set<String> fingerprints})>
-      getExistingImportKeys() async {
+  /// Updates penalties on multiple solves inside a single transaction.
+  Future<int> updatePenalties(
+    List<({String id, SolvePenalty penalty})> updates,
+  ) async {
+    if (updates.isEmpty) {
+      return 0;
+    }
+    final nowUtc = _now().toUtc();
+    return _db.transaction(() async {
+      var changed = 0;
+      for (final u in updates) {
+        final count = await (_db.update(_db.solves)
+              ..where((t) => t.id.equals(u.id)))
+            .write(
+          SolvesCompanion(
+            penalty: Value(u.penalty),
+            updatedAt: Value(nowUtc),
+          ),
+        );
+        changed += count;
+      }
+      return changed;
+    });
+  }
+
+  /// Returns cross-event deduplication fingerprints, exact IDs, and
+  /// penalty-agnostic base keys for active solves across **all** WCA events
+  /// (uses zero SQL bind parameters for 50k+ scalability).
+  Future<
+      ({
+        Set<String> ids,
+        Set<String> fingerprints,
+        Map<String, ({String id, SolvePenalty penalty})> byBaseFingerprint,
+      })> getExistingImportKeys() async {
     final rows = await (_db.select(_db.solves)
           ..where((t) => t.deletedAt.isNull()))
         .get();
     final ids = <String>{};
     final fingerprints = <String>{};
+    final byBaseFingerprint = <String, ({String id, SolvePenalty penalty})>{};
     for (final row in rows) {
       ids.add(row.id);
       fingerprints.add(
@@ -241,8 +278,22 @@ class SolveRepository {
           createdAt: row.createdAt,
         ),
       );
+      final baseFp = solveBaseFingerprint(
+        event: row.event,
+        rawMs: row.rawMs,
+        scramble: row.scramble,
+        createdAt: row.createdAt,
+      );
+      byBaseFingerprint.putIfAbsent(
+        baseFp,
+        () => (id: row.id, penalty: row.penalty),
+      );
     }
-    return (ids: ids, fingerprints: fingerprints);
+    return (
+      ids: ids,
+      fingerprints: fingerprints,
+      byBaseFingerprint: byBaseFingerprint,
+    );
   }
 
   /// Atomically batch-inserts [solves] inside a single SQLite transaction using

@@ -369,24 +369,26 @@ class BestsScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppTheme.space24),
 
-                      // 2. Sub-X Barriers
-                      Padding(
-                        padding: const EdgeInsets.only(left: AppTheme.space4),
-                        child: Text(
-                          'SUB-X BARRIERS',
-                          style: AppTheme.sectionLabelStyle,
+                      // 2. Sub-X Barriers (hidden for FMC)
+                      if (report.subBarriers.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(left: AppTheme.space4),
+                          child: Text(
+                            'SUB-X BARRIERS',
+                            style: AppTheme.sectionLabelStyle,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppTheme.space8),
-                      Wrap(
-                        spacing: AppTheme.space8,
-                        runSpacing: AppTheme.space8,
-                        children: [
-                          for (final barrier in report.subBarriers)
-                            _BarrierChip(barrier: barrier),
-                        ],
-                      ),
-                      const SizedBox(height: AppTheme.space24),
+                        const SizedBox(height: AppTheme.space8),
+                        Wrap(
+                          spacing: AppTheme.space8,
+                          runSpacing: AppTheme.space8,
+                          children: [
+                            for (final barrier in report.subBarriers)
+                              _BarrierChip(barrier: barrier),
+                          ],
+                        ),
+                        const SizedBox(height: AppTheme.space24),
+                      ],
 
                       // 3. Time Distribution Histogram
                       if (report.distribution.isNotEmpty) ...[

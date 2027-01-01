@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/features/data_transfer/domain/event_mapper.dart';
 import 'package:cornercut/features/data_transfer/domain/transfer_models.dart';
@@ -27,23 +29,42 @@ String buildExportFileName(
 }
 
 /// Serializes active (non-deleted) [solves] into the requested [format].
+///
+/// For [ExportFormat.cornerCutJson] (v2), optional [learnProgress],
+/// [customAlgs], and text-only [profile] fields can be included while keeping
+/// the `solves` array readable by CornerCut v1.0.0.
 String exportSolves(
   List<Solve> solves,
   ExportFormat format, {
   DateTime? exportedAt,
+  List<AlgProgress> learnProgress = const [],
+  List<CustomAlg> customAlgs = const [],
+  Profile? profile,
 }) {
   final active = solves.where((s) => !s.isDeleted).toList()
     ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   final stamp = (exportedAt ?? DateTime.now()).toUtc();
 
   return switch (format) {
-    ExportFormat.cornerCutJson => _exportCornerCutJson(active, stamp),
+    ExportFormat.cornerCutJson => _exportCornerCutJson(
+        active,
+        stamp,
+        learnProgress: learnProgress,
+        customAlgs: customAlgs,
+        profile: profile,
+      ),
     ExportFormat.csTimerJson => _exportCsTimerJson(active),
     ExportFormat.csv => _exportCsv(active),
   };
 }
 
-String _exportCornerCutJson(List<Solve> active, DateTime exportedAt) {
+String _exportCornerCutJson(
+  List<Solve> active,
+  DateTime exportedAt, {
+  required List<AlgProgress> learnProgress,
+  required List<CustomAlg> customAlgs,
+  required Profile? profile,
+}) {
   final byEvent = <String, int>{};
   final eventsOrder = <String>[];
   for (final solve in active) {
@@ -55,7 +76,7 @@ String _exportCornerCutJson(List<Solve> active, DateTime exportedAt) {
 
   final payload = <String, dynamic>{
     'schema': 'cornercut.solves',
-    'version': 1,
+    'version': 2,
     'app': 'CornerCut',
     'exportedAt': exportedAt.toIso8601String(),
     'events': eventsOrder,
@@ -82,6 +103,37 @@ String _exportCornerCutJson(List<Solve> active, DateTime exportedAt) {
           'updatedAt': s.updatedAt.toUtc().toIso8601String(),
         },
     ],
+    if (learnProgress.isNotEmpty)
+      'learnProgress': [
+        for (final p in learnProgress)
+          <String, dynamic>{
+            'caseId': p.caseId,
+            'status': p.status.name,
+            'note': p.note,
+            'selectedAlgId': p.selectedAlgId,
+            'updatedAt': (p.updatedAt ?? exportedAt).toUtc().toIso8601String(),
+            'updatedAtMs':
+                (p.updatedAt ?? exportedAt).toUtc().millisecondsSinceEpoch,
+          },
+      ],
+    if (customAlgs.isNotEmpty)
+      'customAlgs': [
+        for (final a in customAlgs)
+          <String, dynamic>{
+            'id': a.id,
+            'caseId': a.caseId,
+            'algorithm': a.algorithm,
+            'createdAt': a.createdAt.toUtc().toIso8601String(),
+            'createdAtMs': a.createdAt.toUtc().millisecondsSinceEpoch,
+            'updatedAt': a.updatedAt.toUtc().toIso8601String(),
+            'updatedAtMs': a.updatedAt.toUtc().millisecondsSinceEpoch,
+          },
+      ],
+    if (profile != null)
+      'profile': <String, dynamic>{
+        'displayName': profile.displayName,
+        'username': profile.username,
+      },
   };
 
   return const JsonEncoder.withIndent('  ').convert(payload);

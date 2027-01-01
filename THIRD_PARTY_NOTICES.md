@@ -25,6 +25,9 @@ It incorporates or bundles the following third-party software and font assets:
 - `lottie` — MIT
 - `uuid` — MIT
 - `image_picker` — BSD-3-Clause
+- `flutter_svg` — MIT
+- `file_picker` (and `android_file_picker`) — MIT
+- `share_plus` — BSD-3-Clause
 - `path_provider` — BSD-3-Clause
 - `path` — BSD-3-Clause
 - `intl` — BSD-3-Clause

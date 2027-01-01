@@ -1010,6 +1010,7 @@ void main() {
       clock: clock,
       feedback: feedback,
       wakelock: wakelock,
+      solveRepoOverride: SolveRepository(db, now: () => fixedNow),
       nowProviderOverride: () => fixedNow,
     );
 

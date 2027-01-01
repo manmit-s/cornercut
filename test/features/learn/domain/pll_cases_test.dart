@@ -148,4 +148,49 @@ void main() {
       }
     }
   });
+
+  test('every PLL case has 3 to 4 unique, canonical, verified same-angle built-in algorithms', () {
+    final forbidden = RegExp(r"R3|L3|U3|D3|F3|B3|2'|\)\d");
+    final failures = <String>[];
+    for (final pllCase in pllCases) {
+      final options = pllCase.allBuiltInAlgorithms;
+      if (options.length < 3 || options.length > 4) {
+        failures.add('${pllCase.id}: expected 3-4 algs, got ${options.length}');
+      }
+      final seenAlgs = <String>{};
+      final seenIds = <String>{};
+      for (final opt in options) {
+        if (!opt.isPrimary) {
+          if (!opt.id!.startsWith('builtin:${pllCase.id}:')) {
+            failures.add('${pllCase.id}: bad id ${opt.id}');
+          }
+          if (!seenIds.add(opt.id!)) {
+            failures.add('${pllCase.id}: duplicate id ${opt.id}');
+          }
+        }
+        if (forbidden.hasMatch(opt.algorithm)) {
+          failures.add('${pllCase.id} [${opt.tag}]: forbidden shorthand ${opt.algorithm}');
+        }
+        final parsed = AlgCubeState.parseAlgorithm(opt.algorithm);
+        if (!parsed.isValid) {
+          failures.add('${pllCase.id} [${opt.tag}]: invalid syntax (${parsed.error})');
+          continue;
+        }
+        if (parsed.normalized != opt.algorithm) {
+          failures.add('${pllCase.id} [${opt.tag}]: not canonical -> ${parsed.normalized}');
+        }
+        if (!seenAlgs.add(parsed.normalized!)) {
+          failures.add('${pllCase.id} [${opt.tag}]: duplicate algorithm');
+        }
+        final check = AlgCubeState.validateAlgorithm(
+          algorithm: opt.algorithm,
+          expectedState: pllCase.expectedState,
+        );
+        if (!check.solvesCase) {
+          failures.add('${pllCase.id} [${opt.tag}]: DOES NOT SOLVE (${opt.algorithm})');
+        }
+      }
+    }
+    expect(failures, isEmpty, reason: failures.join('\n'));
+  });
 }

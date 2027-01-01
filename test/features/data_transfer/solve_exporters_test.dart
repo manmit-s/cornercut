@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/features/data_transfer/domain/solve_exporters.dart';
 import 'package:cornercut/features/data_transfer/domain/solve_importers.dart';
@@ -53,21 +55,49 @@ void main() {
     ),
   ];
 
-  test('CornerCut JSON v1 excludes deleted solves, includes byEvent stats, and round-trips losslessly', () {
+  test('CornerCut JSON v2 excludes deleted solves, includes Learn/profile optionally, and round-trips losslessly', () {
     final jsonText = exportSolves(
       sampleSolves,
       ExportFormat.cornerCutJson,
       exportedAt: DateTime.utc(2026, 12, 29, 12, 0),
+      learnProgress: [
+        AlgProgress(
+          caseId: 'T',
+          status: AlgProgressStatus.mastered,
+          note: 'fast flick',
+          selectedAlgId: 'alg-1',
+          updatedAt: t2,
+        ),
+      ],
+      customAlgs: [
+        CustomAlg(
+          id: 'alg-1',
+          caseId: 'T',
+          algorithm: "R U R' U' R' F R2 U' R' U' R U R' F'",
+          createdAt: t1,
+          updatedAt: t2,
+        ),
+      ],
+      profile: const Profile(
+        id: 'p1',
+        displayName: 'Manmit',
+        username: 'manmit_s',
+        avatarPath: '/data/user/0/secret/avatar.jpg',
+        bannerPath: '/data/user/0/secret/banner.jpg',
+      ),
     );
     final decoded = jsonDecode(jsonText) as Map<String, dynamic>;
     expect(decoded['schema'], 'cornercut.solves');
-    expect(decoded['version'], 1);
+    expect(decoded['version'], 2);
     expect(decoded['events'], ['333', '444', 'minx']);
     expect((decoded['stats'] as Map<String, dynamic>)['activeSolves'], 3);
     expect(
       (decoded['stats'] as Map<String, dynamic>)['byEvent'],
       {'333': 1, '444': 1, 'minx': 1},
     );
+    // Device-local image paths are intentionally never exported.
+    expect(jsonText, isNot(contains('avatarPath')));
+    expect(jsonText, isNot(contains('bannerPath')));
 
     final reimported = parseSolveImport(jsonText);
     expect(reimported.hasError, isFalse);
@@ -77,6 +107,15 @@ void main() {
     expect(reimported.solves[0].comment, 'clean, "fast"');
     expect(reimported.solves[1].penalty, SolvePenalty.plus2);
     expect(reimported.solves[2].penalty, SolvePenalty.dnf);
+
+    expect(reimported.learnProgress.length, 1);
+    expect(reimported.learnProgress.single.caseId, 'T');
+    expect(reimported.learnProgress.single.status, AlgProgressStatus.mastered);
+    expect(reimported.learnProgress.single.selectedAlgId, 'alg-1');
+    expect(reimported.customAlgs.length, 1);
+    expect(reimported.customAlgs.single.id, 'alg-1');
+    expect(reimported.profile?.displayName, 'Manmit');
+    expect(reimported.profile?.username, 'manmit_s');
   });
 
   test('csTimer JSON groups solves by event into separate sessions with valid scrType metadata', () {

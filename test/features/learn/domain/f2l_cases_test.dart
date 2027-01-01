@@ -1,4 +1,5 @@
 import 'package:cornercut/features/learn/domain/alg_cube_state.dart';
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,4 +98,75 @@ void main() {
     }
     expect(failures, isEmpty, reason: failures.join('\n'));
   });
+
+  test(
+    'every F2L case provides 3-4 unique canonical built-in algorithms '
+    'with valid IDs that solve its expected state',
+    () {
+      final forbidden = RegExp(r"R3|L3|U3|D3|F3|B3|2'|\)\d");
+      final failures = <String>[];
+      for (final f2lCase in f2lCases) {
+        final algs = f2lCase.allBuiltInAlgorithms;
+        if (algs.length < 3 || algs.length > 4) {
+          failures.add('${f2lCase.label}: expected 3-4 algs, got ${algs.length}');
+        }
+        if (algs.first.id != null) {
+          failures.add('${f2lCase.label}: primary alg id must be null');
+        }
+        final seenAlgs = <String>{};
+        final seenIds = <String>{};
+        for (int i = 0; i < algs.length; i++) {
+          final entry = algs[i];
+          if (i > 0) {
+            final expectedPrefix = 'builtin:${f2lCase.id}:';
+            final id = entry.id;
+            if (id == null ||
+                !isBuiltInAlgId(id) ||
+                !id.startsWith(expectedPrefix)) {
+              failures.add('${f2lCase.label} alt $i: invalid id $id');
+            } else if (!seenIds.add(id)) {
+              failures.add('${f2lCase.label}: duplicate id $id');
+            }
+          }
+          if (entry.tag.trim().isEmpty) {
+            failures.add('${f2lCase.label} alg $i: empty tag');
+          }
+          if (forbidden.hasMatch(entry.algorithm)) {
+            failures.add(
+              '${f2lCase.label} alg $i: forbidden shorthand "${entry.algorithm}"',
+            );
+          }
+          final parsed = AlgCubeState.parseAlgorithm(entry.algorithm);
+          if (!parsed.isValid) {
+            failures.add(
+              '${f2lCase.label} alg $i: invalid syntax (${parsed.error})',
+            );
+            continue;
+          }
+          if (parsed.normalized! != entry.algorithm) {
+            failures.add(
+              '${f2lCase.label} alg $i: not canonical '
+              '("${entry.algorithm}" vs "${parsed.normalized}")',
+            );
+          }
+          if (!seenAlgs.add(parsed.normalized!)) {
+            failures.add(
+              '${f2lCase.label}: duplicate alg "${entry.algorithm}"',
+            );
+          }
+          final check = AlgCubeState.validateF2lAlgorithm(
+            algorithm: entry.algorithm,
+            expectedState: f2lCase.expectedState,
+          );
+          if (!check.isValidSyntax || !check.solvesCase) {
+            failures.add(
+              '${f2lCase.label} alg $i (${entry.tag}): '
+              '${check.error ?? check.warning} (${entry.algorithm})',
+            );
+          }
+        }
+      }
+      expect(failures, isEmpty, reason: failures.join('\n'));
+    },
+  );
 }

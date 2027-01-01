@@ -266,6 +266,12 @@ class BestsReport {
 class StatsCalculator {
   const StatsCalculator._();
 
+  /// Number of solves trimmed from each end under the common timer convention
+  /// (not a WCA rule): 1 for Ao5/Ao12, 3 for Ao50, 5 for Ao100.
+  static int trimCountForAverage(int size) {
+    return size <= 12 ? 1 : (size + 19) ~/ 20;
+  }
+
   /// Computes the latest trimmed average of [size] from chronological [solves].
   static CurrentAverageResult computeAverage(
     List<StatSolve> solves, {
@@ -283,19 +289,39 @@ class StatsCalculator {
         ? solves
         : solves.sublist(solves.length - size);
 
-    final values = List<int?>.generate(
-      size,
-      (i) => effectiveCentiseconds(window[i].rawMs, window[i].penalty),
-    );
+    final trim = trimCountForAverage(size);
+    if (trim == 1) {
+      final values = List<int?>.generate(
+        size,
+        (i) => effectiveCentiseconds(window[i].rawMs, window[i].penalty),
+      );
 
-    final (bestIndex, worstIndex) = _dropIndices(values);
-    final stat = _computeWindowStatFromValues(values, bestIndex, worstIndex);
+      final (bestIndex, worstIndex) = _dropIndices(values);
+      final stat = _computeWindowStatFromValues(values, bestIndex, worstIndex);
+
+      final items = List<AverageBreakdownItem>.generate(size, (i) {
+        final s = window[i];
+        return AverageBreakdownItem(
+          display: formatSingle(s.rawMs, s.penalty),
+          isDropped: i == bestIndex || i == worstIndex,
+        );
+      });
+
+      return CurrentAverageResult(stat: stat, items: items);
+    }
+
+    final csValues = _toCentisecondsArray(window);
+    final scratch = Int32List(size);
+    final avgCs = _evalMultiTrimmedWindow(csValues, 0, size, trim, scratch);
+    final dropped = _droppedOffsetsMultiTrim(csValues, 0, size, trim);
+    final stat =
+        avgCs < 0 ? const FormattedStat.dnf() : FormattedStat.value(avgCs);
 
     final items = List<AverageBreakdownItem>.generate(size, (i) {
       final s = window[i];
       return AverageBreakdownItem(
         display: formatSingle(s.rawMs, s.penalty),
-        isDropped: i == bestIndex || i == worstIndex,
+        isDropped: dropped[i],
       );
     });
 
@@ -550,31 +576,64 @@ class StatsCalculator {
     if (solves.length < size) {
       return const BestRecord.missing();
     }
+    final trim = trimCountForAverage(size);
+    if (trim == 1) {
+      int minAvg = -1;
+      int bestStart = -1;
+      int bestDropLow = -1;
+      int bestDropHigh = -1;
+
+      for (int i = 0; i <= csValues.length - size; i++) {
+        final (bestOffset, worstOffset, avgCs) =
+            _evalTrimmedWindow(csValues, i, size);
+        if (avgCs >= 0 && (minAvg < 0 || avgCs < minAvg)) {
+          minAvg = avgCs;
+          bestStart = i;
+          bestDropLow = bestOffset;
+          bestDropHigh = worstOffset;
+        }
+      }
+
+      if (minAvg < 0 || bestStart < 0) {
+        return const BestRecord(stat: FormattedStat.dnf());
+      }
+      final bestWindow = List<BestWindowItem>.generate(size, (j) {
+        final s = solves[bestStart + j];
+        return BestWindowItem(
+          solveId: s.id,
+          display: formatSingle(s.rawMs, s.penalty),
+          isDropped: j == bestDropLow || j == bestDropHigh,
+        );
+      });
+      return BestRecord(
+        stat: FormattedStat.value(minAvg),
+        achievedAt: solves[bestStart + size - 1].createdAt,
+        window: bestWindow,
+      );
+    }
+
     int minAvg = -1;
     int bestStart = -1;
-    int bestDropLow = -1;
-    int bestDropHigh = -1;
+    final scratch = Int32List(size);
 
     for (int i = 0; i <= csValues.length - size; i++) {
-      final (bestOffset, worstOffset, avgCs) =
-          _evalTrimmedWindow(csValues, i, size);
+      final avgCs = _evalMultiTrimmedWindow(csValues, i, size, trim, scratch);
       if (avgCs >= 0 && (minAvg < 0 || avgCs < minAvg)) {
         minAvg = avgCs;
         bestStart = i;
-        bestDropLow = bestOffset;
-        bestDropHigh = worstOffset;
       }
     }
 
     if (minAvg < 0 || bestStart < 0) {
       return const BestRecord(stat: FormattedStat.dnf());
     }
+    final dropped = _droppedOffsetsMultiTrim(csValues, bestStart, size, trim);
     final bestWindow = List<BestWindowItem>.generate(size, (j) {
       final s = solves[bestStart + j];
       return BestWindowItem(
         solveId: s.id,
         display: formatSingle(s.rawMs, s.penalty),
-        isDropped: j == bestDropLow || j == bestDropHigh,
+        isDropped: dropped[j],
       );
     });
     return BestRecord(
@@ -584,11 +643,144 @@ class StatsCalculator {
     );
   }
 
+  /// Per-event Sub-X barrier thresholds in centiseconds (FMC hidden until move-count entry exists).
+  static const Map<String, List<(String, int)>> subBarrierThresholdsByEvent = {
+    '333': [
+      ('Sub-30', 3000),
+      ('Sub-25', 2500),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-12', 1200),
+      ('Sub-10', 1000),
+      ('Sub-8', 800),
+    ],
+    '222': [
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+      ('Sub-4', 400),
+      ('Sub-3', 300),
+      ('Sub-2', 200),
+    ],
+    '444': [
+      ('Sub-2:00', 12000),
+      ('Sub-1:30', 9000),
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-35', 3500),
+      ('Sub-30', 3000),
+    ],
+    '555': [
+      ('Sub-3:30', 21000),
+      ('Sub-2:30', 15000),
+      ('Sub-2:00', 12000),
+      ('Sub-1:30', 9000),
+      ('Sub-1:15', 7500),
+      ('Sub-1:00', 6000),
+    ],
+    '333oh': [
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-30', 3000),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-12', 1200),
+    ],
+    'pyram': [
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+      ('Sub-3', 300),
+    ],
+    'skewb': [
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+      ('Sub-3', 300),
+    ],
+    'minx': [
+      ('Sub-3:00', 18000),
+      ('Sub-2:00', 12000),
+      ('Sub-1:30', 9000),
+      ('Sub-1:15', 7500),
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+    ],
+    'sq1': [
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-30', 3000),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+    ],
+    'clock': [
+      ('Sub-30', 3000),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+    ],
+    '666': [
+      ('Sub-6:00', 36000),
+      ('Sub-4:30', 27000),
+      ('Sub-3:30', 21000),
+      ('Sub-2:45', 16500),
+      ('Sub-2:15', 13500),
+      ('Sub-1:45', 10500),
+    ],
+    '777': [
+      ('Sub-9:00', 54000),
+      ('Sub-7:00', 42000),
+      ('Sub-5:30', 33000),
+      ('Sub-4:30', 27000),
+      ('Sub-3:45', 22500),
+      ('Sub-3:00', 18000),
+    ],
+    '333bf': [
+      ('Sub-5:00', 30000),
+      ('Sub-3:00', 18000),
+      ('Sub-2:00', 12000),
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-30', 3000),
+    ],
+    '444bf': [
+      ('Sub-15:00', 90000),
+      ('Sub-10:00', 60000),
+      ('Sub-7:00', 42000),
+      ('Sub-5:00', 30000),
+      ('Sub-3:30', 21000),
+      ('Sub-2:30', 15000),
+    ],
+    '555bf': [
+      ('Sub-30:00', 180000),
+      ('Sub-20:00', 120000),
+      ('Sub-15:00', 90000),
+      ('Sub-10:00', 60000),
+      ('Sub-7:00', 42000),
+      ('Sub-5:00', 30000),
+    ],
+    '333fm': [],
+  };
+
+  /// Returns configured Sub-X barriers for [eventId] (`333fm` intentionally empty).
+  static List<(String, int)> subBarriersForEvent(String eventId) {
+    return subBarrierThresholdsByEvent[eventId] ??
+        subBarrierThresholdsByEvent['333']!;
+  }
+
   /// Computes all records, PB progression, distribution buckets, Sub-X barriers,
   /// and consistency metrics from chronological non-deleted [solvesChronological].
   static BestsReport computeBestsReport(
-    List<BestsSolveInput> solvesChronological,
-  ) {
+    List<BestsSolveInput> solvesChronological, {
+    String event = '333',
+  }) {
     final csValues = _bestsToCentisecondsArray(solvesChronological);
     final bestSingle = _computeBestSingleRecord(solvesChronological);
     final bestMo3 =
@@ -691,16 +883,8 @@ class StatsCalculator {
     // Time distribution buckets (auto-scaled around actual pace)
     final distribution = _buildDistributionBuckets(numericCs);
 
-    // Sub-X barrier strip
-    const thresholds = <(String, int)>[
-      ('Sub-30', 3000),
-      ('Sub-25', 2500),
-      ('Sub-20', 2000),
-      ('Sub-15', 1500),
-      ('Sub-12', 1200),
-      ('Sub-10', 1000),
-      ('Sub-8', 800),
-    ];
+    // Sub-X barrier strip (per-event; empty for FMC)
+    final thresholds = subBarriersForEvent(event);
     final bestSingleCs = bestSingle.stat.centiseconds;
     final bestAo5Cs = bestAo5.stat.centiseconds;
     final subBarriers = thresholds
@@ -884,6 +1068,89 @@ class StatsCalculator {
     }
 
     return (bestOffset, worstOffset, (sum + count ~/ 2) ~/ count);
+  }
+
+  /// Evaluates `[start, start + size)` trimming [trim] solves from each end
+  /// (common timer convention: 3 for Ao50, 5 for Ao100). Returns `-1` for DNF
+  /// when more than [trim] solves are DNF. Uses [scratch] with zero heap
+  /// allocations per window.
+  static int _evalMultiTrimmedWindow(
+    Int32List csValues,
+    int start,
+    int size,
+    int trim,
+    Int32List scratch,
+  ) {
+    int dnfCount = 0;
+    int numericCount = 0;
+    final end = start + size;
+    for (int i = start; i < end; i++) {
+      final v = csValues[i];
+      if (v < 0) {
+        dnfCount++;
+        if (dnfCount > trim) {
+          return -1;
+        }
+      } else {
+        scratch[numericCount++] = v;
+      }
+    }
+
+    // In-place Shell sort over [0, numericCount) — zero allocations.
+    for (int gap = numericCount ~/ 2; gap > 0; gap ~/= 2) {
+      for (int i = gap; i < numericCount; i++) {
+        final temp = scratch[i];
+        int j = i;
+        while (j >= gap && scratch[j - gap] > temp) {
+          scratch[j] = scratch[j - gap];
+          j -= gap;
+        }
+        scratch[j] = temp;
+      }
+    }
+
+    final keepEnd = numericCount - (trim - dnfCount);
+    final keepCount = keepEnd - trim;
+    if (keepCount <= 0) {
+      return -1;
+    }
+    int sum = 0;
+    for (int k = trim; k < keepEnd; k++) {
+      sum += scratch[k];
+    }
+    return (sum + keepCount ~/ 2) ~/ keepCount;
+  }
+
+  /// Marks the [trim] fastest and [trim] slowest (DNFs treated as slowest)
+  /// offsets inside `[start, start + size)`.
+  static List<bool> _droppedOffsetsMultiTrim(
+    Int32List csValues,
+    int start,
+    int size,
+    int trim,
+  ) {
+    final indices = List<int>.generate(size, (i) => i);
+    indices.sort((a, b) {
+      final va = csValues[start + a];
+      final vb = csValues[start + b];
+      if (va < 0 && vb < 0) {
+        return a.compareTo(b);
+      }
+      if (va < 0) {
+        return 1;
+      }
+      if (vb < 0) {
+        return -1;
+      }
+      final cmp = va.compareTo(vb);
+      return cmp != 0 ? cmp : a.compareTo(b);
+    });
+    final dropped = List<bool>.filled(size, false);
+    for (int i = 0; i < trim && i < size; i++) {
+      dropped[indices[i]] = true;
+      dropped[indices[size - 1 - i]] = true;
+    }
+    return dropped;
   }
 
   static FormattedStat _computeBestAverageFromCs(

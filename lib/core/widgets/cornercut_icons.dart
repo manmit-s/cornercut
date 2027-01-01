@@ -44,6 +44,7 @@ enum CornerCutIconType {
   learn,
   stats,
   bell,
+  share,
 }
 
 /// Renders a crisp, resolution-independent [CornerCutIconType] glyph.
@@ -187,6 +188,8 @@ class _CornerCutIconPainter extends CustomPainter {
         _paintStats(canvas);
       case CornerCutIconType.bell:
         _paintBell(canvas);
+      case CornerCutIconType.share:
+        _paintShare(canvas);
     }
 
     canvas.restore();
@@ -1054,6 +1057,32 @@ class _CornerCutIconPainter extends CustomPainter {
       _stroke(width: 1.55, alpha: 0.9),
     );
     canvas.drawCircle(const Offset(12.0, 3.7), 1.0, _fill());
+  }
+
+  void _paintShare(Canvas canvas) {
+    final lineTop = Offset(15.6, 6.7);
+    final lineLeft = Offset(7.8, 11.2);
+    final lineBot = Offset(15.6, 17.3);
+    canvas.drawLine(
+      const Offset(8.6, 10.7),
+      lineTop,
+      _stroke(width: 1.55, alpha: 0.85),
+    );
+    canvas.drawLine(
+      const Offset(8.6, 13.3),
+      lineBot,
+      _stroke(width: 1.55, alpha: 0.85),
+    );
+    for (final center in [
+      const Offset(17.5, 5.5),
+      const Offset(6.2, 12.0),
+      const Offset(17.5, 18.5),
+    ]) {
+      canvas.drawCircle(center, 2.5, _fill(alpha: 0.16));
+      canvas.drawCircle(center, 2.5, _stroke(width: 1.55));
+    }
+    // Keep anchor reference subtle and tidy.
+    assert(lineLeft.dx > 0);
   }
 
   @override

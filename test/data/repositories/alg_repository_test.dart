@@ -199,4 +199,135 @@ void main() {
     final rows = await db.select(db.customAlgs).get();
     expect(rows, isEmpty);
   });
+
+  group('backup v2 import merging', () {
+    test('deduplicates custom algs by id and normalized content and maps selectedAlgId', () async {
+      final local = await repo.addCustomAlg(
+        caseId: 'T',
+        algorithm: "R U   R' U'",
+      );
+      final tOld = DateTime.utc(2026, 12, 1, 10);
+      final tNew = DateTime.utc(2026, 12, 2, 10);
+
+      final res1 = await repo.importCustomAlgs([
+        // Same content under a different ID -> mapped to local.id, skipped
+        CustomAlg(
+          id: 'backup-dup-id',
+          caseId: 'T',
+          algorithm: "R U R' U'",
+          createdAt: tOld,
+          updatedAt: tOld,
+        ),
+        // Brand new custom alg
+        CustomAlg(
+          id: 'backup-new-id',
+          caseId: 'H',
+          algorithm: "M2 U M2 U2 M2 U M2",
+          createdAt: tOld,
+          updatedAt: tNew,
+        ),
+      ]);
+      expect(res1.inserted, 1);
+      expect(res1.skipped, 1);
+      expect(res1.idMap['backup-dup-id'], local.id);
+      expect(res1.idMap['backup-new-id'], 'backup-new-id');
+
+      // Re-importing the same batch inserts nothing.
+      final res2 = await repo.importCustomAlgs([
+        CustomAlg(
+          id: 'backup-new-id',
+          caseId: 'H',
+          algorithm: "M2 U M2 U2 M2 U M2",
+          createdAt: tOld,
+          updatedAt: tNew,
+        ),
+      ]);
+      expect(res2.inserted, 0);
+      expect(res2.skipped, 1);
+      expect((await repo.getCustomAlgs('T')).length, 1);
+      expect((await repo.getCustomAlgs('H')).length, 1);
+    });
+
+    test('merges learn progress with newer-updatedAt-wins and clears dangling selection', () async {
+      final localAlg = await repo.addCustomAlg(caseId: 'T', algorithm: "R U R' U'");
+      final tOlder = DateTime.utc(2026, 12, 1, 10);
+      final tNewer = DateTime.utc(2026, 12, 5, 10);
+
+      final first = await repo.importLearnProgress(
+        [
+          AlgProgress(
+            caseId: 'T',
+            status: AlgProgressStatus.learning,
+            note: 'incoming note',
+            selectedAlgId: 'backup-alg-for-t',
+            updatedAt: tNewer,
+          ),
+          AlgProgress(
+            caseId: 'Ua',
+            status: AlgProgressStatus.mastered,
+            selectedAlgId: 'non-existent-alg',
+            updatedAt: tOlder,
+          ),
+        ],
+        algIdMap: {'backup-alg-for-t': localAlg.id},
+      );
+      expect(first.applied, 2);
+      expect(first.skipped, 0);
+
+      final tProg = await repo.getProgress('T');
+      expect(tProg.status, AlgProgressStatus.learning);
+      expect(tProg.note, 'incoming note');
+      expect(tProg.selectedAlgId, localAlg.id);
+
+      final uaProg = await repo.getProgress('Ua');
+      expect(uaProg.status, AlgProgressStatus.mastered);
+      expect(uaProg.selectedAlgId, isNull);
+
+      // Re-importing identical or older timestamps is skipped (idempotent).
+      final second = await repo.importLearnProgress([
+        AlgProgress(
+          caseId: 'T',
+          status: AlgProgressStatus.notStarted,
+          note: 'stale overwrite',
+          updatedAt: tOlder,
+        ),
+        AlgProgress(
+          caseId: 'Ua',
+          status: AlgProgressStatus.mastered,
+          updatedAt: tOlder,
+        ),
+      ]);
+      expect(second.applied, 0);
+      expect(second.skipped, 2);
+      expect((await repo.getProgress('T')).note, 'incoming note');
+    });
+
+    test('persists and imports valid builtin: IDs and rejects wrong-case builtin: IDs', () async {
+      await repo.selectAlg('T', 'builtin:T:1');
+      expect((await repo.getProgress('T')).selectedAlgId, 'builtin:T:1');
+
+      expect(
+        () => repo.selectAlg('T', 'builtin:H:1'),
+        throwsArgumentError,
+      );
+
+      final res = await repo.importLearnProgress([
+        AlgProgress(
+          caseId: 'Ua',
+          status: AlgProgressStatus.learning,
+          selectedAlgId: 'builtin:Ua:2',
+          updatedAt: DateTime.utc(2026, 12, 10),
+        ),
+        AlgProgress(
+          caseId: 'Ub',
+          status: AlgProgressStatus.learning,
+          selectedAlgId: 'builtin:WRONG:1',
+          updatedAt: DateTime.utc(2026, 12, 10),
+        ),
+      ]);
+      expect(res.applied, 2);
+      expect((await repo.getProgress('Ua')).selectedAlgId, 'builtin:Ua:2');
+      expect((await repo.getProgress('Ub')).selectedAlgId, isNull);
+    });
+  });
 }

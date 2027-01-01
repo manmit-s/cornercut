@@ -15,6 +15,7 @@ class BestsViewData {
 }
 
 final bestsViewDataProvider = Provider<BestsViewData>((ref) {
+  final activeEvent = ref.watch(activeEventProvider);
   final solvesNewestFirst =
       ref.watch(activeSolvesStreamProvider).value ?? const <Solve>[];
   final chronological = solvesNewestFirst.reversed
@@ -29,7 +30,10 @@ final bestsViewDataProvider = Provider<BestsViewData>((ref) {
       .toList();
 
   return BestsViewData(
-    report: StatsCalculator.computeBestsReport(chronological),
+    report: StatsCalculator.computeBestsReport(
+      chronological,
+      event: activeEvent.id,
+    ),
     totalSolves: solvesNewestFirst.length,
   );
 });

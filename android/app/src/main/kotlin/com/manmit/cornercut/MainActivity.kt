@@ -99,11 +99,12 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 METHOD_SAVE_TO_BACKUPS -> {
-                    val fileName = call.argument<String>("fileName")?.trim().orEmpty()
+                    val rawFileName = call.argument<String>("fileName").orEmpty()
+                    val fileName = sanitizeBackupFileName(rawFileName)
                     val content = call.argument<String>("content").orEmpty()
                     val mimeType = call.argument<String>("mimeType") ?: "application/json"
-                    if (fileName.isEmpty()) {
-                        result.error("INVALID_NAME", "Backup file name is empty.", null)
+                    if (fileName == null) {
+                        result.error("INVALID_NAME", "Backup file name is invalid.", null)
                         return@setMethodCallHandler
                     }
                     saveBackupFile(fileName, content, mimeType, result)
@@ -134,6 +135,15 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun sanitizeBackupFileName(raw: String): String? {
+        val base = raw.replace('\\', '/').substringAfterLast('/').trim()
+        val cleaned = base.replace(Regex("[\\u0000-\\u001F\\u007F]"), "")
+        if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") {
+            return null
+        }
+        return cleaned
     }
 
     private fun saveBackupFile(
@@ -179,6 +189,9 @@ class MainActivity : FlutterActivity() {
                         throw IllegalStateException("Could not create $BACKUP_SUBDIR folder.")
                     }
                     val target = File(backupDir, fileName)
+                    if (target.canonicalFile.parentFile != backupDir.canonicalFile) {
+                        throw IllegalArgumentException("Invalid backup file name.")
+                    }
                     target.writeBytes(bytes)
                     "Downloads/$BACKUP_SUBDIR/$fileName"
                 }

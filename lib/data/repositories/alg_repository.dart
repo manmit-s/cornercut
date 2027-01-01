@@ -1,5 +1,6 @@
 import 'package:cornercut/data/database/app_database.dart';
 import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -40,23 +41,33 @@ class AlgRepository {
     await _updateProgress(caseId, note: Value<String?>(normalized));
   }
 
-  /// Selects a custom algorithm for [caseId], or `null` for the built-in.
-  Future<void> selectAlg(String caseId, String? customAlgId) async {
-    if (customAlgId != null) {
+  /// Selects a built-in alternative (`builtin:<caseId>:<n>`), a custom
+  /// algorithm UUID for [caseId], or `null` for the primary built-in.
+  Future<void> selectAlg(String caseId, String? algId) async {
+    if (algId != null && !isBuiltInAlgId(algId)) {
       final custom = await (_db.select(_db.customAlgs)
             ..where(
-              (t) => t.id.equals(customAlgId) & t.deletedAt.isNull(),
+              (t) => t.id.equals(algId) & t.deletedAt.isNull(),
             ))
           .getSingleOrNull();
       if (custom == null || custom.caseId != caseId) {
         throw ArgumentError.value(
-          customAlgId,
-          'customAlgId',
+          algId,
+          'algId',
           'Custom algorithm not found for case $caseId.',
         );
       }
     }
-    await _updateProgress(caseId, selectedAlgId: Value<String?>(customAlgId));
+    if (algId != null &&
+        isBuiltInAlgId(algId) &&
+        !algId.startsWith('builtin:$caseId:')) {
+      throw ArgumentError.value(
+        algId,
+        'algId',
+        'Built-in algorithm does not belong to case $caseId.',
+      );
+    }
+    await _updateProgress(caseId, selectedAlgId: Value<String?>(algId));
   }
 
   /// Watches all active custom algorithms, oldest first.
@@ -213,6 +224,171 @@ class AlgRepository {
     });
   }
 
+  /// Fetches all persisted progress rows across every case.
+  Future<List<AlgProgress>> getAllProgress() async {
+    final rows = await _db.select(_db.algCaseProgress).get();
+    return rows.map(_fromProgressRow).toList();
+  }
+
+  /// Fetches all active (non-deleted) custom algorithms, oldest first.
+  Future<List<CustomAlg>> getAllActiveCustomAlgs() async {
+    final query = _db.select(_db.customAlgs)
+      ..where((t) => t.deletedAt.isNull())
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.createdAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    final rows = await query.get();
+    return rows.map(_fromCustomRow).toList();
+  }
+
+  /// Atomically imports backup custom algorithms without duplicating active
+  /// rows matching either the same `id` or the same `(caseId, normalizedAlg)`.
+  ///
+  /// Returns the count of newly inserted rows and a map from each backup alg ID
+  /// to the resolved local alg ID (so `selectedAlgId` stays valid).
+  Future<({int inserted, int skipped, Map<String, String> idMap})>
+      importCustomAlgs(List<CustomAlg> candidates) async {
+    if (candidates.isEmpty) {
+      return (inserted: 0, skipped: 0, idMap: const <String, String>{});
+    }
+    return _db.transaction(() async {
+      final allRows = await _db.select(_db.customAlgs).get();
+      final allIds = <String>{for (final r in allRows) r.id};
+      final activeByKey = <String, String>{};
+      for (final row in allRows) {
+        if (row.deletedAt == null) {
+          activeByKey[_algDedupKey(row.caseId, row.algorithm)] = row.id;
+        }
+      }
+
+      final companions = <CustomAlgsCompanion>[];
+      final idMap = <String, String>{};
+      var skipped = 0;
+
+      for (final c in candidates) {
+        final normAlg = c.algorithm.trim().replaceAll(RegExp(r'\s+'), ' ');
+        if (c.id.trim().isEmpty || c.caseId.trim().isEmpty || normAlg.isEmpty) {
+          skipped++;
+          continue;
+        }
+        final key = _algDedupKey(c.caseId, normAlg);
+        final existingByContent = activeByKey[key];
+        if (existingByContent != null) {
+          idMap[c.id] = existingByContent;
+          skipped++;
+          continue;
+        }
+        if (allIds.contains(c.id)) {
+          idMap[c.id] = c.id;
+          skipped++;
+          continue;
+        }
+        allIds.add(c.id);
+        activeByKey[key] = c.id;
+        idMap[c.id] = c.id;
+        companions.add(
+          CustomAlgsCompanion.insert(
+            id: c.id,
+            caseId: c.caseId.trim(),
+            algorithm: normAlg,
+            createdAt: _truncateToMillis(c.createdAt),
+            updatedAt: _truncateToMillis(c.updatedAt),
+            deletedAt: const Value(null),
+          ),
+        );
+      }
+
+      if (companions.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.customAlgs,
+            companions,
+            mode: InsertMode.insertOrIgnore,
+          );
+        });
+      }
+
+      return (inserted: companions.length, skipped: skipped, idMap: idMap);
+    });
+  }
+
+  /// Atomically merges Learn progress rows using newer `updatedAt` wins.
+  ///
+  /// Equal or older incoming timestamps are skipped so re-imports are
+  /// idempotent. Dangling `selectedAlgId` references are cleared safely.
+  Future<({int applied, int skipped})> importLearnProgress(
+    List<AlgProgress> candidates, {
+    Map<String, String> algIdMap = const {},
+  }) async {
+    if (candidates.isEmpty) {
+      return (applied: 0, skipped: 0);
+    }
+    return _db.transaction(() async {
+      final existingRows = await _db.select(_db.algCaseProgress).get();
+      final existingByCase = {
+        for (final r in existingRows) r.caseId: r,
+      };
+      final activeAlgRows = await (_db.select(_db.customAlgs)
+            ..where((t) => t.deletedAt.isNull()))
+          .get();
+      final activeAlgsById = {
+        for (final r in activeAlgRows) r.id: r.caseId,
+      };
+
+      var applied = 0;
+      var skipped = 0;
+
+      for (final c in candidates) {
+        final caseId = c.caseId.trim();
+        if (caseId.isEmpty) {
+          skipped++;
+          continue;
+        }
+        final incomingUpdated = _truncateToMillis(
+          c.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        );
+        final existing = existingByCase[caseId];
+        if (existing != null &&
+            !incomingUpdated.isAfter(_truncateToMillis(existing.updatedAt))) {
+          skipped++;
+          continue;
+        }
+
+        String? resolvedAlgId;
+        final rawSelected = c.selectedAlgId;
+        if (rawSelected != null && rawSelected.isNotEmpty) {
+          if (isBuiltInAlgId(rawSelected) &&
+              rawSelected.startsWith('builtin:$caseId:')) {
+            resolvedAlgId = rawSelected;
+          } else {
+            final mappedId = algIdMap[rawSelected] ?? rawSelected;
+            if (activeAlgsById[mappedId] == caseId) {
+              resolvedAlgId = mappedId;
+            }
+          }
+        }
+
+        final noteTrimmed = c.note?.trim();
+        final normalizedNote =
+            (noteTrimmed == null || noteTrimmed.isEmpty) ? null : noteTrimmed;
+
+        await _db.into(_db.algCaseProgress).insertOnConflictUpdate(
+              AlgCaseProgressCompanion(
+                caseId: Value(caseId),
+                status: Value(c.status),
+                note: Value<String?>(normalizedNote),
+                selectedAlgId: Value<String?>(resolvedAlgId),
+                updatedAt: Value(incomingUpdated),
+              ),
+            );
+        applied++;
+      }
+
+      return (applied: applied, skipped: skipped);
+    });
+  }
+
   /// Clears all Learn progress and custom algorithms.
   Future<void> clearAllLearnData() {
     return _db.transaction(() async {
@@ -251,6 +427,11 @@ class AlgRepository {
       utc.millisecondsSinceEpoch,
       isUtc: true,
     );
+  }
+
+  static String _algDedupKey(String caseId, String algorithm) {
+    final norm = algorithm.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return '${caseId.trim()}|$norm';
   }
 
   static String _normalizeAlgorithm(String algorithm) {

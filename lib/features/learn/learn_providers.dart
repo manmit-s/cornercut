@@ -1,5 +1,6 @@
 import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:cornercut/features/learn/domain/f2l_cases.dart';
 import 'package:cornercut/features/learn/domain/oll_cases.dart';
 import 'package:cornercut/features/learn/domain/pll_cases.dart';
@@ -149,37 +150,64 @@ String ollGroupLabel(OllGroup group) {
   };
 }
 
-/// Algorithm resolved for a case: its selected custom variant, or the built-in.
+/// Algorithm resolved for a case: a primary or alternative built-in, or a
+/// user-created custom variant.
 class ResolvedAlg {
   final String algorithm;
+  final String? builtInId;
   final CustomAlg? custom;
 
   const ResolvedAlg({
     required this.algorithm,
+    this.builtInId,
     this.custom,
   });
 
   bool get isCustom => custom != null;
 }
 
-/// Resolves which algorithm is active for [pllCase].
-///
-/// Falls back to the immutable built-in algorithm when nothing is selected or
-/// when the selected custom algorithm is missing or belongs to another case.
-ResolvedAlg resolveAlgForCase({
-  required PllCase pllCase,
+ResolvedAlg _resolveFromOptions({
+  required String caseId,
+  required String standardAlgorithm,
+  required List<BuiltInAlg> alternatives,
   required AlgProgress progress,
   required List<CustomAlg> customAlgs,
 }) {
   final selectedId = progress.selectedAlgId;
   if (selectedId != null) {
+    if (isBuiltInAlgId(selectedId)) {
+      for (final alt in alternatives) {
+        if (alt.id == selectedId) {
+          return ResolvedAlg(algorithm: alt.algorithm, builtInId: alt.id);
+        }
+      }
+      return ResolvedAlg(algorithm: standardAlgorithm);
+    }
     for (final custom in customAlgs) {
-      if (custom.id == selectedId && custom.caseId == pllCase.id) {
+      if (custom.id == selectedId && custom.caseId == caseId) {
         return ResolvedAlg(algorithm: custom.algorithm, custom: custom);
       }
     }
   }
-  return ResolvedAlg(algorithm: pllCase.standardAlgorithm);
+  return ResolvedAlg(algorithm: standardAlgorithm);
+}
+
+/// Resolves which algorithm is active for [pllCase].
+///
+/// Falls back to the immutable built-in algorithm when nothing is selected or
+/// when the selected ID is missing or belongs to another case.
+ResolvedAlg resolveAlgForCase({
+  required PllCase pllCase,
+  required AlgProgress progress,
+  required List<CustomAlg> customAlgs,
+}) {
+  return _resolveFromOptions(
+    caseId: pllCase.id,
+    standardAlgorithm: pllCase.standardAlgorithm,
+    alternatives: pllCase.alternativeAlgorithms,
+    progress: progress,
+    customAlgs: customAlgs,
+  );
 }
 
 /// Resolves which algorithm is active for [ollCase].
@@ -188,15 +216,13 @@ ResolvedAlg resolveOllAlgForCase({
   required AlgProgress progress,
   required List<CustomAlg> customAlgs,
 }) {
-  final selectedId = progress.selectedAlgId;
-  if (selectedId != null) {
-    for (final custom in customAlgs) {
-      if (custom.id == selectedId && custom.caseId == ollCase.id) {
-        return ResolvedAlg(algorithm: custom.algorithm, custom: custom);
-      }
-    }
-  }
-  return ResolvedAlg(algorithm: ollCase.standardAlgorithm);
+  return _resolveFromOptions(
+    caseId: ollCase.id,
+    standardAlgorithm: ollCase.standardAlgorithm,
+    alternatives: ollCase.alternativeAlgorithms,
+    progress: progress,
+    customAlgs: customAlgs,
+  );
 }
 
 /// Filters PLL cases by optional [group] and case-insensitive [query].
@@ -226,15 +252,13 @@ ResolvedAlg resolveF2lAlgForCase({
   required AlgProgress progress,
   required List<CustomAlg> customAlgs,
 }) {
-  final selectedId = progress.selectedAlgId;
-  if (selectedId != null) {
-    for (final custom in customAlgs) {
-      if (custom.id == selectedId && custom.caseId == f2lCase.id) {
-        return ResolvedAlg(algorithm: custom.algorithm, custom: custom);
-      }
-    }
-  }
-  return ResolvedAlg(algorithm: f2lCase.standardAlgorithm);
+  return _resolveFromOptions(
+    caseId: f2lCase.id,
+    standardAlgorithm: f2lCase.standardAlgorithm,
+    alternatives: f2lCase.alternativeAlgorithms,
+    progress: progress,
+    customAlgs: customAlgs,
+  );
 }
 
 /// Filters F2L cases by optional [group] and case-insensitive [query].

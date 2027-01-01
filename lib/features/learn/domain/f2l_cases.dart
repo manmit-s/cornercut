@@ -1,3 +1,4 @@
+import 'package:cornercut/features/learn/domain/built_in_alg.dart';
 import 'package:cornercut/features/timer/domain/cube_net_state.dart';
 
 /// F2L case families used for the Learn filter chips.
@@ -28,6 +29,8 @@ class F2lCase {
   final F2lEdgeSlot edgeSlot;
   final String edgeGreenFace;
   final String standardAlgorithm;
+  final String standardTag;
+  final List<BuiltInAlg> alternativeAlgorithms;
   final CubeNetState expectedState;
 
   const F2lCase({
@@ -40,8 +43,16 @@ class F2lCase {
     required this.edgeSlot,
     required this.edgeGreenFace,
     required this.standardAlgorithm,
+    this.standardTag = 'Standard',
+    this.alternativeAlgorithms = const [],
     required this.expectedState,
   });
+
+  /// Primary standard algorithm followed by all curated built-in alternatives.
+  List<BuiltInAlg> get allBuiltInAlgorithms => [
+        BuiltInAlg(id: null, algorithm: standardAlgorithm, tag: standardTag),
+        ...alternativeAlgorithms,
+      ];
 }
 
 // Face offsets in CubeNetState: U=0, R=9, F=18, D=27, L=36, B=45.
@@ -153,6 +164,8 @@ F2lCase _f2l({
   required F2lEdgeSlot edge,
   required String greenFace,
   required String algorithm,
+  String standardTag = 'Standard',
+  List<(String alg, String tag)> alts = const [],
 }) {
   final id = 'F2L_$number';
   return F2lCase(
@@ -165,6 +178,15 @@ F2lCase _f2l({
     edgeSlot: edge,
     edgeGreenFace: greenFace,
     standardAlgorithm: algorithm,
+    standardTag: standardTag,
+    alternativeAlgorithms: [
+      for (int i = 0; i < alts.length; i++)
+        BuiltInAlg(
+          id: 'builtin:$id:${i + 1}',
+          algorithm: alts[i].$1,
+          tag: alts[i].$2,
+        ),
+    ],
     expectedState: _buildF2lState(
       id: id,
       cornerSlot: corner,
@@ -177,11 +199,11 @@ F2lCase _f2l({
 
 /// All 41 standard F2L cases targeting the `FR` slot (excluding solved).
 ///
-/// Case categorization follows the public Speedsolving Wiki F2L index, using
-/// rotation-free `R/U/F` sequences targeting the `FR` slot (`U = yellow`,
-/// `D = white`, `F = green`, `R = orange`) so every case preserves `FL/BL/BR`
-/// and the white cross. Mathematically verified by
-/// `test/features/learn/domain/f2l_cases_test.dart`.
+/// Case categorization follows the public Speedsolving Wiki F2L index.
+/// Curated built-in move sequences (3–4 per case) target the `FR` slot
+/// (`U = yellow`, `D = white`, `F = green`, `R = orange`) while preserving
+/// `FL/BL/BR` and the white cross. Mathematically verified at each case's
+/// diagram angle by `test/features/learn/domain/f2l_cases_test.dart`.
 /// Diagrams are generated procedurally from `expectedState` (no copied art).
 final List<F2lCase> f2lCases = [
   // ── Basic Inserts (4: F2L 1–4) ───────────────────────────────────────────
@@ -193,6 +215,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'U',
     algorithm: "U R U' R'",
+    alts: [
+      ("R' F R F'", 'Sledge'),
+      ("M' U R U' r'", 'M-slice'),
+      ("F' U2 F U R U R'", 'RUF'),
+    ],
   ),
   _f2l(
     number: 2,
@@ -202,6 +229,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'F',
     algorithm: "U' F' U F",
+    alts: [
+      ("F R' F' R", 'Hedge'),
+      ("r U R' U' M", 'M-slice'),
+      ("y' U' R' U R", "y' RU"),
+    ],
   ),
   _f2l(
     number: 3,
@@ -211,6 +243,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ul,
     greenFace: 'L',
     algorithm: "F' U' F",
+    alts: [
+      ("y' R' U' R", "y' RU"),
+      ("y L' U' L", 'Lefty'),
+      ("S R' F R f'", 'S-slice'),
+    ],
   ),
   _f2l(
     number: 4,
@@ -220,6 +257,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ub,
     greenFace: 'U',
     algorithm: "R U R'",
+    alts: [
+      ("R U2 R' U' R' F R F'", 'Sledge'),
+      ("R U' R' U' R U' R'", 'RU'),
+    ],
   ),
 
   // ── Corner White on Side, Both in U (12: F2L 5–16) ───────────────────────
@@ -231,6 +272,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ub,
     greenFace: 'U',
     algorithm: "U' R U R' U2 R U' R'",
+    alts: [
+      ("U' R U R' U R' F R F'", 'Sledge'),
+      ("U' R U R' U' R U2 R'", 'RU'),
+      ("R' D' R U R' D R U R U' R'", 'RUD'),
+    ],
   ),
   _f2l(
     number: 6,
@@ -240,6 +286,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ul,
     greenFace: 'L',
     algorithm: "U F' U' F U2 F' U F",
+    alts: [
+      ("U' r U' R' U R U r'", 'Wide'),
+      ("y' U R' U' R U2 R' U R", "y' RU"),
+      ("y U L' U' L U2 L' U L", 'Lefty'),
+    ],
   ),
   _f2l(
     number: 7,
@@ -249,6 +300,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ul,
     greenFace: 'U',
     algorithm: "U' R U2 R' U2 R U' R'",
+    alts: [
+      ("y' r U2 R2 U' R2 U' r'", 'Wide'),
+      ("U' R U2 R' U R' F R F'", 'Sledge'),
+      ("M' U' R U2 R' U2 R U' r'", 'M-slice'),
+    ],
   ),
   _f2l(
     number: 8,
@@ -258,6 +314,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ub,
     greenFace: 'B',
     algorithm: "U F' U2 F U2 F' U F",
+    alts: [
+      ("r' U2 R2 U R2 U r", 'Wide'),
+      ("y' U R' U2 R U2 R' U R", "y' RU"),
+      ("y U L' U2 L U2 L' U L", 'Lefty'),
+    ],
   ),
   _f2l(
     number: 9,
@@ -267,6 +328,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'U',
     algorithm: "U' R U' R' U R U R'",
+    alts: [
+      ("R U R' U' R' F R F' R U R'", 'Sledge'),
+      ("R' D' R U' R' D R2 U R'", 'RUD'),
+    ],
   ),
   _f2l(
     number: 10,
@@ -276,6 +341,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'F',
     algorithm: "U F' U F U' F' U' F",
+    alts: [
+      ("y' U R' U R U' R' U' R", "y' RU"),
+      ("y U L' U L U' L' U' L", 'Lefty'),
+      ("U F' U F U' S R' F R f'", 'S-slice'),
+    ],
   ),
   _f2l(
     number: 11,
@@ -285,6 +355,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'R',
     algorithm: "U' R U2 R' U F' U' F",
+    alts: [
+      ("y' R U2 R2 U' R2 U' R'", "y' R2"),
+      ("U' R U2 R' U S R' F R f'", 'S-slice'),
+      ("U' R U2 R' U y' R' U' R", "y' RU"),
+    ],
   ),
   _f2l(
     number: 12,
@@ -294,6 +369,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'U',
     algorithm: "R' U2 R2 U R2 U R",
+    alts: [
+      ("U F' U2 F U' R U R'", 'RUF'),
+      ("y' U R' U2 R U' f R f'", 'f-slice'),
+      ("R U' R' U R U' R' U2 R U' R'", 'RU'),
+    ],
   ),
   _f2l(
     number: 13,
@@ -303,6 +383,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ul,
     greenFace: 'U',
     algorithm: "R U R' F' U F U R U' R'",
+    alts: [
+      ("U' R U R' U R U R'", 'RU'),
+      ("U F' U F U' R U R'", 'RUF'),
+      ("U' F' U' F U2 R U R'", 'F-alt'),
+    ],
   ),
   _f2l(
     number: 14,
@@ -312,6 +397,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ub,
     greenFace: 'B',
     algorithm: "F' U2 F R U2 R' U R U R'",
+    alts: [
+      ("U F' U' F U' F' U' F", 'FU'),
+      ("f R U R' U' f' R U' R'", 'f-slice'),
+      ("U R U R' U2 F' U' F", 'RUF'),
+    ],
   ),
   _f2l(
     number: 15,
@@ -321,6 +411,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'U',
     algorithm: "R U R' U2 R U' R' U R U' R'",
+    alts: [
+      ("M U L F' L' U' M'", 'M-slice'),
+      ("F' U F U2 R U R'", 'RUF'),
+      ("R' D' R U' R' D R U R U' R'", 'RUD'),
+    ],
   ),
   _f2l(
     number: 16,
@@ -330,6 +425,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'R',
     algorithm: "R U' R' U2 F' U' F",
+    alts: [
+      ("R U' R' U2 y' R' U' R", "y' RU"),
+      ("R U' R' U2 S R' F R f'", 'S-slice'),
+      ("R U' R' U R' F R F' U' R U R'", 'Sledge'),
+    ],
   ),
 
   // ── Corner White Facing Up (8: F2L 17–24) ────────────────────────────────
@@ -341,6 +441,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'U',
     algorithm: "R U2 R' U' R U R'",
+    alts: [
+      ("R2 U2 R' U' R U' R2 U' R U R'", 'R2'),
+      ("R U R' U' R U2 R' U2 R U R'", 'RU'),
+    ],
   ),
   _f2l(
     number: 18,
@@ -350,6 +454,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'F',
     algorithm: "F' U2 F U F' U' F",
+    alts: [
+      ("y' R' U2 R U R' U' R", "y' RU"),
+      ("y L' U2 L U L' U' L", 'Lefty'),
+      ("F' U2 F U S R' F R f'", 'S-slice'),
+    ],
   ),
   _f2l(
     number: 19,
@@ -359,6 +468,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ub,
     greenFace: 'U',
     algorithm: "U R U2 R' U R U' R'",
+    alts: [
+      ("U R U2 R2 F R F'", 'Sledge'),
+      ("R U' R' U R U' R' U R U R'", 'RU'),
+    ],
   ),
   _f2l(
     number: 20,
@@ -368,6 +481,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ul,
     greenFace: 'L',
     algorithm: "U' F' U2 F U' F' U F",
+    alts: [
+      ("y' U' R' U2 R U' R' U R", "y' RU"),
+      ("U' F' U2 F U' y' R' U R", "y' ins"),
+      ("U' F' U2 F U' y L' U L", 'Lefty'),
+    ],
   ),
   _f2l(
     number: 21,
@@ -377,6 +495,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ul,
     greenFace: 'U',
     algorithm: "R U' R' U2 R U R'",
+    alts: [
+      ("U R' F R F' U' R U2 R'", 'Sledge'),
+      ("R U R' U R U R' U' R U R'", 'RU'),
+    ],
   ),
   _f2l(
     number: 22,
@@ -386,6 +508,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ub,
     greenFace: 'B',
     algorithm: "F' U F U2 F' U' F",
+    alts: [
+      ("r U' r' U2 r U r'", 'Wide'),
+      ("y' R' U R U2 R' U' R", "y' RU"),
+      ("y L' U L U2 L' U' L", 'Lefty'),
+    ],
   ),
   _f2l(
     number: 23,
@@ -395,6 +522,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'U',
     algorithm: "R U R' U2 R U R' U' R U R'",
+    alts: [
+      ("U R U' R' U' R U' R' U R U' R'", 'RU'),
+      ("U2 R2 U2 R' U' R U' R2", 'R2'),
+    ],
   ),
   _f2l(
     number: 24,
@@ -404,6 +535,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'R',
     algorithm: "F U R U' R' F' R U' R'",
+    alts: [
+      ("y' U2 R2 U2 R U R' U R2", 'R2'),
+      ("y' R' U' R U2 R' U' R U R' U' R", "y' RU"),
+      ("U R2 U2 R' U' R U' R2 U' F' U F", 'R2 F'),
+    ],
   ),
 
   // ── Corner in Slot, Edge in U (6: F2L 25–30) ─────────────────────────────
@@ -415,6 +551,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'U',
     algorithm: "U' F' U F U R U' R'",
+    alts: [
+      ("U' R' F R F' R U R'", 'Sledge'),
+      ("R' F' R U R U' R' F", 'RUF'),
+      ("U' F' U' F U R U R'", 'RUF2'),
+    ],
   ),
   _f2l(
     number: 26,
@@ -424,6 +565,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'F',
     algorithm: "U R U' R' U' F' U F",
+    alts: [
+      ("U R U' R' F R' F' R", 'Hedge'),
+      ("U R U R' U' F' U' F", 'RUF'),
+      ("U' R U2 R' U2 F' U' F", 'Alt'),
+    ],
   ),
   _f2l(
     number: 27,
@@ -433,6 +579,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'U',
     algorithm: "R U' R' U R U' R'",
+    alts: [
+      ("R U' R2 F R F'", 'Sledge'),
+      ("F' U' F U' R U2 R'", 'RUF'),
+      ("y' R' U2 R U' f R' f'", 'f-slice'),
+    ],
   ),
   _f2l(
     number: 28,
@@ -442,6 +593,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'F',
     algorithm: "R U R' U' F R' F' R",
+    alts: [
+      ("F' U F U' F' U F", 'FU'),
+      ("y L' U L U' L' U L", 'Lefty'),
+      ("R U2 R' U F' U F", 'RUF'),
+    ],
   ),
   _f2l(
     number: 29,
@@ -451,6 +607,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.uf,
     greenFace: 'F',
     algorithm: "R' F R F' R' F R F'",
+    alts: [
+      ("R' F R F' U R U' R'", 'RUF'),
+      ("y' R' U' R U R' U' R", "y' RU"),
+      ("F' U' F U F' U' F", 'FU'),
+    ],
   ),
   _f2l(
     number: 30,
@@ -460,6 +621,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.ur,
     greenFace: 'U',
     algorithm: "R U R' U' R U R'",
+    alts: [
+      ("F R' F' R F R' F' R", 'Hedge'),
+      ("U' R U2 R' U2 R U R'", 'RU'),
+      ("F R' F' R U' F' U F", 'RUF'),
+    ],
   ),
 
   // ── Corner in U, Edge in Slot (6: F2L 31–36) ─────────────────────────────
@@ -471,6 +637,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'R',
     algorithm: "U' R' F R F' R U' R'",
+    alts: [
+      ("R U' R' U F' U F", 'RUF'),
+      ("F' U F U' R U' R'", 'Alt'),
+      ("U R U2 R' F' U' F", 'F-alt'),
+    ],
   ),
   _f2l(
     number: 32,
@@ -480,6 +651,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'F',
     algorithm: "R U R' U' R U R' U' R U R'",
+    alts: [
+      ("R2 U R2 U R2 U2 R2", 'R2'),
+      ("U R U' R' U R U' R' U R U' R'", 'RU'),
+      ("y' R' U' R U R' U' R U R' U' R", "y' RU"),
+    ],
   ),
   _f2l(
     number: 33,
@@ -489,6 +665,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'F',
     algorithm: "U' R U' R' U2 R U' R'",
+    alts: [
+      ("U' R U' R' U R' F R F'", 'Sledge'),
+      ("U F' U2 F U' F' U' F", 'FU'),
+      ("U' R U' R' U' R U2 R'", 'RU'),
+    ],
   ),
   _f2l(
     number: 34,
@@ -498,6 +679,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'F',
     algorithm: "U R U R' U2 R U R'",
+    alts: [
+      ("U' R U2 R' U R U R'", 'RU'),
+      ("U F' U F U2 F' U F", 'FU'),
+      ("U F' U F U' F R' F' R", 'Hedge'),
+    ],
   ),
   _f2l(
     number: 35,
@@ -507,6 +693,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'R',
     algorithm: "U' R U R' U F' U' F",
+    alts: [
+      ("U' R U R' U y' R' U' R", "y' RU"),
+      ("U' R U R' U y L' U' L", 'Lefty'),
+      ("U' R U R' U S R' F R f'", 'S-slice'),
+    ],
   ),
   _f2l(
     number: 36,
@@ -516,6 +707,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'R',
     algorithm: "U F' U' F U' R U R'",
+    alts: [
+      ("y' U R' U' R U' f R f'", 'f-slice'),
+      ("U R2 U2 R' U' R U' R2 F' U' F", 'R2 F'),
+    ],
   ),
 
   // ── Both Corner & Edge in Slot (5: F2L 37–41) ────────────────────────────
@@ -527,6 +722,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'F',
     algorithm: "R U' R' U R U2 R' U R U' R'",
+    alts: [
+      ("F' U' F U F' U2 F U F' U' F", 'FU'),
+      ("R' F R F' y' R' U2 R U R' U' R", 'Sledge'),
+      ("F' U' F U y' R' U2 R U R' U' R", "y' RU"),
+    ],
   ),
   _f2l(
     number: 38,
@@ -536,6 +736,10 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'F',
     algorithm: "R U' R' U' R U R' U2 R U' R'",
+    alts: [
+      ("R2 U2 R' U' R U' R' U2 R'", 'R2'),
+      ("y' R' U R U' R' U2 R U' R' U R", "y' RU"),
+    ],
   ),
   _f2l(
     number: 39,
@@ -545,6 +749,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'R',
     algorithm: "R U' R' U F' U2 F U2 F' U F",
+    alts: [
+      ("R2 U2 F R2 F' U2 R' U R'", 'R2 F'),
+      ("R U' R' r' U2 R2 U R2 U r", 'Wide'),
+      ("R' F R F' R' U2 R2 U R2 U R", 'Sledge'),
+    ],
   ),
   _f2l(
     number: 40,
@@ -554,6 +763,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'R',
     algorithm: "R U R' U' R U' R' U2 F' U' F",
+    alts: [
+      ("R U' R' r U' r' U2 r U r'", 'Wide'),
+      ("R U' R' F' U F U2 F' U' F", 'RUF'),
+      ("R U2 R' U2 R U' R' U2 F' U' F", 'RU'),
+    ],
   ),
   _f2l(
     number: 41,
@@ -563,6 +777,11 @@ final List<F2lCase> f2lCases = [
     edge: F2lEdgeSlot.fr,
     greenFace: 'R',
     algorithm: "R U' R' U' R U' R' U F' U' F",
+    alts: [
+      ("F' U F R U' R' U2 R U R'", 'RUF'),
+      ("R U' R' U' R U' R' U y' R' U' R", "y' RU"),
+      ("R U' R' U' R U' R' U S R' F R f'", 'S-slice'),
+    ],
   ),
 ];
 

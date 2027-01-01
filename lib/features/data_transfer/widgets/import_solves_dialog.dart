@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/theme/app_theme.dart';
+import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/data/repositories/profile_repository.dart';
 import 'package:cornercut/features/data_transfer/data/transfer_file_service.dart';
 import 'package:cornercut/features/data_transfer/domain/solve_importers.dart';
 import 'package:cornercut/features/data_transfer/domain/transfer_models.dart';
@@ -47,7 +51,15 @@ Future<void> startImportSolvesFlow(BuildContext context, WidgetRef ref) async {
 
   final pickedFile = picked;
   final result = await showDialog<
-      ({int inserted, int skipped, List<String> insertedIds})>(
+      ({
+        int inserted,
+        int skipped,
+        List<String> insertedIds,
+        int penaltiesUpdated,
+        int learnApplied,
+        int algsInserted,
+        bool profileApplied,
+      })>(
     context: context,
     barrierColor: const Color(0xBA06080A),
     builder: (_) => _ImportSolvesDialog(pickedFile: pickedFile),
@@ -57,9 +69,22 @@ Future<void> startImportSolvesFlow(BuildContext context, WidgetRef ref) async {
   }
 
   final repo = ref.read(solveRepositoryProvider);
-  final message = result.skipped > 0
-      ? 'Imported ${result.inserted} ${result.inserted == 1 ? 'solve' : 'solves'} · ${result.skipped} skipped'
-      : 'Imported ${result.inserted} ${result.inserted == 1 ? 'solve' : 'solves'}';
+  final parts = <String>[
+    if (result.inserted > 0 ||
+        (!result.profileApplied &&
+            result.penaltiesUpdated == 0 &&
+            result.learnApplied == 0 &&
+            result.algsInserted == 0))
+      '${result.inserted} ${result.inserted == 1 ? 'solve' : 'solves'}',
+    if (result.penaltiesUpdated > 0)
+      '${result.penaltiesUpdated} ${result.penaltiesUpdated == 1 ? 'penalty' : 'penalties'} updated',
+    if (result.learnApplied > 0) '${result.learnApplied} Learn',
+    if (result.algsInserted > 0)
+      '${result.algsInserted} ${result.algsInserted == 1 ? 'alg' : 'algs'}',
+    if (result.profileApplied) 'profile updated',
+    if (result.skipped > 0) '${result.skipped} skipped',
+  ];
+  final message = 'Imported ${parts.join(' · ')}';
   CornerCutToast.show(
     context,
     message: message,
@@ -89,10 +114,16 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
 
   bool _loading = true;
   bool _importing = false;
+  bool _includeLearnData = true;
+  bool _applyProfile = false;
+  bool _updateMismatchedPenalties = false;
   String? _error;
   ImportParseResult? _parsed;
+  Profile? _currentProfile;
   Set<String> _existingIds = const {};
   Set<String> _existingFingerprints = const {};
+  Map<String, ({String id, SolvePenalty penalty})> _existingByBaseFingerprint =
+      const {};
 
   final Map<String, WcaEvent?> _eventOverrides = {};
   final Set<String> _selectedSessions = {};
@@ -120,6 +151,8 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
 
       final existingKeys =
           await ref.read(solveRepositoryProvider).getExistingImportKeys();
+      final currentProfile =
+          await ref.read(profileRepositoryProvider).getProfile();
       if (!mounted) {
         return;
       }
@@ -134,8 +167,15 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
       setState(() {
         _loading = false;
         _parsed = parsed;
+        _currentProfile = currentProfile;
+        _includeLearnData =
+            parsed.learnProgress.isNotEmpty || parsed.customAlgs.isNotEmpty;
+        // Never silently overwrite an existing profile or local penalty; opt-in only.
+        _applyProfile = false;
+        _updateMismatchedPenalties = false;
         _existingIds = existingKeys.ids;
         _existingFingerprints = existingKeys.fingerprints;
+        _existingByBaseFingerprint = existingKeys.byBaseFingerprint;
       });
     } catch (error) {
       if (!mounted) {
@@ -146,6 +186,26 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
         _error = 'Could not read backup: $error';
       });
     }
+  }
+
+  ({String id, SolvePenalty penalty})? _matchPenaltyMismatch(
+    ParsedSolveCandidate candidate,
+    WcaEvent targetEvent,
+  ) {
+    if (candidate.sourceId != null) {
+      return null;
+    }
+    final baseFp = solveBaseFingerprint(
+      event: targetEvent.id,
+      rawMs: candidate.rawMs,
+      scramble: candidate.scramble,
+      createdAt: candidate.createdAt,
+    );
+    final existing = _existingByBaseFingerprint[baseFp];
+    if (existing != null && existing.penalty != candidate.penalty) {
+      return existing;
+    }
+    return null;
   }
 
   bool _isDuplicate(ParsedSolveCandidate candidate, WcaEvent targetEvent) {
@@ -160,17 +220,34 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
       scramble: candidate.scramble,
       createdAt: candidate.createdAt,
     );
-    return _existingFingerprints.contains(fp);
+    if (_existingFingerprints.contains(fp)) {
+      return true;
+    }
+    return _matchPenaltyMismatch(candidate, targetEvent) != null;
   }
 
-  ({List<Solve> toInsert, int duplicateCount}) _computeSelection() {
+  ({
+    List<Solve> toInsert,
+    List<({String id, SolvePenalty penalty})> penaltyUpdates,
+    int duplicateCount,
+    int penaltyMismatchCount,
+  }) _computeSelection() {
     final parsed = _parsed;
     if (parsed == null) {
-      return (toInsert: const [], duplicateCount: 0);
+      return (
+        toInsert: const [],
+        penaltyUpdates: const [],
+        duplicateCount: 0,
+        penaltyMismatchCount: 0,
+      );
     }
     final toInsert = <Solve>[];
+    final penaltyUpdates = <({String id, SolvePenalty penalty})>[];
     final seenFingerprints = <String>{};
+    final seenBaseFingerprints = <String>{};
+    final seenMismatchIds = <String>{};
     var duplicateCount = 0;
+    var penaltyMismatchCount = 0;
 
     for (final candidate in parsed.solves) {
       if (!_selectedSessions.contains(candidate.sessionKey)) {
@@ -180,6 +257,16 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
       if (targetEvent == null) {
         continue;
       }
+      final mismatch = _matchPenaltyMismatch(candidate, targetEvent);
+      if (mismatch != null) {
+        if (seenMismatchIds.add(mismatch.id)) {
+          penaltyMismatchCount++;
+          penaltyUpdates.add((id: mismatch.id, penalty: candidate.penalty));
+        } else {
+          duplicateCount++;
+        }
+        continue;
+      }
       final fp = solveFingerprint(
         event: targetEvent.id,
         rawMs: candidate.rawMs,
@@ -187,7 +274,16 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
         scramble: candidate.scramble,
         createdAt: candidate.createdAt,
       );
-      if (_isDuplicate(candidate, targetEvent) || !seenFingerprints.add(fp)) {
+      final baseFp = solveBaseFingerprint(
+        event: targetEvent.id,
+        rawMs: candidate.rawMs,
+        scramble: candidate.scramble,
+        createdAt: candidate.createdAt,
+      );
+      final isBatchDup = candidate.sourceId == null
+          ? !seenBaseFingerprints.add(baseFp)
+          : !seenFingerprints.add(fp);
+      if (_isDuplicate(candidate, targetEvent) || isBatchDup) {
         duplicateCount++;
         continue;
       }
@@ -199,7 +295,12 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
       );
     }
 
-    return (toInsert: toInsert, duplicateCount: duplicateCount);
+    return (
+      toInsert: toInsert,
+      penaltyUpdates: penaltyUpdates,
+      duplicateCount: duplicateCount,
+      penaltyMismatchCount: penaltyMismatchCount,
+    );
   }
 
   int _newCountForSession(String sessionKey) {
@@ -253,27 +354,108 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
     );
   }
 
+  bool get _hasLearnInBackup {
+    final parsed = _parsed;
+    return parsed != null &&
+        (parsed.learnProgress.isNotEmpty || parsed.customAlgs.isNotEmpty);
+  }
+
+  bool get _profileDiffers {
+    final incoming = _parsed?.profile;
+    final current = _currentProfile;
+    if (incoming == null || current == null) {
+      return false;
+    }
+    return incoming.displayName != current.displayName ||
+        normalizeUsername(incoming.username) != current.username;
+  }
+
   Future<void> _confirmImport() async {
     if (_importing) {
       return;
     }
+    final parsed = _parsed;
+    if (parsed == null) {
+      return;
+    }
     final selection = _computeSelection();
-    if (selection.toInsert.isEmpty) {
+    final importLearn = _includeLearnData && _hasLearnInBackup;
+    final applyProfile = _applyProfile && _profileDiffers;
+    final applyPenaltyUpdates =
+        _updateMismatchedPenalties && selection.penaltyUpdates.isNotEmpty;
+    if (selection.toInsert.isEmpty &&
+        !applyPenaltyUpdates &&
+        !importLearn &&
+        !applyProfile) {
       return;
     }
 
     setState(() => _importing = true);
-    final repo = ref.read(solveRepositoryProvider);
+    final solveRepo = ref.read(solveRepositoryProvider);
+    final algRepo = ref.read(algRepositoryProvider);
+    final profileRepo = ref.read(profileRepositoryProvider);
 
     try {
-      final insertedIds = await repo.importSolves(selection.toInsert);
+      final insertedIds = selection.toInsert.isEmpty
+          ? const <String>[]
+          : await solveRepo.importSolves(selection.toInsert);
+      final penaltiesUpdated = applyPenaltyUpdates
+          ? await solveRepo.updatePenalties(selection.penaltyUpdates)
+          : 0;
+      var algsInserted = 0;
+      var learnApplied = 0;
+      var totalSkipped = selection.duplicateCount +
+          (applyPenaltyUpdates ? 0 : selection.penaltyMismatchCount);
+
+      if (importLearn) {
+        final algRes = await algRepo.importCustomAlgs([
+          for (final a in parsed.customAlgs)
+            CustomAlg(
+              id: a.id,
+              caseId: a.caseId,
+              algorithm: a.algorithm,
+              createdAt: a.createdAt,
+              updatedAt: a.updatedAt,
+            ),
+        ]);
+        algsInserted = algRes.inserted;
+        totalSkipped += algRes.skipped;
+
+        final learnRes = await algRepo.importLearnProgress(
+          [
+            for (final p in parsed.learnProgress)
+              AlgProgress(
+                caseId: p.caseId,
+                status: p.status,
+                note: p.note,
+                selectedAlgId: p.selectedAlgId,
+                updatedAt: p.updatedAt,
+              ),
+          ],
+          algIdMap: algRes.idMap,
+        );
+        learnApplied = learnRes.applied;
+        totalSkipped += learnRes.skipped;
+      }
+
+      if (applyProfile && parsed.profile != null) {
+        await profileRepo.updateProfileDetails(
+          displayName: parsed.profile!.displayName,
+          username: parsed.profile!.username,
+        );
+      }
+
       if (!mounted) {
         return;
       }
       Navigator.of(context).pop((
         inserted: insertedIds.length,
-        skipped: selection.duplicateCount,
+        skipped: totalSkipped,
         insertedIds: insertedIds,
+        penaltiesUpdated: penaltiesUpdated,
+        learnApplied: learnApplied,
+        algsInserted: algsInserted,
+        profileApplied: applyProfile,
       ));
     } catch (error) {
       if (!mounted) {
@@ -441,7 +623,7 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
                 ],
               ),
               const SizedBox(height: AppTheme.space8),
-              if (parsed.sessions.isEmpty)
+              if (parsed.sessions.isEmpty && !parsed.hasExtraBackupData)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppTheme.space16),
                   child: Text(
@@ -455,6 +637,7 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final session in parsed.sessions) ...[
                           _ImportSessionRow(
@@ -476,6 +659,52 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
                               });
                             },
                             onChangeEvent: () => _pickEventForSession(session),
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                        ],
+                        if (selection.penaltyMismatchCount > 0) ...[
+                          const SizedBox(height: AppTheme.space4),
+                          _ImportExtraToggleRow(
+                            key: const ValueKey('import_update_penalties'),
+                            title: 'Update penalties from backup',
+                            subtitle:
+                                '${selection.penaltyMismatchCount} ${selection.penaltyMismatchCount == 1 ? 'solve matches' : 'solves match'} with a different penalty · keeping local by default',
+                            selected: _updateMismatchedPenalties,
+                            onTap: () => setState(
+                              () => _updateMismatchedPenalties =
+                                  !_updateMismatchedPenalties,
+                            ),
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                        ],
+                        if (_hasLearnInBackup) ...[
+                          const SizedBox(height: AppTheme.space4),
+                          _ImportExtraToggleRow(
+                            key: const ValueKey('import_include_learn'),
+                            title: 'Learn progress & custom algs',
+                            subtitle:
+                                '${parsed.learnProgress.length} ${parsed.learnProgress.length == 1 ? 'case' : 'cases'} · ${parsed.customAlgs.length} custom ${parsed.customAlgs.length == 1 ? 'alg' : 'algs'} (newer wins)',
+                            selected: _includeLearnData,
+                            onTap: () => setState(
+                              () => _includeLearnData = !_includeLearnData,
+                            ),
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                        ],
+                        if (parsed.profile != null) ...[
+                          _ImportExtraToggleRow(
+                            key: const ValueKey('import_apply_profile'),
+                            title: _profileDiffers
+                                ? 'Replace profile name & handle'
+                                : 'Profile matches current',
+                            subtitle: _profileDiffers
+                                ? '${_currentProfile?.displayName ?? 'Cuber'} (${_currentProfile?.handle ?? '@cuber'}) → ${parsed.profile!.displayName} (@${normalizeUsername(parsed.profile!.username)})'
+                                : '${parsed.profile!.displayName} (@${normalizeUsername(parsed.profile!.username)})',
+                            selected: _profileDiffers && _applyProfile,
+                            enabled: _profileDiffers,
+                            onTap: () => setState(
+                              () => _applyProfile = !_applyProfile,
+                            ),
                           ),
                           const SizedBox(height: AppTheme.space8),
                         ],
@@ -503,17 +732,108 @@ class _ImportSolvesDialogState extends ConsumerState<_ImportSolvesDialog> {
               const SizedBox(height: AppTheme.space16),
               GlassActionButton(
                 height: AppTheme.minTouchTarget,
-                onPressed: (_importing || selection.toInsert.isEmpty)
+                onPressed: (_importing ||
+                        (selection.toInsert.isEmpty &&
+                            !(_updateMismatchedPenalties &&
+                                selection.penaltyUpdates.isNotEmpty) &&
+                            !(_includeLearnData && _hasLearnInBackup) &&
+                            !(_applyProfile && _profileDiffers)))
                     ? null
                     : _confirmImport,
                 child: Text(
                   _importing
                       ? 'Importing…'
-                      : 'Import ${selection.toInsert.length} ${selection.toInsert.length == 1 ? 'solve' : 'solves'}',
+                      : (selection.toInsert.isNotEmpty ||
+                              (!_hasLearnInBackup &&
+                                  !(_applyProfile && _profileDiffers) &&
+                                  !(_updateMismatchedPenalties &&
+                                      selection.penaltyUpdates.isNotEmpty))
+                          ? 'Import ${selection.toInsert.length} ${selection.toInsert.length == 1 ? 'solve' : 'solves'}'
+                          : 'Apply backup'),
                 ),
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ImportExtraToggleRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _ImportExtraToggleRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    this.enabled = true,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.65,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(14),
+          child: GlassPanel(
+            borderRadius: 14,
+            tone: selected ? GlassTone.mint : GlassTone.neutral,
+            emphasized: selected,
+            diagonalSheen: false,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.space12,
+              vertical: 10,
+            ),
+            child: Row(
+              children: [
+                CornerCutIcon(
+                  selected
+                      ? CornerCutIconType.check
+                      : CornerCutIconType.info,
+                  size: 18,
+                  color: selected ? AppTheme.primary : AppTheme.textMuted,
+                ),
+                const SizedBox(width: AppTheme.space12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTheme.bodyStyle.copyWith(
+                          fontSize: 13.5,
+                          color: selected
+                              ? AppTheme.primary
+                              : AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.labelStyle.copyWith(
+                          fontSize: 11.5,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
