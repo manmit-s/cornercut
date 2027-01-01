@@ -5,6 +5,7 @@ import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/data/repositories/settings_repository.dart';
 import 'package:cornercut/features/home/home_screen.dart';
 import 'package:cornercut/features/updates/data/app_meta_service.dart';
+import 'package:cornercut/features/updates/domain/app_meta.dart';
 import 'package:cornercut/features/updates/updates_providers.dart';
 import 'package:cornercut/features/updates/widgets/announcements_sheet.dart';
 import 'package:drift/native.dart';
@@ -74,7 +75,7 @@ Future<void> _unmount(WidgetTester tester) async {
 const _sampleMeta = '''
 {
   "schemaVersion": 1,
-  "latestVersionCode": 2,
+  "latestVersionCode": ${kAppVersionCode + 1},
   "latestVersionName": "1.1.0",
   "minSupportedVersionCode": 1,
   "updateUrl": "https://github.com/manmit-s/cornercut/releases/latest",

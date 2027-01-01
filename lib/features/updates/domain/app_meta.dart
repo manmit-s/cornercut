@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 /// Current compiled Android version code (keep synced with `pubspec.yaml` `+N`).
-const int kAppVersionCode = 1;
+const int kAppVersionCode = 2;
 
 /// Current compiled display version name (keep synced with `pubspec.yaml`).
-const String kAppVersionName = '1.0.0';
+const String kAppVersionName = '1.0.1';
 
 /// Static manifest URL hosted in the repository (HTTPS only).
 const String kDefaultMetaUrl =
