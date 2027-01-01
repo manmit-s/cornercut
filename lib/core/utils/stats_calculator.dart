@@ -643,11 +643,144 @@ class StatsCalculator {
     );
   }
 
+  /// Per-event Sub-X barrier thresholds in centiseconds (FMC hidden until move-count entry exists).
+  static const Map<String, List<(String, int)>> subBarrierThresholdsByEvent = {
+    '333': [
+      ('Sub-30', 3000),
+      ('Sub-25', 2500),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-12', 1200),
+      ('Sub-10', 1000),
+      ('Sub-8', 800),
+    ],
+    '222': [
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+      ('Sub-4', 400),
+      ('Sub-3', 300),
+      ('Sub-2', 200),
+    ],
+    '444': [
+      ('Sub-2:00', 12000),
+      ('Sub-1:30', 9000),
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-35', 3500),
+      ('Sub-30', 3000),
+    ],
+    '555': [
+      ('Sub-3:30', 21000),
+      ('Sub-2:30', 15000),
+      ('Sub-2:00', 12000),
+      ('Sub-1:30', 9000),
+      ('Sub-1:15', 7500),
+      ('Sub-1:00', 6000),
+    ],
+    '333oh': [
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-30', 3000),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-12', 1200),
+    ],
+    'pyram': [
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+      ('Sub-3', 300),
+    ],
+    'skewb': [
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+      ('Sub-3', 300),
+    ],
+    'minx': [
+      ('Sub-3:00', 18000),
+      ('Sub-2:00', 12000),
+      ('Sub-1:30', 9000),
+      ('Sub-1:15', 7500),
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+    ],
+    'sq1': [
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-30', 3000),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+    ],
+    'clock': [
+      ('Sub-30', 3000),
+      ('Sub-20', 2000),
+      ('Sub-15', 1500),
+      ('Sub-10', 1000),
+      ('Sub-7', 700),
+      ('Sub-5', 500),
+    ],
+    '666': [
+      ('Sub-6:00', 36000),
+      ('Sub-4:30', 27000),
+      ('Sub-3:30', 21000),
+      ('Sub-2:45', 16500),
+      ('Sub-2:15', 13500),
+      ('Sub-1:45', 10500),
+    ],
+    '777': [
+      ('Sub-9:00', 54000),
+      ('Sub-7:00', 42000),
+      ('Sub-5:30', 33000),
+      ('Sub-4:30', 27000),
+      ('Sub-3:45', 22500),
+      ('Sub-3:00', 18000),
+    ],
+    '333bf': [
+      ('Sub-5:00', 30000),
+      ('Sub-3:00', 18000),
+      ('Sub-2:00', 12000),
+      ('Sub-1:00', 6000),
+      ('Sub-45', 4500),
+      ('Sub-30', 3000),
+    ],
+    '444bf': [
+      ('Sub-15:00', 90000),
+      ('Sub-10:00', 60000),
+      ('Sub-7:00', 42000),
+      ('Sub-5:00', 30000),
+      ('Sub-3:30', 21000),
+      ('Sub-2:30', 15000),
+    ],
+    '555bf': [
+      ('Sub-30:00', 180000),
+      ('Sub-20:00', 120000),
+      ('Sub-15:00', 90000),
+      ('Sub-10:00', 60000),
+      ('Sub-7:00', 42000),
+      ('Sub-5:00', 30000),
+    ],
+    '333fm': [],
+  };
+
+  /// Returns configured Sub-X barriers for [eventId] (`333fm` intentionally empty).
+  static List<(String, int)> subBarriersForEvent(String eventId) {
+    return subBarrierThresholdsByEvent[eventId] ??
+        subBarrierThresholdsByEvent['333']!;
+  }
+
   /// Computes all records, PB progression, distribution buckets, Sub-X barriers,
   /// and consistency metrics from chronological non-deleted [solvesChronological].
   static BestsReport computeBestsReport(
-    List<BestsSolveInput> solvesChronological,
-  ) {
+    List<BestsSolveInput> solvesChronological, {
+    String event = '333',
+  }) {
     final csValues = _bestsToCentisecondsArray(solvesChronological);
     final bestSingle = _computeBestSingleRecord(solvesChronological);
     final bestMo3 =
@@ -750,16 +883,8 @@ class StatsCalculator {
     // Time distribution buckets (auto-scaled around actual pace)
     final distribution = _buildDistributionBuckets(numericCs);
 
-    // Sub-X barrier strip
-    const thresholds = <(String, int)>[
-      ('Sub-30', 3000),
-      ('Sub-25', 2500),
-      ('Sub-20', 2000),
-      ('Sub-15', 1500),
-      ('Sub-12', 1200),
-      ('Sub-10', 1000),
-      ('Sub-8', 800),
-    ];
+    // Sub-X barrier strip (per-event; empty for FMC)
+    final thresholds = subBarriersForEvent(event);
     final bestSingleCs = bestSingle.stat.centiseconds;
     final bestAo5Cs = bestAo5.stat.centiseconds;
     final subBarriers = thresholds

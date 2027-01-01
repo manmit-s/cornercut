@@ -610,5 +610,104 @@ void main() {
       expect(directAo50.stat.format(), '10.00');
       expect(directAo50.items.where((it) => it.isDropped).length, 6);
     });
+
+    test('uses approved per-event Sub-X thresholds and hides barriers for FMC', () {
+      expect(
+        StatsCalculator.subBarriersForEvent('333').map((t) => t.$1).toList(),
+        ['Sub-30', 'Sub-25', 'Sub-20', 'Sub-15', 'Sub-12', 'Sub-10', 'Sub-8'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('222').map((t) => t.$1).toList(),
+        ['Sub-10', 'Sub-7', 'Sub-5', 'Sub-4', 'Sub-3', 'Sub-2'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('444').map((t) => t.$1).toList(),
+        ['Sub-2:00', 'Sub-1:30', 'Sub-1:00', 'Sub-45', 'Sub-35', 'Sub-30'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('555').map((t) => t.$1).toList(),
+        ['Sub-3:30', 'Sub-2:30', 'Sub-2:00', 'Sub-1:30', 'Sub-1:15', 'Sub-1:00'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('333oh').map((t) => t.$1).toList(),
+        ['Sub-1:00', 'Sub-45', 'Sub-30', 'Sub-20', 'Sub-15', 'Sub-12'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('pyram').map((t) => t.$1).toList(),
+        ['Sub-20', 'Sub-15', 'Sub-10', 'Sub-7', 'Sub-5', 'Sub-3'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('skewb').map((t) => t.$1).toList(),
+        ['Sub-20', 'Sub-15', 'Sub-10', 'Sub-7', 'Sub-5', 'Sub-3'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('minx').map((t) => t.$1).toList(),
+        ['Sub-3:00', 'Sub-2:00', 'Sub-1:30', 'Sub-1:15', 'Sub-1:00', 'Sub-45'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('sq1').map((t) => t.$1).toList(),
+        ['Sub-1:00', 'Sub-45', 'Sub-30', 'Sub-20', 'Sub-15', 'Sub-10'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('clock').map((t) => t.$1).toList(),
+        ['Sub-30', 'Sub-20', 'Sub-15', 'Sub-10', 'Sub-7', 'Sub-5'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('666').map((t) => t.$1).toList(),
+        ['Sub-6:00', 'Sub-4:30', 'Sub-3:30', 'Sub-2:45', 'Sub-2:15', 'Sub-1:45'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('777').map((t) => t.$1).toList(),
+        ['Sub-9:00', 'Sub-7:00', 'Sub-5:30', 'Sub-4:30', 'Sub-3:45', 'Sub-3:00'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('333bf').map((t) => t.$1).toList(),
+        ['Sub-5:00', 'Sub-3:00', 'Sub-2:00', 'Sub-1:00', 'Sub-45', 'Sub-30'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('444bf').map((t) => t.$1).toList(),
+        ['Sub-15:00', 'Sub-10:00', 'Sub-7:00', 'Sub-5:00', 'Sub-3:30', 'Sub-2:30'],
+      );
+      expect(
+        StatsCalculator.subBarriersForEvent('555bf').map((t) => t.$1).toList(),
+        ['Sub-30:00', 'Sub-20:00', 'Sub-15:00', 'Sub-10:00', 'Sub-7:00', 'Sub-5:00'],
+      );
+      expect(StatsCalculator.subBarriersForEvent('333fm'), isEmpty);
+
+      final base = DateTime.utc(2026, 12, 1, 9);
+      final report444 = StatsCalculator.computeBestsReport(
+        [
+          BestsSolveInput(
+            id: 'f1',
+            rawMs: 44990,
+            penalty: SolvePenalty.none,
+            createdAt: base,
+          ),
+        ],
+        event: '444',
+      );
+      expect(report444.subBarriers.length, 6);
+      expect(
+        report444.subBarriers.firstWhere((b) => b.label == 'Sub-45').singleBroken,
+        isTrue,
+      );
+      expect(
+        report444.subBarriers.firstWhere((b) => b.label == 'Sub-35').singleBroken,
+        isFalse,
+      );
+
+      final reportFmc = StatsCalculator.computeBestsReport(
+        [
+          BestsSolveInput(
+            id: 'm1',
+            rawMs: 1200000,
+            penalty: SolvePenalty.none,
+            createdAt: base,
+          ),
+        ],
+        event: '333fm',
+      );
+      expect(reportFmc.subBarriers, isEmpty);
+    });
   });
 }
