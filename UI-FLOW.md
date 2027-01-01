@@ -68,7 +68,7 @@ Cold launch
                     │                      └── SETTINGS (Inspection, PB to chase, Import, Export)
                     ├── [Tab] History (embedded, no Back button) ──> SolveDetailSheet / Start timer
                     ├── [Tab] Bests (embedded, no Back button) ──> Average window dialog / SolveDetailSheet
-                    └── [Tab] Learn (embedded, no Back button) ──> PLL (21) / OLL (57) / F2L (41) browsers, ZBLL · SOON
+                    └── [Tab] Learn (embedded, no Back button) ──> PLL (21 · 79 algs) / OLL (57 · 209 algs) / F2L (41 · 156 algs) browsers, ZBLL · SOON
 ```
 
 Back navigation:

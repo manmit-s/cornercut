@@ -40,7 +40,7 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 | Area | Today | Planned |
 | --- | --- | --- |
 | **Supported puzzles** | **16 official WCA events** (`3×3`, `2×2`, `4×4`, `5×5`, `3×3 OH`, `Pyraminx`, `Skewb`, `Megaminx`, `Square-1`, `Clock`, `6×6`, `7×7`, `3BLD`, `4BLD`, `5BLD`, `FMC`) | Event-specific Sub-X thresholds & further stats polish |
-| **Algorithm library** | **119 verified CFOP cases** (**PLL 21**, **OLL 57**, **F2L 41**) with procedural diagrams & custom algs | **ZBLL** (`SOON`) & Learn backup/export |
+| **Algorithm library** | **119 verified CFOP cases · 444 built-in algs** (**PLL 21/79**, **OLL 57/209**, **F2L 41/156**) with procedural diagrams & custom algs | **ZBLL** (`SOON`) |
 | **Data portability** | **Multi-event Import & Export** (CornerCut JSON, csTimer, CubeDesk, Twisty Timer, CSV) | Automatic cloud backup & sync |
 | **Storage** | **100% local on-device** (SQLite via Drift, schema `v8`) | **Hybrid local + online** (local remains source of truth) |
 | **Updates & Onboarding** | **Static `docs/meta.json` checker**, announcement sheet & editorial first-time setup | Expanded release tooling & Play Store rollout |
@@ -80,10 +80,10 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - Root-overlay `CornerCutToast` automatically clears the dock via `BottomDockScope`.
 
 ### Learn CFOP Algorithms
-- Dedicated **`Learn`** tab featuring **PLL (21 cases)**, **OLL (57 cases)**, **F2L (41 cases)** — **119 mathematically verified cases total** — plus a frosted **`ZBLL · SOON`** teaser card.
+- Dedicated **`Learn`** tab featuring **PLL (21 cases · 79 algs)**, **OLL (57 cases · 209 algs)**, **F2L (41 cases · 156 algs)** — **119 cases / 444 mathematically verified built-in algorithms total** — plus a frosted **`ZBLL · SOON`** teaser card.
 - **Procedural diagrams (zero image asset bloat):** Top-down **PLL** diagrams with curved permutation arrows, top-down **OLL** yellow orientation masks (`U=yellow, D=white, F=green, R=orange`), and isometric 3D **F2L** diagrams targeting the `FR` slot with `UB`/`UL` hidden edge color tabs.
-- **Independent verification:** Every case defines its expected state independently of its algorithms; unit tests verify all 119 built-in sequences and check for duplicates across rotations/specs.
-- **Custom algorithms & progress:** Track `Not started` / `Learning` / `Mastered`, add personal notes, copy-on-edit built-ins without losing defaults, add/edit/delete custom algorithms with Undo, and get live syntax errors plus non-blocking amber mismatch warnings when a custom sequence doesn't solve the case.
+- **Independent verification:** Every case defines its expected state independently of its algorithms; unit tests verify all 444 built-in sequences at each case's diagram angle and check for duplicates across rotations/specs.
+- **Custom algorithms & progress:** Track `Not started` / `Learning` / `Mastered`, add personal notes, choose from 3–4 style-tagged built-in alternatives per case, copy-on-edit built-ins without losing defaults, add/edit/delete custom algorithms with Undo, and get live syntax errors plus non-blocking amber mismatch warnings when a custom sequence doesn't solve the case.
 - **Fast lazy browsing:** Shape/group filter chips, search by name/number/moves, and `SliverList.builder`-backed grids for 120 Hz scrolling.
 
 ### Home Launchpad
