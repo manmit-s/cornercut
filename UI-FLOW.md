@@ -9,7 +9,7 @@ Current screen architecture, navigation flows, visual tokens, and motion referen
 - **Surface layering:** Translucent glass panels (`GlassPanel`, `GlassIconButton`, `GlassActionButton`) over `AmbientBackdrop`, with subtle double-beveled hairline rims and selective `BackdropFilter` blur on hero/modal surfaces only (keeping dense grids fast). Zero pure black (`#000000`) or pure white (`#FFFFFF`).
 - **Timer purity:** The whole screen is the touch area. While solving, all scrambles, diagrams, stats, and hints fade out so only the clock remains.
 - **Cubers' notation:** Dropped solves in an average sit in brackets, e.g. `(9.00) 10.00 10.01 10.01 (15.00)`. `+2` shows a trailing `+`, e.g. `14.34+`. Times over 10 minutes round half-up to whole seconds, e.g. `10:05`.
-- **Custom iconography:** 32 bespoke 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs (no Material `Icons.*` in `lib/`).
+- **Custom iconography:** 36 bespoke 24×24 duotone/monoline `CornerCutIcon` `CustomPainter` glyphs (no Material `Icons.*` in `lib/`).
 
 ## 2. Design Tokens (`lib/core/theme/app_theme.dart`)
 
@@ -46,27 +46,29 @@ Current screen architecture, navigation flows, visual tokens, and motion referen
 | `bodyStyle` | Nunito | 15 / 700 |
 | `labelStyle` | Nunito | 13 / 600 |
 
-Spacing: `4, 8, 12, 16, 24, 32`, screen padding `20`. Radii: card `14`, button `12`, chip `8`, sheet `20`. Mechanical press ledge `3`. Minimum touch target `48 dp`; main button height `56 dp`. Portrait only. Persistent frosted bottom navigation dock (**`Home | History | Bests`**) inside `AppShell`.
+Spacing: `4, 8, 12, 16, 24, 32`, screen padding `20`. Radii: card `14`, button `12`, chip `8`, sheet `20`. Mechanical press ledge `3`. Minimum touch target `48 dp`; main button height `56 dp`. Portrait only. Persistent frosted bottom navigation dock (**`Home | History | Bests | Learn`**) inside `AppShell`.
 
 ## 3. Navigation Flow
 
 ```text
 Cold launch
   └── LaunchSplashGate (3s "You Are" + R U R' U' 3D cube over Void bg)
-        └── AppShell (IndexedStack + TickerMode + frosted dock: Home | History | Bests)
-              ├── [Tab] Home
-              │     ├── Start solving ──> Timer (full-screen, dock hidden)
-              │     │                       ├── Event Type - #×# ──> EventPickerSheet
-              │     │                       ├── Scramble text / diagram ──> Enlarged modal / Custom scramble dialog
-              │     │                       ├── Left swipe (idle, outside right edge) ──> pushed History (Back + swipe-back, no dock)
-              │     │                       └── Inline results (+2, DNF, comment, delete + Undo)
-              │     ├── Arena: Duels · SOON (teaser)
-              │     └── Avatar ──> Profile (above dock)
-              │                      ├── Edit profile dialog
-              │                      ├── Compact EventPickerPill
-              │                      └── SETTINGS (Inspection, PB to chase, Import, Export)
-              ├── [Tab] History (embedded, no Back button) ──> SolveDetailSheet / Start timer
-              └── [Tab] Bests (embedded, no Back button) ──> Average window dialog / SolveDetailSheet
+        └── OnboardingGate (editorial first-time setup on fresh installs)
+              └── AppShell (PageView + keep-alive + TickerMode + frosted dock: Home | History | Bests | Learn)
+                    ├── [Tab] Home (bell icon -> Updates/Announcements sheet from docs/meta.json)
+                    │     ├── Start solving ──> Timer (full-screen, dock hidden)
+                    │     │                       ├── Event Type - #×# ──> EventPickerSheet
+                    │     │                       ├── Scramble text / diagram ──> Enlarged modal / Custom scramble dialog
+                    │     │                       ├── Left swipe (idle, outside right edge) ──> pushed History (Back + swipe-back, no dock)
+                    │     │                       └── Inline results (+2, DNF, comment, delete + Undo)
+                    │     ├── Arena: Duels · SOON (teaser)
+                    │     └── Avatar ──> Profile (above dock)
+                    │                      ├── Edit profile dialog
+                    │                      ├── Compact EventPickerPill
+                    │                      └── SETTINGS (Inspection, PB to chase, Import, Export)
+                    ├── [Tab] History (embedded, no Back button) ──> SolveDetailSheet / Start timer
+                    ├── [Tab] Bests (embedded, no Back button) ──> Average window dialog / SolveDetailSheet
+                    └── [Tab] Learn (embedded, no Back button) ──> PLL (21) / OLL (57) / F2L (41) browsers, ZBLL · SOON
 ```
 
 Back navigation:
@@ -109,7 +111,7 @@ Back navigation:
 - **Empty state:** Frosted glass card with animated looping scrambling cube and `Start solving` button.
 
 ### Bests (`lib/features/bests/bests_screen.dart`)
-- **Per-event records:** `BEST SINGLE` hero card (opens `SolveDetailSheet`), `BEST AO5` with inline bracketed dropped solves, and `BEST MO3` / `AO12` / `AO50` / `AO100` cards opening tappable average window dialogs.
+- **Per-event records:** `BEST SINGLE` hero card (opens `SolveDetailSheet`), `BEST AO5` with inline bracketed dropped solves, and `BEST MO3` / `AO12` / `AO50` / `AO100` cards opening tappable average window dialogs. Under the common timer convention (not a WCA rule), `Ao50` trims 3 from each end and `Ao100` trims 5 from each end (`Ao5`/`Ao12` trim 1); more DNFs than the trim count yields `DNF`.
 - **Insights:** `Sub-X Barriers`, p90 tail-clamped time distribution histogram, tappable `PB Single Progression` ledger, and consistency/volume strip (`σ`, longest streak, best day, total solving time, clean-rate bar).
 
 ### Profile & Settings (`lib/features/profile/profile_screen.dart`)

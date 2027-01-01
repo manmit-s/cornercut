@@ -26,8 +26,8 @@ Flutter, Android first. iOS is possible later.
 
 | Phase | Status | Features | Ready to move on when |
 | --- | --- | --- | --- |
-| **1. Offline Multi-Event Core** | **Built (Pre-release)** | 16 official WCA events, TNoodle `0.20.0` scrambles & diagrams, full-screen Timer with inline results, Home launchpad, History explorer, Bests & records, local Profile, dark glass UI, launch splash & motion system | All acceptance checks and remaining accuracy polish pass on a real phone |
-| **2. Data Portability** | **Built (Pre-release)** | Multi-event Import & Export (CornerCut JSON v1, csTimer JSON/CSV, CubeDesk JSON, Twisty Timer TXT/CSV) with per-puzzle selection and `Downloads/CornerCut/backups/` saves | Verified across real third-party timer exports |
+| **1. Offline Multi-Event Core** | **Shipped (`v1.0.0`)** | 16 official WCA events, TNoodle `0.20.0` scrambles & diagrams, full-screen Timer with inline results, 4-tab dock (`Home \| History \| Bests \| Learn`), 119 verified CFOP cases (PLL/OLL/F2L), local Profile, dark glass UI, launch splash & motion system | All acceptance checks and remaining accuracy polish pass on a real phone |
+| **2. Data Portability** | **Shipped (`v1.0.0`, v2 in `v1.0.1`)** | Multi-event Import & Export (CornerCut JSON v2 with Learn & opt-in profile, v1 compatible, csTimer JSON/CSV, CubeDesk JSON, Twisty Timer TXT/CSV) with per-puzzle selection and `Downloads/CornerCut/backups/` saves | Verified across real third-party timer exports |
 | **3. Accounts & Sync** | **Upcoming** | Sign-in, cloud sync, conflict-safe backup (local DB stays source of truth) | Data survives reinstall and syncs without duplicates |
 | **4. Community** | **Planned** | Follow cubers, scramble of the day, leaderboards | Reporting, blocking, and account deletion work |
 | **5. Async Duels & Engagement** | **Planned** | 1v1 non-live (async) same-scramble races, "Cubing Unwrapped", WCA ID stat linking | Races resolve fairly when one player is offline |
@@ -41,7 +41,7 @@ Flutter, Android first. iOS is possible later.
 - **Real-time duels:** much later.
 
 ## 7. Scale & Architecture (Hybrid Local + Online — Planned)
-Today CornerCut is **100% local on-device** using SQLite via Drift (`schemaVersion = 6`, UUID primary keys, UTC timestamps, `updatedAt`, soft `deletedAt`). No backend is integrated yet.
+Today CornerCut is **100% local on-device** using SQLite via Drift (`schemaVersion = 8`, UUID primary keys, UTC timestamps, `updatedAt`, soft `deletedAt`). Android Auto Backup and device-to-device transfer are disabled. No backend is integrated yet.
 
 Proposed online architecture:
 - Local database remains the source of truth for timing.
@@ -60,5 +60,6 @@ Crash-free sessions, solves per active user, users returning after 7 days, daily
 ## 10. Decisions & Open Items
 - **App name:** CornerCut (`com.manmit.cornercut`).
 - **Licence (decided):** Open source under **GPL-3.0** (`LICENSE`), bundling **TNoodle-lib** (`org.worldcubeassociation.tnoodle:lib-scrambles:0.20.0`) on Android via a Kotlin `MethodChannel`.
-- **Release signing:** Pre-release builds are currently debug-key signed; proper release keystore signing is still pending.
-- **Open:** Business model and backend provider selection.
+- **Release signing:** Signed release APKs are built and published via GitHub Actions (`.github/workflows/release.yml`, starting at `v1.0.0`) with debug signing fallback when local keystore secrets are absent.
+- **Open issues:** Android 12 / 60 Hz dock lag requires real-device profiling before any blur change.
+- **Open:** Under-18 / parental consent compliance before any accounts ship, business model, and backend provider selection.
