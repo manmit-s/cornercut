@@ -394,53 +394,29 @@ void main() {
   });
 
   group('StatsCalculator — reference equivalence for optimized rolling windows', () {
+    int trimCountFor(int size) => size <= 12 ? 1 : (size + 19) ~/ 20;
+
     FormattedStat refBestAvg(List<StatSolve> solves, int size) {
       if (solves.length < size) return const FormattedStat.missing();
+      final trim = trimCountFor(size);
       int? minAvg;
       for (int i = 0; i <= solves.length - size; i++) {
         final vals = [
           for (int j = i; j < i + size; j++)
             effectiveCentiseconds(solves[j].rawMs, solves[j].penalty),
         ];
-        int bestIdx = 0;
-        int? bestVal = vals[0];
-        for (int j = 1; j < size; j++) {
-          final v = vals[j];
-          if (v != null && (bestVal == null || v < bestVal)) {
-            bestVal = v;
-            bestIdx = j;
-          }
-        }
-        int worstIdx = bestIdx == 0 ? 1 : 0;
-        int? worstVal = vals[worstIdx];
-        bool worstIsDnf = worstVal == null;
-        for (int j = 0; j < size; j++) {
-          if (j == bestIdx) continue;
-          final v = vals[j];
-          if (v == null) {
-            if (!worstIsDnf) {
-              worstIdx = j;
-              worstVal = null;
-              worstIsDnf = true;
-            }
-          } else if (!worstIsDnf && (worstVal == null || v > worstVal)) {
-            worstIdx = j;
-            worstVal = v;
-          }
-        }
-        int dnfCount = 0;
+        final dnfCount = vals.where((v) => v == null).length;
+        if (dnfCount > trim) continue;
+        final numeric = vals.whereType<int>().toList()..sort();
+        // Drop `trim` smallest and `trim - dnfCount` largest numeric solves
+        // (all `dnfCount` DNFs occupy the high end and are dropped first).
+        final end = numeric.length - (trim - dnfCount);
         int sum = 0;
-        int count = 0;
-        for (int j = 0; j < size; j++) {
-          final v = vals[j];
-          if (v == null) dnfCount++;
-          if (j == bestIdx || j == worstIdx) continue;
-          if (v != null) {
-            sum += v;
-            count++;
-          }
+        for (int k = trim; k < end; k++) {
+          sum += numeric[k];
         }
-        if (dnfCount >= 2 || count == 0) continue;
+        final count = end - trim;
+        if (count <= 0) continue;
         final avg = (sum + count ~/ 2) ~/ count;
         if (minAvg == null || avg < minAvg) {
           minAvg = avg;
@@ -570,8 +546,69 @@ void main() {
       expect(report.bestAo100.stat.format(), refBestAvg(solves, 100).format());
       expect(report.bestAo5.window.where((w) => w.isDropped).length, 2);
       expect(report.bestAo12.window.where((w) => w.isDropped).length, 2);
-      expect(report.bestAo50.window.where((w) => w.isDropped).length, 2);
-      expect(report.bestAo100.window.where((w) => w.isDropped).length, 2);
+      expect(report.bestAo50.window.where((w) => w.isDropped).length, 6);
+      expect(report.bestAo100.window.where((w) => w.isDropped).length, 10);
+    });
+
+    test('Ao50 trims 3 per end and Ao100 trims 5 per end (common timer convention)', () {
+      final base = DateTime.utc(2026, 12, 1, 9);
+
+      List<BestsSolveInput> buildInputs(int count, {required int dnfCount}) {
+        return [
+          for (int i = 0; i < count; i++)
+            BestsSolveInput(
+              id: 't$i',
+              rawMs: i < 3
+                  ? 5000 // ultra fast outliers
+                  : (i >= count - 3 && dnfCount == 0
+                      ? 40000 // ultra slow outliers
+                      : 10000),
+              penalty: i >= count - dnfCount
+                  ? SolvePenalty.dnf
+                  : SolvePenalty.none,
+              createdAt: base.add(Duration(minutes: i)),
+            ),
+        ];
+      }
+
+      // Ao50 with 3 DNFs is valid; 3 fastest and 3 DNFs dropped -> exact 10.00.
+      final ao50ThreeDnf =
+          StatsCalculator.computeBestsReport(buildInputs(50, dnfCount: 3));
+      expect(ao50ThreeDnf.bestAo50.stat.format(), '10.00');
+      expect(ao50ThreeDnf.bestAo50.window.where((w) => w.isDropped).length, 6);
+
+      // Ao50 with 4 DNFs exceeds trim count (3) -> DNF.
+      final ao50FourDnf =
+          StatsCalculator.computeBestsReport(buildInputs(50, dnfCount: 4));
+      expect(ao50FourDnf.bestAo50.stat.isDnf, isTrue);
+
+      // Ao100 with 5 DNFs is valid; 5 fastest and 5 DNFs dropped -> exact 10.00.
+      final ao100FiveDnf =
+          StatsCalculator.computeBestsReport(buildInputs(100, dnfCount: 5));
+      expect(ao100FiveDnf.bestAo100.stat.format(), '10.00');
+      expect(
+        ao100FiveDnf.bestAo100.window.where((w) => w.isDropped).length,
+        10,
+      );
+
+      // Ao100 with 6 DNFs exceeds trim count (5) -> DNF.
+      final ao100SixDnf =
+          StatsCalculator.computeBestsReport(buildInputs(100, dnfCount: 6));
+      expect(ao100SixDnf.bestAo100.stat.isDnf, isTrue);
+
+      // Direct computeAverage API matches the same trim rules.
+      final directAo50 = StatsCalculator.computeAverage(
+        [
+          for (int i = 0; i < 50; i++)
+            StatSolve(
+              rawMs: i < 3 ? 5000 : 10000,
+              penalty: i >= 47 ? SolvePenalty.dnf : SolvePenalty.none,
+            ),
+        ],
+        size: 50,
+      );
+      expect(directAo50.stat.format(), '10.00');
+      expect(directAo50.items.where((it) => it.isDropped).length, 6);
     });
   });
 }
