@@ -1,31 +1,43 @@
 {
   "schemaVersion": 1,
-  "latestVersionCode": 1,
-  "latestVersionName": "1.0.0",
+  "latestVersionCode": 2,
+  "latestVersionName": "1.0.1",
   "minSupportedVersionCode": 1,
   "updateUrl": "https://github.com/manmit-s/cornercut/releases/latest",
-  "updateNotes": "First signed release with 16 WCA events, import/export, and 119 verified CFOP algorithms.",
+  "updateNotes": "CornerCut v1.0.1 adds 444 verified CFOP algorithms across PLL, OLL, and F2L, a 1080x1350 shareable profile card, updated Ao50/Ao100 trimming, per-event Sub-X barriers, and JSON v2 backups.",
   "announcements": [
     {
-      "id": "2026-12-learn-v1",
-      "title": "CFOP Learn is live",
-      "body": "Drill PLL (21), OLL (57), and F2L (41) completely offline with procedural diagrams and custom algorithms.",
+      "id": "2027-01-v1-0-1-release-notes",
+      "title": "CornerCut v1.0.1 is live",
+      "body": "Explore 3 to 4 verified algorithms per CFOP case (444 total), share a 1080x1350 profile card, updated Ao50/Ao100 trimming, per-event Sub-X barriers, and JSON v2 backups with Learn data.",
       "severity": "info",
       "ctaLabel": "Release notes",
       "ctaUrl": "https://github.com/manmit-s/cornercut/releases/latest",
-      "minVersionCode": 1,
+      "minVersionCode": 2,
       "maxVersionCode": 999,
-      "expiresAt": "2027-06-30T23:59:59Z",
+      "expiresAt": "2027-07-01T23:59:59Z",
       "dismissible": true
     },
     {
-      "id": "2026-12-zbll-multiple-algorithms",
-      "title": "Zbll and multiple algorithms per case are coming soon",
-      "body": "Currently, only one algorithm per case is supported. Zbll and multiple algorithms per case will be added in a future release. Stay tuned!",
+      "id": "2027-01-v1-0-1-feedback",
+      "title": "Spot a bug or have an idea?",
+      "body": "CornerCut gets better with your feedback. If you run into any issue or want to request a feature, open an issue on GitHub anytime.",
       "severity": "info",
-      "minVersionCode": 1,
+      "ctaLabel": "Open an issue",
+      "ctaUrl": "https://github.com/manmit-s/cornercut/issues",
+      "minVersionCode": 2,
       "maxVersionCode": 999,
-      "expiresAt": "2027-06-30T23:59:59Z",
+      "expiresAt": "2027-07-01T23:59:59Z",
+      "dismissible": true
+    },
+    {
+      "id": "2027-01-v1-0-1-enjoy",
+      "title": "Happy cubing — enjoy CornerCut!",
+      "body": "Thanks for solving, drilling, and sharing CornerCut. Have fun chasing new PBs and enjoy the new update!",
+      "severity": "info",
+      "minVersionCode": 2,
+      "maxVersionCode": 999,
+      "expiresAt": "2027-07-01T23:59:59Z",
       "dismissible": true
     }
   ]
