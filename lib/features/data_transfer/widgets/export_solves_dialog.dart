@@ -4,6 +4,8 @@ import 'package:cornercut/core/widgets/cornercut_icons.dart';
 import 'package:cornercut/core/widgets/cornercut_toast.dart';
 import 'package:cornercut/core/widgets/event_picker_sheet.dart';
 import 'package:cornercut/core/widgets/glass_panel.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/data/models/profile.dart';
 import 'package:cornercut/data/models/solve.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
 import 'package:cornercut/features/data_transfer/data/transfer_file_service.dart';
@@ -45,17 +47,26 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
   bool _loading = true;
   bool _busy = false;
   List<Solve> _allSolves = const [];
+  List<AlgProgress> _learnProgress = const [];
+  List<CustomAlg> _customAlgs = const [];
+  Profile? _profile;
+  bool _includeLearn = true;
+  bool _includeProfile = true;
   Map<String, int> _countsByEvent = const {};
   final Set<String> _selectedEvents = {};
 
   @override
   void initState() {
     super.initState();
-    _loadSolves();
+    _loadData();
   }
 
-  Future<void> _loadSolves() async {
+  Future<void> _loadData() async {
     final solves = await ref.read(solveRepositoryProvider).getAllActiveSolves();
+    final algRepo = ref.read(algRepositoryProvider);
+    final learnProgress = await algRepo.getAllProgress();
+    final customAlgs = await algRepo.getAllActiveCustomAlgs();
+    final profile = await ref.read(profileRepositoryProvider).getProfile();
     if (!mounted) {
       return;
     }
@@ -65,6 +76,10 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
     }
     setState(() {
       _allSolves = solves;
+      _learnProgress = learnProgress;
+      _customAlgs = customAlgs;
+      _profile = profile;
+      _includeLearn = learnProgress.isNotEmpty || customAlgs.isNotEmpty;
       _countsByEvent = counts;
       _selectedEvents
         ..clear()
@@ -94,9 +109,22 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
         .toList(growable: false);
   }
 
+  bool get _hasLearnData =>
+      _learnProgress.isNotEmpty || _customAlgs.isNotEmpty;
+
+  bool get _canExport {
+    final solves = _selectedSolves;
+    if (_format == ExportFormat.cornerCutJson) {
+      return solves.isNotEmpty ||
+          (_includeLearn && _hasLearnData) ||
+          (_includeProfile && _profile != null);
+    }
+    return solves.isNotEmpty;
+  }
+
   Future<void> _runExport({required bool share}) async {
     final solves = _selectedSolves;
-    if (_busy || solves.isEmpty) {
+    if (_busy || !_canExport) {
       return;
     }
     setState(() => _busy = true);
@@ -104,7 +132,15 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
 
     try {
       final now = DateTime.now();
-      final content = exportSolves(solves, _format, exportedAt: now.toUtc());
+      final isJson = _format == ExportFormat.cornerCutJson;
+      final content = exportSolves(
+        solves,
+        _format,
+        exportedAt: now.toUtc(),
+        learnProgress: (isJson && _includeLearn) ? _learnProgress : const [],
+        customAlgs: (isJson && _includeLearn) ? _customAlgs : const [],
+        profile: (isJson && _includeProfile) ? _profile : null,
+      );
       final fileName = buildExportFileName(
         _format,
         exportedAt: now,
@@ -203,7 +239,7 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
                   ),
                 ),
               )
-            else if (_allSolves.isEmpty) ...[
+            else if (_allSolves.isEmpty && !_hasLearnData && _profile == null) ...[
               GlassPanel(
                 borderRadius: 14,
                 diagonalSheen: false,
@@ -228,56 +264,58 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 1. Puzzle selection with Select all / Deselect all
-                      Row(
-                        children: [
-                          Text(
-                            'PUZZLES',
-                            style: AppTheme.sectionLabelStyle.copyWith(
-                              fontSize: 10.5,
-                              color: AppTheme.textTertiary,
-                            ),
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: _toggleSelectAll,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 32),
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                            ),
-                            child: Text(
-                              allSelected ? 'Deselect all' : 'Select all',
-                              style: AppTheme.labelStyle.copyWith(
-                                fontSize: 12,
-                                color: AppTheme.primary,
-                                fontWeight: FontWeight.w700,
+                      if (_allSolves.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Text(
+                              'PUZZLES',
+                              style: AppTheme.sectionLabelStyle.copyWith(
+                                fontSize: 10.5,
+                                color: AppTheme.textTertiary,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppTheme.space4),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final eventId in allKeys)
-                            _ExportEventChip(
-                              event: WcaEvent.fromId(eventId),
-                              count: _countsByEvent[eventId] ?? 0,
-                              selected: _selectedEvents.contains(eventId),
-                              onTap: () {
-                                setState(() {
-                                  if (_selectedEvents.contains(eventId)) {
-                                    _selectedEvents.remove(eventId);
-                                  } else {
-                                    _selectedEvents.add(eventId);
-                                  }
-                                });
-                              },
+                            const Spacer(),
+                            TextButton(
+                              onPressed: _toggleSelectAll,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              child: Text(
+                                allSelected ? 'Deselect all' : 'Select all',
+                                style: AppTheme.labelStyle.copyWith(
+                                  fontSize: 12,
+                                  color: AppTheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: AppTheme.space16),
+                          ],
+                        ),
+                        const SizedBox(height: AppTheme.space4),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final eventId in allKeys)
+                              _ExportEventChip(
+                                event: WcaEvent.fromId(eventId),
+                                count: _countsByEvent[eventId] ?? 0,
+                                selected: _selectedEvents.contains(eventId),
+                                onTap: () {
+                                  setState(() {
+                                    if (_selectedEvents.contains(eventId)) {
+                                      _selectedEvents.remove(eventId);
+                                    } else {
+                                      _selectedEvents.add(eventId);
+                                    }
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppTheme.space16),
+                      ],
 
                       // 2. Format selection
                       Text(
@@ -295,6 +333,42 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
                           onTap: () => setState(() => _format = fmt),
                         ),
                         const SizedBox(height: AppTheme.space8),
+                      ],
+
+                      // 3. Extra backup sections (CornerCut JSON v2 only)
+                      if (_format == ExportFormat.cornerCutJson) ...[
+                        const SizedBox(height: AppTheme.space8),
+                        Text(
+                          'ALSO INCLUDE',
+                          style: AppTheme.sectionLabelStyle.copyWith(
+                            fontSize: 10.5,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.space8),
+                        if (_hasLearnData) ...[
+                          _BackupOptionRow(
+                            key: const ValueKey('export_include_learn'),
+                            title: 'Learn progress & custom algs',
+                            subtitle:
+                                '${_learnProgress.length} ${_learnProgress.length == 1 ? 'case' : 'cases'} · ${_customAlgs.length} custom ${_customAlgs.length == 1 ? 'alg' : 'algs'}',
+                            selected: _includeLearn,
+                            onTap: () =>
+                                setState(() => _includeLearn = !_includeLearn),
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                        ],
+                        if (_profile != null)
+                          _BackupOptionRow(
+                            key: const ValueKey('export_include_profile'),
+                            title: 'Profile name & handle',
+                            subtitle:
+                                '${_profile!.displayName} (${_profile!.handle}) · photos excluded',
+                            selected: _includeProfile,
+                            onTap: () => setState(
+                              () => _includeProfile = !_includeProfile,
+                            ),
+                          ),
                       ],
                     ],
                   ),
@@ -317,7 +391,7 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
                     child: GlassActionButton(
                       height: AppTheme.minTouchTarget,
                       tone: GlassTone.neutral,
-                      onPressed: (_busy || selectedCount == 0)
+                      onPressed: (_busy || !_canExport)
                           ? null
                           : () => _runExport(share: false),
                       child: const Text('Save'),
@@ -327,7 +401,7 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
                   Expanded(
                     child: GlassActionButton(
                       height: AppTheme.minTouchTarget,
-                      onPressed: (_busy || selectedCount == 0)
+                      onPressed: (_busy || !_canExport)
                           ? null
                           : () => _runExport(share: true),
                       child: const Text('Share'),
@@ -337,6 +411,79 @@ class _ExportSolvesDialogState extends ConsumerState<_ExportSolvesDialog> {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackupOptionRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _BackupOptionRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: GlassPanel(
+          borderRadius: 14,
+          tone: selected ? GlassTone.mint : GlassTone.neutral,
+          emphasized: selected,
+          diagonalSheen: false,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.space12,
+            vertical: 10,
+          ),
+          child: Row(
+            children: [
+              CornerCutIcon(
+                selected ? CornerCutIconType.check : CornerCutIconType.info,
+                size: 18,
+                color: selected ? AppTheme.primary : AppTheme.textMuted,
+              ),
+              const SizedBox(width: AppTheme.space12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTheme.bodyStyle.copyWith(
+                        fontSize: 13.5,
+                        color: selected
+                            ? AppTheme.primary
+                            : AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.labelStyle.copyWith(
+                        fontSize: 11.5,
+                        color: AppTheme.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

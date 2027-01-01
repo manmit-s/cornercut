@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/features/data_transfer/domain/event_mapper.dart';
 import 'package:cornercut/features/data_transfer/domain/transfer_models.dart';
 
@@ -196,11 +197,114 @@ ImportParseResult _parseCornerCutJson(Map<String, dynamic> root) {
     );
   }).toList();
 
+  final learnProgress = _parseLearnProgressList(root['learnProgress']);
+  final customAlgs = _parseCustomAlgsList(root['customAlgs']);
+  final profile = _parseProfileObject(root['profile']);
+
   return ImportParseResult(
     source: TransferSource.cornerCutJson,
     sessions: sessions,
     solves: solves,
+    learnProgress: learnProgress,
+    customAlgs: customAlgs,
+    profile: profile,
     invalidRowCount: invalid,
+  );
+}
+
+List<ParsedLearnProgressCandidate> _parseLearnProgressList(Object? raw) {
+  if (raw is! List) {
+    return const [];
+  }
+  final out = <ParsedLearnProgressCandidate>[];
+  final fallback = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  for (final item in raw) {
+    if (item is! Map<String, dynamic>) {
+      continue;
+    }
+    final caseId = (item['caseId'] as String?)?.trim();
+    if (caseId == null || caseId.isEmpty) {
+      continue;
+    }
+    final statusName = (item['status'] as String?)?.trim();
+    final status = switch (statusName) {
+      'learning' => AlgProgressStatus.learning,
+      'mastered' => AlgProgressStatus.mastered,
+      _ => AlgProgressStatus.notStarted,
+    };
+    final noteRaw = (item['note'] as String?)?.trim();
+    final note = (noteRaw == null || noteRaw.isEmpty) ? null : noteRaw;
+    final selectedRaw = (item['selectedAlgId'] as String?)?.trim();
+    final selectedAlgId =
+        (selectedRaw == null || selectedRaw.isEmpty) ? null : selectedRaw;
+    final updatedAt = _parseTimestampMs(item['updatedAtMs']) ??
+        _parseTimestampMs(item['updatedAt']) ??
+        fallback;
+    out.add(
+      ParsedLearnProgressCandidate(
+        caseId: caseId,
+        status: status,
+        note: note,
+        selectedAlgId: selectedAlgId,
+        updatedAt: updatedAt,
+      ),
+    );
+  }
+  return out;
+}
+
+List<ParsedCustomAlgCandidate> _parseCustomAlgsList(Object? raw) {
+  if (raw is! List) {
+    return const [];
+  }
+  final out = <ParsedCustomAlgCandidate>[];
+  final fallback = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  for (final item in raw) {
+    if (item is! Map<String, dynamic>) {
+      continue;
+    }
+    final id = (item['id'] as String?)?.trim();
+    final caseId = (item['caseId'] as String?)?.trim();
+    final algorithm = (item['algorithm'] as String?)?.trim();
+    if (id == null ||
+        id.isEmpty ||
+        caseId == null ||
+        caseId.isEmpty ||
+        algorithm == null ||
+        algorithm.isEmpty) {
+      continue;
+    }
+    final createdAt = _parseTimestampMs(item['createdAtMs']) ??
+        _parseTimestampMs(item['createdAt']) ??
+        fallback;
+    final updatedAt = _parseTimestampMs(item['updatedAtMs']) ??
+        _parseTimestampMs(item['updatedAt']) ??
+        createdAt;
+    out.add(
+      ParsedCustomAlgCandidate(
+        id: id,
+        caseId: caseId,
+        algorithm: algorithm,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      ),
+    );
+  }
+  return out;
+}
+
+ParsedProfileCandidate? _parseProfileObject(Object? raw) {
+  if (raw is! Map<String, dynamic>) {
+    return null;
+  }
+  final displayName = (raw['displayName'] as String?)?.trim() ?? '';
+  final username = (raw['username'] as String?)?.trim() ?? '';
+  if (displayName.isEmpty && username.isEmpty) {
+    return null;
+  }
+  return ParsedProfileCandidate(
+    displayName: displayName.isEmpty ? 'Cuber' : displayName,
+    username: username.isEmpty ? 'cuber' : username,
   );
 }
 

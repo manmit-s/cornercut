@@ -1,5 +1,6 @@
 import 'package:cornercut/core/models/wca_event.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
 import 'package:cornercut/data/models/solve.dart';
 
 /// Maximum allowed solve duration during import sanity validation (24 hours).
@@ -141,11 +142,59 @@ class ParsedSessionSummary {
   });
 }
 
+/// Parsed Learn case progress entry from a CornerCut v2 backup.
+class ParsedLearnProgressCandidate {
+  final String caseId;
+  final AlgProgressStatus status;
+  final String? note;
+  final String? selectedAlgId;
+  final DateTime updatedAt;
+
+  const ParsedLearnProgressCandidate({
+    required this.caseId,
+    required this.status,
+    this.note,
+    this.selectedAlgId,
+    required this.updatedAt,
+  });
+}
+
+/// Parsed user-created algorithm variant from a CornerCut v2 backup.
+class ParsedCustomAlgCandidate {
+  final String id;
+  final String caseId;
+  final String algorithm;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const ParsedCustomAlgCandidate({
+    required this.id,
+    required this.caseId,
+    required this.algorithm,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+}
+
+/// Parsed local profile text identity from a CornerCut v2 backup.
+class ParsedProfileCandidate {
+  final String displayName;
+  final String username;
+
+  const ParsedProfileCandidate({
+    required this.displayName,
+    required this.username,
+  });
+}
+
 /// Complete result of parsing an import file (safe to pass across isolates).
 class ImportParseResult {
   final TransferSource source;
   final List<ParsedSessionSummary> sessions;
   final List<ParsedSolveCandidate> solves;
+  final List<ParsedLearnProgressCandidate> learnProgress;
+  final List<ParsedCustomAlgCandidate> customAlgs;
+  final ParsedProfileCandidate? profile;
   final int invalidRowCount;
   final String? error;
 
@@ -153,6 +202,9 @@ class ImportParseResult {
     required this.source,
     required this.sessions,
     required this.solves,
+    this.learnProgress = const [],
+    this.customAlgs = const [],
+    this.profile,
     this.invalidRowCount = 0,
     this.error,
   });
@@ -161,10 +213,16 @@ class ImportParseResult {
       : source = TransferSource.cornerCutJson,
         sessions = const [],
         solves = const [],
+        learnProgress = const [],
+        customAlgs = const [],
+        profile = null,
         invalidRowCount = 0,
         error = message;
 
   bool get hasError => error != null;
+
+  bool get hasExtraBackupData =>
+      learnProgress.isNotEmpty || customAlgs.isNotEmpty || profile != null;
 }
 
 /// Strips a leading UTF-8 BOM (`\uFEFF`) if present.

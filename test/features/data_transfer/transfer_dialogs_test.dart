@@ -1,7 +1,10 @@
 import 'package:cornercut/core/theme/app_theme.dart';
 import 'package:cornercut/core/utils/time_formatter.dart';
 import 'package:cornercut/data/database/app_database.dart';
+import 'package:cornercut/data/models/alg_progress.dart';
+import 'package:cornercut/data/repositories/alg_repository.dart';
 import 'package:cornercut/data/repositories/database_providers.dart';
+import 'package:cornercut/data/repositories/profile_repository.dart';
 import 'package:cornercut/data/repositories/solve_repository.dart';
 import 'package:cornercut/features/data_transfer/data/transfer_file_service.dart';
 import 'package:cornercut/features/data_transfer/widgets/export_solves_dialog.dart';
@@ -241,6 +244,105 @@ void main() {
         find.textContaining('Saved to Downloads/CornerCut/backups/cornercut_444_'),
         findsOneWidget,
       );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  });
+
+  testWidgets('Import v2 backup preserves existing profile by default and imports Learn data idempotently', (
+    tester,
+  ) async {
+    final profileRepo = ProfileRepository(db);
+    await profileRepo.updateProfileDetails(
+      displayName: 'Local Cuber',
+      username: 'local_cuber',
+    );
+    final algRepo = AlgRepository(db);
+
+    fakeFiles.nextPick = const PickedTransferFile(
+      name: 'cornercut_v2.json',
+      content: '''
+{
+  "schema": "cornercut.solves",
+  "version": 2,
+  "solves": [
+    {
+      "id": "v2-s1",
+      "event": "333",
+      "rawMs": 10500,
+      "penalty": "ok",
+      "scramble": "R U R' U'",
+      "createdAtMs": 1766931125120
+    }
+  ],
+  "customAlgs": [
+    {
+      "id": "v2-a1",
+      "caseId": "T",
+      "algorithm": "R U R' U' R' F R2 U' R' U' R U R' F'",
+      "createdAtMs": 1766931125120,
+      "updatedAtMs": 1766931125120
+    }
+  ],
+  "learnProgress": [
+    {
+      "caseId": "T",
+      "status": "mastered",
+      "note": "main alg",
+      "selectedAlgId": "v2-a1",
+      "updatedAtMs": 1766931125120
+    }
+  ],
+  "profile": {
+    "displayName": "Backup Name",
+    "username": "backup_user"
+  }
+}
+''',
+    );
+
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            transferFileServiceProvider.overrideWithValue(fakeFiles),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => ElevatedButton(
+                  onPressed: () => startImportSolvesFlow(context, ref),
+                  child: const Text('Open Import'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Import'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Replace profile name & handle'), findsOneWidget);
+      await tester.tap(find.text('Import 1 solve'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Profile MUST NOT be overwritten silently.
+      final p = await profileRepo.getProfile();
+      expect(p.displayName, 'Local Cuber');
+      expect(p.username, 'local_cuber');
+      expect((await algRepo.getCustomAlgs('T')).length, 1);
+      expect((await algRepo.getProgress('T')).status, AlgProgressStatus.mastered);
+      expect((await algRepo.getProgress('T')).selectedAlgId, 'v2-a1');
+      expect((await repo.getAllActiveSolves()).length, 1);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(Duration.zero);
