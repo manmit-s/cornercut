@@ -15,7 +15,7 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 [![Framework](https://img.shields.io/badge/Flutter-Dart%203.11%2B-0E2A22?style=flat-square&logo=flutter&logoColor=00E5A0&labelColor=14161B)](pubspec.yaml)
 [![Puzzles](https://img.shields.io/badge/Puzzles-16%20WCA%20Events-1C1F26?style=flat-square&labelColor=14161B&color=00E5A0)](#current-status)
 [![Scrambles](https://img.shields.io/badge/Scrambles-TNoodle%200.20.0-1C1F26?style=flat-square&labelColor=14161B&color=00E5A0)](#scrambles--puzzle-diagrams)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-0E2A22?style=flat-square&labelColor=14161B&color=00E5A0)](https://github.com/manmit-s/cornercut/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.0.1-0E2A22?style=flat-square&labelColor=14161B&color=00E5A0)](https://github.com/manmit-s/cornercut/releases/latest)
 [![Website](https://img.shields.io/badge/Web-GitHub%20Pages-1C1F26?style=flat-square&labelColor=14161B&color=00E5A0)](https://manmit-s.github.io/cornercut/)
 [![License](https://img.shields.io/badge/License-GPL--3.0-1C1F26?style=flat-square&labelColor=14161B&color=8B929E)](LICENSE)
 
@@ -33,13 +33,13 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 
 ## Current Status
 
-> **v1.0.0 · Signed Release & CI/CD**
+> **v1.0.1 · Signed Release & CI/CD**
 >
 > Download the latest signed APK from [**GitHub Releases**](https://github.com/manmit-s/cornercut/releases/latest) or the [**CornerCut Website**](https://manmit-s.github.io/cornercut/). You can also review our [**Privacy Policy**](https://manmit-s.github.io/cornercut/privacy/) or compile from source below.
 
 | Area | Today | Planned |
 | --- | --- | --- |
-| **Supported puzzles** | **16 official WCA events** (`3×3`, `2×2`, `4×4`, `5×5`, `3×3 OH`, `Pyraminx`, `Skewb`, `Megaminx`, `Square-1`, `Clock`, `6×6`, `7×7`, `3BLD`, `4BLD`, `5BLD`, `FMC`) | Event-specific Sub-X thresholds & further stats polish |
+| **Supported puzzles** | **16 official WCA events** (`3×3`, `2×2`, `4×4`, `5×5`, `3×3 OH`, `Pyraminx`, `Skewb`, `Megaminx`, `Square-1`, `Clock`, `6×6`, `7×7`, `3BLD`, `4BLD`, `5BLD`, `FMC`) | FMC move-count entry & further stats polish |
 | **Algorithm library** | **119 verified CFOP cases · 444 built-in algs** (**PLL 21/79**, **OLL 57/209**, **F2L 41/156**) with procedural diagrams & custom algs | **ZBLL** (`SOON`) |
 | **Data portability** | **Multi-event Import & Export** (CornerCut JSON, csTimer, CubeDesk, Twisty Timer, CSV) | Automatic cloud backup & sync |
 | **Storage** | **100% local on-device** (SQLite via Drift, schema `v8`) | **Hybrid local + online** (local remains source of truth) |
@@ -99,14 +99,15 @@ An offline-first, multi-event WCA speedcubing timer for Android — built like a
 - Glass empty state featuring an animated scrambling cube, plus a floating **`SolveDetailSheet`** with `PERSONAL BEST` badge, right-aligned date and time, scramble with copy button, 2D net / SVG diagram, editable note, `OK` / `+2` / `DNF` toggles, and Delete with Undo.
 
 ### Dedicated Bests & Records
-- **Personal Record Ladder (per event):** Glowing `BEST SINGLE` hero card (opens `SolveDetailSheet`), `BEST AO5` with inline struck dropped-solve breakdown, and `BEST MO3` / `AO12` / `AO50` / `AO100` cards. Every average card opens a glass window dialog whose individual solves can be inspected.
-- **Sub-X Barriers:** Milestone chips distinguishing Single vs `Ao5` breakthroughs.
+- **Personal Record Ladder (per event):** Glowing `BEST SINGLE` hero card (opens `SolveDetailSheet`), `BEST AO5` with inline struck dropped-solve breakdown, and `BEST MO3` / `AO12` / `AO50` / `AO100` cards (`Ao50` trims 3 and `Ao100` trims 5 from each end under the common timer convention; `Ao5`/`Ao12` trim 1). Every average card opens a glass window dialog whose individual solves can be inspected.
+- **Sub-X Barriers:** Per-event milestone chips across all 15 timed WCA events (hidden for `FMC` until move-count entry is supported), distinguishing Single vs `Ao5` breakthroughs.
 - **Time Distribution Histogram:** Auto-scaled 5-bucket pace chart (p90 tail-clamped so outliers never compress your distribution).
 - **PB Single Progression:** Tappable ledger of every PB breakthrough with signed improvement deltas and dates.
 - **Consistency & Volume:** Standard deviation (`σ`), longest streak, best day, total time solving, and `OK / +2 / DNF` clean-rate bar.
 
 ### Profile & Settings
 - Social-style local profile with customizable cover banner, overlapping avatar, display name, `@username`, compact event selector pill, unified streak and total solve counts, quick 2×2 `STATS` snapshot, and upcoming `WCA STATS · SOON` card.
+- **Shareable Profile Card:** Export a **`1080×1350` PNG** card with optional cover banner, display name, toggleable `@handle`, chosen event's PB Single / `Ao5` / `Ao12`, streak, total solves, CornerCut mark, and `manmit-s.github.io/cornercut` footer.
 - Centralized **`SETTINGS`** section featuring:
   - Persisted **`Inspection`** toggle
   - Configurable **`PB to chase`** event selector (`focus_event`)
@@ -144,8 +145,8 @@ Centralized inside **`Profile → SETTINGS`**, with per-puzzle selection and **`
 
 | Direction | Formats | Highlights |
 | --- | --- | --- |
-| **Import** | **CornerCut JSON**, **csTimer JSON**, **csTimer CSV**, **CubeDesk JSON**, **Twisty Timer** (7-column backup & 3/4-column `"For other timers"` `.txt` export) | Background isolate parsing, automatic format detection, cross-event deduplication (`event\|rawMs\|penalty\|sec\|scramble`), and atomic batch insert |
-| **Export** | **CornerCut JSON v2** (recommended: solves + optional Learn progress, custom algs, and name/`@handle`; v1 compatible), **csTimer JSON** (per-event sessions with `stat`/`date` metadata for `cstimer.net` & CubeDesk), **CSV Spreadsheet** | Prompt-free Android backups saved to **`Downloads/CornerCut/backups/`** via `MediaStore.Downloads` with unique timestamped filenames (`cornercut_<scope>_YYYYMMDD_HHmmss.<ext>`) |
+| **Import** | **CornerCut JSON**, **csTimer JSON**, **csTimer CSV**, **CubeDesk JSON**, **Twisty Timer** (7-column backup & 3/4-column `"For other timers"` `.txt` export) | Background isolate parsing, automatic format detection, cross-event deduplication (ID-less penalty-mismatch protection keeps local penalties by default with an opt-in override), and atomic batch insert |
+| **Export** | **CornerCut JSON v2** (recommended: solves + optional Learn progress, custom algs, and name/`@handle`; v1 compatible), **csTimer JSON** (per-event sessions with `stat`/`date` metadata for `cstimer.net` & CubeDesk), **CSV Spreadsheet** | Prompt-free Android backups saved to **`Downloads/CornerCut/backups/`** via `MediaStore.Downloads` with sanitized timestamped filenames (`cornercut_<scope>_YYYYMMDD_HHmmss.<ext>`); Android Auto Backup & device-to-device transfer are disabled to match the privacy policy |
 
 ---
 
@@ -199,8 +200,8 @@ cornercut/
 │       ├── timer/                    # State machine, per-event TNoodle queues, 2D net & SVG diagrams, PB overlays
 │       ├── history/                  # Lazy SliverList, sparkline, search, filters, multi-select, swipe-back
 │       ├── bests/                    # Record ladder, Sub-X barriers, histogram, PB progression, consistency
-│       ├── learn/                    # Verified PLL (21), OLL (57), F2L (41) browsers, diagrams, custom algs, ZBLL teaser
-│       ├── profile/                  # Profile, Settings, EditProfileDialog, SolveDetailSheet
+│       ├── learn/                    # Verified PLL (21/79), OLL (57/209), F2L (41/156) browsers, diagrams, custom algs, ZBLL teaser
+│       ├── profile/                  # Profile, Settings, EditProfileDialog, ShareProfileCardSheet, SolveDetailSheet
 │       └── data_transfer/            # Multi-event importers, exporters, MediaStore save service, dialogs
 ├── test/                             # Unit, migration, repository, widget, and 360 dp @ 2.0x tests
 ├── PRD.md                            # Product requirements & long-term vision
@@ -269,10 +270,10 @@ CornerCut is intentionally evolving step by step without sacrificing offline tim
 | Stage | Status | Focus |
 | --- | --- | --- |
 | **1. Offline Multi-Event Core** | **Complete (`v1.0.0`)** | 16 WCA events, TNoodle scrambles & SVG diagrams, launch splash & motion system, Home, History, Bests, Profile, dark glass UI |
-| **2. Data Portability** | **Complete (`v1.0.0`, v2 in `v1.0.1`)** | Multi-event Import & Export ([docs/archive/IMPORT-EXPORT-PLAN.md](docs/archive/IMPORT-EXPORT-PLAN.md)) for CornerCut JSON v2 (solves + optional Learn & profile text, v1 compatible), csTimer, CubeDesk, Twisty Timer & CSV with `Downloads/CornerCut/backups/` saves |
-| **3. Learn CFOP & 120 Hz Perf** | **Complete** | Floating 4-tab dock (`sigma: 22` pill frost + gradient veil), lazy History slivers, zero-alloc stats, and 119 verified **PLL / OLL / F2L** cases with custom algs & procedural diagrams |
-| **4. Release, Updates & Web** | **Complete** | Signed `v1.0.0` release CI/CD (`release.yml`), editorial onboarding, static `docs/meta.json` announcements, Next.js GitHub Pages site & Privacy Policy |
-| **5. Accuracy & Polish** | **In progress** | Common timer convention `Ao50`/`Ao100` trim (3/5 per end, not a WCA rule), per-event `Sub-X` barriers (hidden for `FMC`), shareable `1080×1350` profile card PNG, ID-less penalty-mismatch dedup (local kept by default), Android Auto Backup & D2D transfer disabled, and open Android 12 / 60 Hz dock lag profiling |
+| **2. Data Portability** | **Complete (`v1.0.0` / `v1.0.1`)** | Multi-event Import & Export ([docs/archive/IMPORT-EXPORT-PLAN.md](docs/archive/IMPORT-EXPORT-PLAN.md)) for CornerCut JSON v2 (solves + optional Learn & profile text, v1 compatible), csTimer, CubeDesk, Twisty Timer & CSV with sanitized `Downloads/CornerCut/backups/` saves and penalty-mismatch dedup |
+| **3. Learn CFOP & 120 Hz Perf** | **Complete (`v1.0.0` / `v1.0.1`)** | Floating 4-tab dock (`sigma: 22` pill frost + gradient veil), lazy History slivers, zero-alloc stats, and **119 verified PLL / OLL / F2L cases (444 built-in algs)** with custom algs & procedural diagrams |
+| **4. Release, Updates & Web** | **Complete (`v1.0.0` / `v1.0.1`)** | Signed release CI/CD (`release.yml`), editorial onboarding, static `docs/meta.json` announcements, Next.js GitHub Pages site & Privacy Policy |
+| **5. Accuracy & Polish** | **Complete (`v1.0.1`)** | Common timer convention `Ao50`/`Ao100` trim (3/5 per end, not a WCA rule), per-event `Sub-X` barriers (hidden for `FMC`), shareable `1080×1350` profile card PNG, ID-less penalty-mismatch dedup (local kept by default), Android Auto Backup & D2D transfer disabled *(open issue: Android 12 / 60 Hz dock lag profiling)* |
 | **6. Hybrid Local + Online** | **Upcoming** | Accounts, cloud sync, conflict-safe backup while keeping the local database as the source of truth for timing |
 | **7. 1v1 Non-Live Duels** | **Next social milestone** | Asynchronous same-scramble 1v1 duels with reveal after both finish, Follow relationships, and safety controls |
 | **8. Live 1v1 Duels & Expansion** | **Later** | Real-time 1v1 duels, WCA ID stat linking, ZBLL expansion, Google Play Store launch |
