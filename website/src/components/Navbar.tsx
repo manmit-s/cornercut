@@ -33,25 +33,25 @@ export function Navbar() {
           <div className="relative z-10 hidden items-center gap-6 text-[13px] font-bold text-ink-muted md:flex">
             <Link
               href="/#features"
-              className="transition-colors hover:text-ink"
+              className="nav-link transition-colors hover:text-ink"
             >
               Features
             </Link>
             <Link
               href="/#gallery"
-              className="transition-colors hover:text-ink"
+              className="nav-link transition-colors hover:text-ink"
             >
               Screenshots
             </Link>
             <Link
               href="/#events"
-              className="transition-colors hover:text-ink"
+              className="nav-link transition-colors hover:text-ink"
             >
               Events
             </Link>
             <Link
               href="/privacy/"
-              className="transition-colors hover:text-ink"
+              className="nav-link transition-colors hover:text-ink"
             >
               Privacy
             </Link>
