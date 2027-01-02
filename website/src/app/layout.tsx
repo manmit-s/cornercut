@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { SITE, assetPath } from "@/lib/site-config";
 import "./globals.css";
 
@@ -72,6 +73,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${nunito.variable} ${jetbrainsMono.variable}`}>
       <body className="flex min-h-screen flex-col font-sans antialiased">
+        <RevealOnScroll />
         <AmbientBackdrop />
         <Navbar />
         <main className="flex-1">{children}</main>
